@@ -113,6 +113,8 @@ cp "$BASE/src/deploy/voodoocombo.service" /etc/systemd/system/voodoocombo.servic
 cp "$BASE/src/deploy/voodoocombo-actualizar.service" /etc/systemd/system/voodoocombo-actualizar.service
 cp "$BASE/src/deploy/voodoocombo-actualizar.timer" /etc/systemd/system/voodoocombo-actualizar.timer
 sed "s/__DOMINIO__/${DOMINIO}/g" "$BASE/src/deploy/Caddyfile.plantilla" > /etc/caddy/Caddyfile
+# actualizar.sh lo usa para que el .exe que se descarga sepa a qué servidor conectarse
+echo "$DOMINIO" > "$BASE/dominio"
 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile || fallo "El Caddyfile no es válido"
 systemctl daemon-reload
 systemctl enable voodoocombo caddy

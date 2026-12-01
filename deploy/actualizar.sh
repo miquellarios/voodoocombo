@@ -62,6 +62,18 @@ else
   fi
 fi
 
+# El .exe lee assets/servidor.json para saber dónde está el servidor: se escribe con el dominio de esta máquina
+# (la web no lo necesita: lo calcula de la propia página).
+if [[ ! -s "$BASE/dominio" && -f /etc/caddy/Caddyfile ]]; then
+  # máquinas instaladas antes de guardar el dominio: se saca del Caddyfile
+  grep -m1 -oE '^[a-z0-9.-]+\.[a-z]{2,}' /etc/caddy/Caddyfile > "$BASE/dominio" || true
+fi
+if [[ -s "$BASE/dominio" ]]; then
+  DOMINIO="$(tr -d '[:space:]' < "$BASE/dominio")"
+  printf '{"ws_url": "wss://%s/ws", "web_url": "https://%s"}\n' "$DOMINIO" "$DOMINIO" > "$SRC/assets/servidor.json"
+  chown "$USUARIO:$USUARIO" "$SRC/assets/servidor.json"
+fi
+
 if grep -q 'name="Windows"' "$SRC/export_presets.cfg"; then
   verde "· Generando el .zip de Windows"
   rm -rf "$BASE/build"; mkdir -p "$BASE/build" "$BASE/web/descargar"; chown -R "$USUARIO:$USUARIO" "$BASE/build" "$BASE/web"
