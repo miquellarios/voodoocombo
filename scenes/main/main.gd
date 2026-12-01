@@ -619,62 +619,91 @@ func _build_loading() -> void:
 	var title := _label(root, I18n.t("arena_" + String(arena.map_id)), Vector2(0.0, GameConfig.LOADING_TITLE_Y), GameConfig.LOADING_TITLE_SIZE, GameConfig.BONE_TEXT, true)
 	var title_font := ThemeBuilder.font("Cinzel-Bold.woff2")
 	if title_font != null: title.add_theme_font_override("font", title_font)
+	var mode_rules := _hud_label(root, GameConfig.LOADING_MODE_RULES_POSITION, GameConfig.LOADING_MODE_RULES_SIZE, GameConfig.LOADING_MODE_RULES_FONT_SIZE, HORIZONTAL_ALIGNMENT_CENTER)
+	mode_rules.text = I18n.t("rules_" + mode).replace("\n", "   ·   ")
+	mode_rules.add_theme_color_override("font_color", GameConfig.EMBER)
+	# Mapa grande a la izquierda, con marco fino.
+	var frame := Panel.new()
+	frame.position = GameConfig.LOADING_THUMB_POSITION - Vector2.ONE * GameConfig.LOADING_THUMB_BORDER
+	frame.size = GameConfig.LOADING_THUMB_SIZE + Vector2.ONE * GameConfig.LOADING_THUMB_BORDER * 2
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_theme_stylebox_override("panel", _loading_panel_style())
+	root.add_child(frame)
 	var thumbnail := TextureRect.new()
 	thumbnail.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	thumbnail.texture = load(_arena_thumbnail_path(String(arena.map_id)))
 	thumbnail.position = GameConfig.LOADING_THUMB_POSITION
 	thumbnail.size = GameConfig.LOADING_THUMB_SIZE
-	thumbnail.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	thumbnail.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	root.add_child(thumbnail)
+	# Columna derecha: trampas de la arena y retos de la partida.
+	_loading_section(root, I18n.t("loading_traps_title"), Vector2(GameConfig.LOADING_RIGHT_X, GameConfig.LOADING_TRAPS_TITLE_Y))
 	var trap_keys: Array = GameConfig.ARENA_TRAP_KEYS.get(String(arena.map_id), [])
 	var trap_icons: Array = GameConfig.ARENA_TRAP_ICONS.get(String(arena.map_id), [])
+	var trap_manifest: Dictionary = loading_metadata.get("trampas_iconos", {})
+	var icon_frame := float(trap_manifest.get("frame_w", GameConfig.ARENA_ICON_FRAME_SIZE))
 	for index in range(trap_keys.size()):
 		var trap_name := String(trap_keys[index])
 		var icon := TextureRect.new()
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		var atlas := AtlasTexture.new()
 		atlas.atlas = TRAP_ICONS_TEXTURE
-		var trap_manifest: Dictionary = loading_metadata.get("trampas_iconos", {})
-		var icon_frame := float(trap_manifest.get("frame_w", GameConfig.ARENA_ICON_FRAME_SIZE))
 		atlas.region = Rect2(float(trap_icons[index]) * icon_frame, 0.0, icon_frame, float(trap_manifest.get("frame_h", icon_frame)))
 		icon.texture = atlas
 		icon.position = GameConfig.LOADING_TRAP_POSITION + Vector2(0.0, index * GameConfig.LOADING_TRAP_ROW_GAP)
 		icon.size = Vector2.ONE * GameConfig.LOADING_TRAP_ICON_SIZE
-		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		root.add_child(icon)
-		var trap_text := _hud_label(root, icon.position + Vector2(GameConfig.LOADING_TRAP_TEXT_OFFSET, 0.0), GameConfig.LOADING_TRAP_TEXT_SIZE, GameConfig.LOADING_TRAP_TEXT_FONT_SIZE, HORIZONTAL_ALIGNMENT_LEFT)
-		trap_text.text = I18n.t("loading_trap_" + trap_name)
-	var controls := _hud_label(root, Vector2(48.0, GameConfig.LOADING_CONTROLS_Y), GameConfig.LOADING_CONTROLS_SIZE, GameConfig.LOADING_CONTROLS_FONT_SIZE, HORIZONTAL_ALIGNMENT_CENTER)
-	controls.text = I18n.t("loading_controls")
-	var mode_rules := _hud_label(root, GameConfig.LOADING_MODE_RULES_POSITION, GameConfig.LOADING_MODE_RULES_SIZE, GameConfig.LOADING_MODE_RULES_FONT_SIZE, HORIZONTAL_ALIGNMENT_LEFT)
-	mode_rules.text = I18n.t("rules_" + mode)
-	mode_rules.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var tip := _hud_label(root, GameConfig.LOADING_TIP_POSITION, GameConfig.LOADING_TIP_SIZE, GameConfig.LOADING_TIP_FONT_SIZE, HORIZONTAL_ALIGNMENT_LEFT)
-	tip.name = "LoadingTip"
-	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var full_text := I18n.t("loading_trap_" + trap_name)
+		var parts := full_text.split(" · ", true, 1)
+		var trap_title := _hud_label(root, icon.position + Vector2(GameConfig.LOADING_TRAP_TEXT_OFFSET, 0.0), GameConfig.LOADING_TRAP_NAME_SIZE, GameConfig.LOADING_TRAP_NAME_FONT_SIZE, HORIZONTAL_ALIGNMENT_LEFT)
+		trap_title.text = parts[0]
+		var trap_text := _hud_label(root, icon.position + Vector2(GameConfig.LOADING_TRAP_TEXT_OFFSET, GameConfig.LOADING_TRAP_NAME_SIZE.y), GameConfig.LOADING_TRAP_TEXT_SIZE, GameConfig.LOADING_TRAP_TEXT_FONT_SIZE, HORIZONTAL_ALIGNMENT_LEFT)
+		var description := parts[1].strip_edges() if parts.size() > 1 else ""
+		trap_text.text = description.substr(0, 1).to_upper() + description.substr(1)
+		trap_text.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		trap_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		trap_text.add_theme_color_override("font_color", GameConfig.LOADING_MUTED_TEXT)
+	# Los retos suben si la arena tiene menos de 3 trampas, para no dejar un hueco.
+	var challenge_shift := float(maxi(0, 3 - trap_keys.size())) * GameConfig.LOADING_TRAP_ROW_GAP
+	_loading_section(root, I18n.t("loading_challenges_title"), Vector2(GameConfig.LOADING_RIGHT_X, GameConfig.LOADING_CHALLENGE_TITLE_Y - challenge_shift))
+	var challenge_text := ""
+	for index in challenges.size():
+		challenge_text += "%d.  %s%s" % [index + 1, I18n.t("challenge_" + str(challenges[index])), "\n" if index < challenges.size() - 1 else ""]
+	var challenge_label := _hud_label(root, GameConfig.LOADING_CHALLENGE_POSITION - Vector2(0.0, challenge_shift), GameConfig.LOADING_CHALLENGE_SIZE, GameConfig.LOADING_CHALLENGE_FONT_SIZE, HORIZONTAL_ALIGNMENT_LEFT)
+	challenge_label.text = challenge_text
+	challenge_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	challenge_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# Abajo: tu muñeco, el consejo que va cambiando, controles y barra.
 	var portrait_path := "res://assets/ui/retrato_%s_coral.png" % String(players[local_player].character)
 	var portrait := TextureRect.new()
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.texture = load(portrait_path)
 	portrait.position = GameConfig.LOADING_CHARACTER_POSITION
 	portrait.size = GameConfig.LOADING_PORTRAIT_SIZE
-	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	root.add_child(portrait)
 	var player_text := _hud_label(root, GameConfig.LOADING_CHARACTER_POSITION + GameConfig.LOADING_PLAYER_TEXT_OFFSET, GameConfig.LOADING_PLAYER_TEXT_SIZE, GameConfig.LOADING_PLAYER_TEXT_FONT_SIZE, HORIZONTAL_ALIGNMENT_CENTER)
-	player_text.text = "%s\n%s %d · %s" % [String(players[local_player].name), I18n.t("loading_player"), GameConfig.LOADING_LOCAL_PLAYER_NUMBER, String(players[local_player].character).capitalize()]
+	player_text.text = "%s\n%s" % [String(players[local_player].name), String(players[local_player].character).capitalize()]
+	player_text.clip_text = true
+	player_text.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_loading_section(root, I18n.t("loading_tip_title"), Vector2(GameConfig.LOADING_TIP_POSITION.x, GameConfig.LOADING_TIP_TITLE_Y))
+	var tip := _hud_label(root, GameConfig.LOADING_TIP_POSITION, GameConfig.LOADING_TIP_SIZE, GameConfig.LOADING_TIP_FONT_SIZE, HORIZONTAL_ALIGNMENT_LEFT)
+	tip.name = "LoadingTip"
+	tip.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var controls := _hud_label(root, Vector2(GameConfig.LOADING_TIP_POSITION.x, GameConfig.LOADING_CONTROLS_Y), GameConfig.LOADING_CONTROLS_SIZE, GameConfig.LOADING_CONTROLS_FONT_SIZE, HORIZONTAL_ALIGNMENT_LEFT)
+	controls.text = I18n.t("loading_controls")
+	controls.add_theme_color_override("font_color", GameConfig.LOADING_MUTED_TEXT)
 	var progress := ProgressBar.new()
 	progress.name = "LoadingProgress"
 	progress.position = GameConfig.LOADING_PROGRESS_POSITION
 	progress.size = GameConfig.LOADING_PROGRESS_SIZE
+	progress.custom_minimum_size = Vector2(0.0, GameConfig.LOADING_PROGRESS_SIZE.y)
 	progress.max_value = GameConfig.LOADING_PERCENT_MAX
 	progress.show_percentage = false
 	var progress_background := StyleBoxFlat.new()
-	progress_background.bg_color = Color("241838")
-	progress_background.border_color = GameConfig.EMBER
-	progress_background.set_border_width_all(GameConfig.LOADING_PROGRESS_BORDER)
+	progress_background.bg_color = GameConfig.LOADING_PANEL_BORDER_COLOR
 	progress_background.set_corner_radius_all(4)
 	progress.add_theme_stylebox_override("background", progress_background)
 	var progress_fill := StyleBoxFlat.new()
@@ -682,17 +711,30 @@ func _build_loading() -> void:
 	progress_fill.set_corner_radius_all(4)
 	progress.add_theme_stylebox_override("fill", progress_fill)
 	root.add_child(progress)
-	var skip_text := _hud_label(root, GameConfig.LOADING_SKIP_POSITION, GameConfig.LOADING_SKIP_SIZE, GameConfig.LOADING_SKIP_FONT_SIZE, HORIZONTAL_ALIGNMENT_CENTER)
+	progress.size = GameConfig.LOADING_PROGRESS_SIZE # fuera del árbol el tamaño mínimo aún incluye la fuente
+	var skip_text := _hud_label(root, GameConfig.LOADING_SKIP_POSITION, GameConfig.LOADING_SKIP_SIZE, GameConfig.LOADING_SKIP_FONT_SIZE, HORIZONTAL_ALIGNMENT_RIGHT)
 	skip_text.name = "LoadingSkip"
 	skip_text.text = I18n.t("loading_skip")
+	skip_text.add_theme_color_override("font_color", GameConfig.EMBER)
 	skip_text.visible = false
 	_update_loading_text()
-	var challenge_text := ""
-	for index in challenges.size():
-		challenge_text += "%d. %s%s" % [index + 1, I18n.t("challenge_" + str(challenges[index])), "\n" if index < challenges.size() - 1 else ""]
-	var challenge_label := _hud_label(root, GameConfig.LOADING_CHALLENGE_POSITION, GameConfig.LOADING_CHALLENGE_SIZE, GameConfig.LOADING_CHALLENGE_FONT_SIZE, HORIZONTAL_ALIGNMENT_LEFT)
-	challenge_label.text = challenge_text
-	challenge_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+func _loading_panel_style() -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = GameConfig.LOADING_PANEL_COLOR
+	style.border_color = GameConfig.LOADING_PANEL_BORDER_COLOR
+	style.set_border_width_all(GameConfig.LOADING_THUMB_BORDER)
+	style.set_corner_radius_all(6)
+	return style
+
+func _loading_section(root: Control, text: String, position: Vector2) -> Label:
+	var label := _hud_label(root, position, Vector2(GameConfig.LOADING_RIGHT_WIDTH, GameConfig.LOADING_SECTION_HEIGHT), GameConfig.LOADING_SECTION_FONT_SIZE, HORIZONTAL_ALIGNMENT_LEFT)
+	label.text = text
+	var section_font := ThemeBuilder.font("Cinzel-Bold.woff2")
+	if section_font != null: label.add_theme_font_override("font", section_font)
+	label.add_theme_color_override("font_color", GameConfig.LOADING_MUTED_TEXT)
+	label.add_theme_constant_override("outline_size", 0)
+	return label
 
 func _update_loading_text() -> void:
 	var tip := hud_root.get_node_or_null("LoadingTip") as Label if is_instance_valid(hud_root) else null
@@ -719,8 +761,23 @@ func _start_countdown() -> void:
 	Fx.pop(I18n.t("objective_" + mode),Vector2(640,240),GameConfig.EMBER)
 	queue_redraw()
 
+# Si un muñeco pasa por debajo del marcador, esa tarjeta se vuelve translúcida para que se le vea.
+func _fade_covered_score_cards() -> void:
+	for card in score_cards:
+		if not is_instance_valid(card) or not card.visible: continue
+		var card_rect := Rect2(card.global_position, card.size).grow(GameConfig.HUD_FADE_MARGIN)
+		var covered := false
+		for player: Dictionary in players:
+			if not player.get("pos") is Vector2: continue
+			var screen_pos: Vector2 = OFFSET + Vector2(player.pos)
+			if card_rect.intersects(Rect2(screen_pos + GameConfig.HUD_FADE_DOLL_RECT.position, GameConfig.HUD_FADE_DOLL_RECT.size)):
+				covered = true
+				break
+		card.modulate.a = move_toward(card.modulate.a, GameConfig.HUD_FADE_ALPHA if covered else 1.0, GameConfig.HUD_FADE_STEP)
+
 func _update_hud() -> void:
 	if not is_instance_valid(hud_root): return
+	_fade_covered_score_cards()
 	if fog_material != null and mode != "greed":
 		var bounds := ZoneRules.safe_rect(safe_zone_step)
 		fog_material.set_shader_parameter("safe_bounds", Vector4(OFFSET.x + bounds.position.x, OFFSET.y + bounds.position.y, OFFSET.x + bounds.end.x, OFFSET.y + bounds.end.y))
@@ -1099,27 +1156,58 @@ func _build_social_locker(root: Control) -> void:
 	wheel_panel.position = GameConfig.LOCKER_SOCIAL_WHEEL_RECT.position
 	wheel_panel.size = GameConfig.LOCKER_SOCIAL_WHEEL_RECT.size
 	root.add_child(wheel_panel)
+	# Rueda: un aro oscuro con 8 huecos redondos; el hueco elegido va en brasa.
+	var ring := Panel.new()
+	var ring_radius := GameConfig.LOCKER_SOCIAL_WHEEL_RADIUS + GameConfig.LOCKER_SOCIAL_SLOT_SIZE.x * 0.5 + 8.0
+	ring.position = GameConfig.LOCKER_SOCIAL_WHEEL_CENTER - Vector2.ONE * ring_radius
+	ring.size = Vector2.ONE * ring_radius * 2.0
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ring_style := StyleBoxFlat.new()
+	ring_style.bg_color = Color("160f20")
+	ring_style.border_color = Color("3a2c52")
+	ring_style.set_border_width_all(2)
+	ring_style.set_corner_radius_all(int(ring_radius))
+	ring.add_theme_stylebox_override("panel", ring_style)
+	wheel_panel.add_child(ring)
 	for slot in 8:
 		var button := Button.new()
 		var direction := Vector2.from_angle(float(slot) * TAU / 8.0 - PI * 0.5)
 		button.position = GameConfig.LOCKER_SOCIAL_WHEEL_CENTER + direction * GameConfig.LOCKER_SOCIAL_WHEEL_RADIUS - GameConfig.LOCKER_SOCIAL_SLOT_SIZE * 0.5
 		button.size = GameConfig.LOCKER_SOCIAL_SLOT_SIZE
-		button.add_theme_color_override("font_color", GameConfig.EMBER if slot == locker_social_slot else GameConfig.BONE_TEXT)
+		var slot_style := StyleBoxFlat.new()
+		slot_style.bg_color = Color("241838")
+		slot_style.border_color = GameConfig.EMBER if slot == locker_social_slot else Color("5c496d")
+		slot_style.set_border_width_all(3 if slot == locker_social_slot else 2)
+		slot_style.set_corner_radius_all(int(GameConfig.LOCKER_SOCIAL_SLOT_SIZE.x * 0.5))
+		var slot_hover := slot_style.duplicate() as StyleBoxFlat
+		slot_hover.border_color = GameConfig.EMBER
+		for style_name in ["normal", "pressed", "focus", "disabled"]: button.add_theme_stylebox_override(style_name, slot_style)
+		button.add_theme_stylebox_override("hover", slot_hover)
 		button.pressed.connect(func(): locker_social_slot = slot; _build_locker("emotes"))
 		wheel_panel.add_child(button)
 		var social_key: String = str(equipped[slot]) if slot < equipped.size() else "risa"
 		if social_key.begins_with("shout"):
-			var shout_icon := _hud_label(wheel_panel, button.position + Vector2(3, 10), Vector2(46, 28), 14, HORIZONTAL_ALIGNMENT_CENTER)
+			var shout_icon := _hud_label(wheel_panel, button.position + Vector2(0, 22), Vector2(GameConfig.LOCKER_SOCIAL_SLOT_SIZE.x, 28), 24, HORIZONTAL_ALIGNMENT_CENTER)
 			shout_icon.text = "✦"
+			shout_icon.add_theme_color_override("font_color", GameConfig.EMBER)
+			shout_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		else:
 			var social_icon := _result_emote_icon(social_key if not social_key.begins_with("dance") else "jaja")
-			social_icon.position = button.position + Vector2(8, 8)
+			social_icon.position = button.position + (GameConfig.LOCKER_SOCIAL_SLOT_SIZE - GameConfig.LOCKER_SOCIAL_ICON_SIZE) * 0.5
 			social_icon.size = GameConfig.LOCKER_SOCIAL_ICON_SIZE
 			wheel_panel.add_child(social_icon)
-		var slot_number := _hud_label(wheel_panel, button.position + Vector2(34, 2), Vector2(16, 16), 11, HORIZONTAL_ALIGNMENT_CENTER)
+		var slot_number := _hud_label(wheel_panel, button.position + Vector2(GameConfig.LOCKER_SOCIAL_SLOT_SIZE.x - 18, -6), Vector2(20, 20), 13, HORIZONTAL_ALIGNMENT_CENTER)
 		slot_number.text = str(slot + 1)
-	var selected_social := _hud_label(wheel_panel, Vector2(105, 168), Vector2(150, 24), 14, HORIZONTAL_ALIGNMENT_CENTER)
+		slot_number.add_theme_color_override("font_color", GameConfig.EMBER if slot == locker_social_slot else Color("b9aecb"))
+		slot_number.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var slot_caption := _hud_label(wheel_panel, GameConfig.LOCKER_SOCIAL_WHEEL_CENTER + Vector2(-80, -30), Vector2(160, 22), 13, HORIZONTAL_ALIGNMENT_CENTER)
+	slot_caption.text = "%s %d" % [I18n.t("locker_slot"), locker_social_slot + 1]
+	slot_caption.add_theme_color_override("font_color", Color("b9aecb"))
+	var selected_social := _hud_label(wheel_panel, GameConfig.LOCKER_SOCIAL_WHEEL_CENTER + Vector2(-80, -8), Vector2(160, 32), 22, HORIZONTAL_ALIGNMENT_CENTER)
 	selected_social.text = _social_name(str(equipped[locker_social_slot]))
+	selected_social.add_theme_color_override("font_color", GameConfig.EMBER)
+	selected_social.clip_text = true
+	selected_social.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var ids: Array = GameConfig.SOCIAL_LEVELS.keys()
 	var scroll := ScrollContainer.new()
 	scroll.position = GameConfig.LOCKER_SOCIAL_GRID_RECT.position
@@ -1258,8 +1346,9 @@ func _build_history() -> void:
 	var dir := DirAccess.open("user://matches")
 	var medal_count := 0
 	for count: Variant in Profile.medal_totals.values(): medal_count += int(count)
-	_label(root, I18n.t("history_medals") % medal_count, Vector2(0, 148), 20, GameConfig.BONE_TEXT, false)
-	var y := 202.0
+	var medals := _label(root, I18n.t("history_medals") % medal_count, Vector2(0, 146), 18, Color("b9aecb"), false)
+	medals.size.y = 30
+	var y := 196.0
 	var match_count := 0
 	if dir:
 		var files := dir.get_files()
@@ -1270,13 +1359,53 @@ func _build_history() -> void:
 			if not file: continue
 			var data: Variant = JSON.parse_string(file.get_as_text())
 			if data is Dictionary:
-				var mode_name := I18n.t(str(data.get("mode", "voodoo")))
-				_label(root, "%s · %s · %s" % [data.get("date", ""), mode_name, data.get("winner", "")], Vector2(0, y), 18, GameConfig.BONE_TEXT, false)
-				y += 43.0
+				_history_row(root, data, y)
+				y += 52.0
 				match_count += 1
 	if match_count == 0:
 		_label(root, I18n.t("history_empty"), Vector2(0, 210), 20, Color("b8a9d1"), false)
 	_button(root, I18n.t("menu"), Vector2(0, 590), _build_menu)
+
+# Una fila por partida: fecha, modo, ganador y en qué puesto quedaste tú.
+func _history_row(root: Control, data: Dictionary, y: float) -> void:
+	var row := Panel.new()
+	row.position = Vector2(240, y)
+	row.size = Vector2(800, 44)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("1f1530")
+	style.border_color = Color("3a2c52")
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(6)
+	row.add_theme_stylebox_override("panel", style)
+	root.add_child(row)
+	var date_text := str(data.get("date", ""))
+	if date_text.length() >= 16: date_text = "%s/%s  %s" % [date_text.substr(8, 2), date_text.substr(5, 2), date_text.substr(11, 5)]
+	var date_label := _hud_label(row, Vector2(16, 0), Vector2(130, 44), 16, HORIZONTAL_ALIGNMENT_LEFT)
+	date_label.text = date_text
+	date_label.add_theme_color_override("font_color", Color("b9aecb"))
+	var mode_label := _hud_label(row, Vector2(150, 0), Vector2(200, 44), 17, HORIZONTAL_ALIGNMENT_LEFT)
+	mode_label.text = I18n.t(str(data.get("mode", "voodoo")))
+	mode_label.add_theme_color_override("font_color", GameConfig.EMBER)
+	var crown := TextureRect.new()
+	crown.texture = load("res://assets/characters/crown.png")
+	crown.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	crown.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	crown.position = Vector2(370, 12)
+	crown.size = Vector2(30, 20)
+	row.add_child(crown)
+	var winner_label := _hud_label(row, Vector2(408, 0), Vector2(250, 44), 18, HORIZONTAL_ALIGNMENT_LEFT)
+	winner_label.text = str(data.get("winner", ""))
+	winner_label.clip_text = true
+	winner_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var place := 0
+	var ranking: Array = data.get("ranking", [])
+	for index in ranking.size():
+		if ranking[index] is Dictionary and str(ranking[index].get("name", "")) == Profile.nick: place = index + 1
+	if place > 0:
+		var place_label := _hud_label(row, Vector2(680, 0), Vector2(104, 44), 18, HORIZONTAL_ALIGNMENT_RIGHT)
+		place_label.text = "#%d" % place
+		place_label.add_theme_color_override("font_color", GameConfig.EMBER if place == 1 else GameConfig.BONE_TEXT)
 
 func _build_settings() -> void:
 	settings_return_state = state
@@ -1628,8 +1757,8 @@ func _show_results() -> void:
 	var podium := TextureRect.new()
 	podium.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	podium.texture = load("res://assets/ui/podio.png")
-	podium.position = Vector2(325.0, 325.0)
-	podium.size = Vector2(630.0, 230.0)
+	podium.position = GameConfig.RESULTS_PODIUM_RECT.position
+	podium.size = GameConfig.RESULTS_PODIUM_RECT.size
 	podium.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	podium.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(podium)
@@ -1643,7 +1772,7 @@ func _show_results() -> void:
 		var sprite := TextureRect.new()
 		sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		sprite.name = "ResultCharacter%d" % place_index
-		sprite.position = center - Vector2(GameConfig.RESULTS_CHARACTER_SIZE.x * 0.5, GameConfig.RESULTS_CHARACTER_SIZE.y)
+		sprite.position = center - Vector2(GameConfig.RESULTS_CHARACTER_SIZE.x * 0.5, GameConfig.RESULTS_CHARACTER_SIZE.y - GameConfig.RESULTS_FEET_GAP)
 		sprite.size = GameConfig.RESULTS_CHARACTER_SIZE
 		sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -1652,12 +1781,11 @@ func _show_results() -> void:
 		results_characters.append(sprite)
 		podium_rank_for_player.append(place_index)
 		_update_result_character(place_index, "win" if place == 1 else ("hurt" if place == 4 else "idle"))
-		var plaque_x := center.x - 96.0
-		if place == 4: plaque_x = GameConfig.RESULTS_PLAQUE_FOURTH_X
 		var plaque := Panel.new()
 		plaque.name = "ResultPlaque%d" % place
-		plaque.position = Vector2(plaque_x, minf(GameConfig.RESULTS_PLAQUE_TOP_MAX, center.y + GameConfig.RESULTS_PLAQUE_GAP) if place < 4 else GameConfig.RESULTS_PLAQUE_FOURTH_Y)
-		plaque.size = Vector2(192.0, 72.0)
+		plaque.size = GameConfig.RESULTS_PLAQUE_SIZE
+		if place < 4: plaque.position = Vector2(center.x - plaque.size.x * 0.5, center.y + float(GameConfig.RESULTS_PLAQUE_OFFSET[place]))
+		else: plaque.position = Vector2(GameConfig.RESULTS_PLAQUE_FOURTH_X, GameConfig.RESULTS_PLAQUE_FOURTH_Y)
 		var style := StyleBoxFlat.new()
 		style.bg_color = Color("241838", 0.94)
 		style.border_color = Color("8a6b45")
@@ -1665,7 +1793,9 @@ func _show_results() -> void:
 		style.set_corner_radius_all(8)
 		plaque.add_theme_stylebox_override("panel", style)
 		root.add_child(plaque)
-		var name_label := _hud_label(plaque, Vector2(8.0, 0.0), Vector2(120.0, 48.0), 17, HORIZONTAL_ALIGNMENT_LEFT)
+		var name_label := _hud_label(plaque, Vector2(10.0, 1.0), Vector2(112.0, 48.0), 17, HORIZONTAL_ALIGNMENT_LEFT)
+		name_label.clip_text = true
+		name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		name_label.text = String(player.get("name", ""))
 		var medals: Array = player.get("medals", [])
 		var medal_row_width := float(medals.size()) * 24.0
@@ -1678,7 +1808,7 @@ func _show_results() -> void:
 			medal_atlas.atlas = MEDALS_TEXTURE
 			medal_atlas.region = Rect2(medal_id * 128.0, 0.0, 128.0, 128.0)
 			medal_icon.texture = medal_atlas
-			medal_icon.position = Vector2((192.0 - medal_row_width) * 0.5 + medal_index * 24.0, 49.0)
+			medal_icon.position = Vector2((GameConfig.RESULTS_PLAQUE_SIZE.x - medal_row_width) * 0.5 + medal_index * 24.0, GameConfig.RESULTS_PLAQUE_SIZE.y + 2.0)
 			medal_icon.size = Vector2(24.0, 24.0)
 			medal_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			plaque.add_child(medal_icon)
@@ -1688,12 +1818,12 @@ func _show_results() -> void:
 		coin_atlas.atlas = COIN_TEXTURE
 		coin_atlas.region = Rect2(0.0, 0.0, 64.0, 64.0)
 		coin_icon.texture = coin_atlas
-		coin_icon.position = Vector2(128.0, 11.0)
+		coin_icon.position = Vector2(124.0, 12.0)
 		coin_icon.size = Vector2(26.0, 26.0)
 		coin_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		coin_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		plaque.add_child(coin_icon)
-		var score_label := _hud_label(plaque, Vector2(151.0, 0.0), Vector2(34.0, 48.0), 18, HORIZONTAL_ALIGNMENT_RIGHT)
+		var score_label := _hud_label(plaque, Vector2(146.0, 1.0), Vector2(32.0, 48.0), 18, HORIZONTAL_ALIGNMENT_RIGHT)
 		score_label.text = str(int(player.get("score", 0)))
 		score_label.add_theme_color_override("font_color", GameConfig.BONE_TEXT)
 		if place == 1:
@@ -1708,8 +1838,8 @@ func _show_results() -> void:
 	if not Profile.new_unlocks.is_empty(): _add_unlock_card(root, Profile.new_unlocks[0])
 	_build_result_emote_bar(root)
 	var progress := ProgressBar.new()
-	progress.position = Vector2(390,150)
-	progress.size = Vector2(500,24)
+	progress.position = Vector2(440,128)
+	progress.size = Vector2(400,12)
 	progress.max_value = GameConfig.PROFILE_XP_PER_LEVEL
 	progress.show_percentage = false
 	var xp_background := StyleBoxFlat.new()
@@ -1722,7 +1852,7 @@ func _show_results() -> void:
 	progress.add_theme_stylebox_override("fill", xp_fill)
 	root.add_child(progress)
 	var start_xp := Profile.xp - results_xp
-	var level_label := _hud_label(root, Vector2(390, 115), Vector2(500, 30), 18, HORIZONTAL_ALIGNMENT_CENTER)
+	var level_label := _hud_label(root, Vector2(440, 96), Vector2(400, 28), 17, HORIZONTAL_ALIGNMENT_CENTER)
 	level_label.text = "%s · %d/%d XP" % [I18n.t("unlock_level") % Profile.level(), posmod(Profile.xp, GameConfig.PROFILE_XP_PER_LEVEL), GameConfig.PROFILE_XP_PER_LEVEL]
 	var xp_tween := progress.create_tween()
 	xp_tween.tween_method(func(value: float):
@@ -1801,6 +1931,7 @@ func _result_emote_icon(emote_id: String) -> TextureRect:
 	atlas.region = Rect2(frame * 128.0, 0.0, 128.0, 128.0)
 	icon.texture = atlas
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return icon
 
@@ -2047,7 +2178,12 @@ func _draw() -> void:
 		var name_font: Font = player_name_font if player_name_font != null else ThemeDB.fallback_font
 		var show_rival_name := i != local_player and (elapsed <= GameConfig.PLAYER_NAME_INTRO_SECONDS or (i == _leader_index() and elapsed - leader_name_since <= GameConfig.PLAYER_NAME_CROWN_SECONDS))
 		if show_rival_name:
-			var name_position: Vector2 = pos + Vector2(-GameConfig.PLAYER_NAME_WIDTH * 0.5, GameConfig.PLAYER_NAME_Y)
+			# El nombre no se sale de la pantalla ni se mete debajo del marcador.
+			var name_text_width := name_font.get_string_size(String(player.name), HORIZONTAL_ALIGNMENT_LEFT, -1, GameConfig.PLAYER_NAME_FONT_SIZE).x
+			var name_center_x := clampf(pos.x, GameConfig.PLAYER_NAME_SCREEN_MARGIN + name_text_width * 0.5 - OFFSET.x, 1280.0 - GameConfig.PLAYER_NAME_SCREEN_MARGIN - name_text_width * 0.5 - OFFSET.x)
+			var name_y := pos.y + GameConfig.PLAYER_NAME_Y
+			if OFFSET.y + name_y < GameConfig.PLAYER_NAME_MIN_SCREEN_Y: name_y = pos.y + GameConfig.PLAYER_NAME_BELOW_Y
+			var name_position := Vector2(name_center_x - GameConfig.PLAYER_NAME_WIDTH * 0.5, name_y)
 			draw_string_outline(name_font, name_position, String(player.name), HORIZONTAL_ALIGNMENT_CENTER, GameConfig.PLAYER_NAME_WIDTH, GameConfig.PLAYER_NAME_FONT_SIZE, GameConfig.PLAYER_NAME_OUTLINE_SIZE, GameConfig.PLAYER_NAME_OUTLINE_COLOR)
 			draw_string(name_font, name_position, String(player.name), HORIZONTAL_ALIGNMENT_CENTER, GameConfig.PLAYER_NAME_WIDTH, GameConfig.PLAYER_NAME_FONT_SIZE, name_color)
 		if i == local_player:

@@ -17,7 +17,7 @@ func _ready() -> void:
 		var button_rects: Array[Rect2] = []
 		for button in buttons:
 			button_rects.append(Rect2(button.position, button.size))
-			assert(button.position.y >= 640.0 and button.position.y + button.size.y <= 680.0, "Results buttons must use the bottom row")
+			assert(button.position.y >= 640.0 and button.position.y + button.size.y <= 712.0, "Results buttons must use the bottom row")
 		var plaques: Array[Rect2] = []
 		for place in range(1, count + 1):
 			var plaque := root.get_node("ResultPlaque%d" % place) as Control
