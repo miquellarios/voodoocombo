@@ -23,6 +23,8 @@ static func valid(action: String, data: Dictionary, level: int = 1) -> bool:
 		"ping": return data.get("stamp") is int
 		"create", "join":
 			return data.get("nick") is String and data.get("character") is String and data.get("version") is String and data.get("cosmetics") is Dictionary and cosmetics_valid(data.cosmetics, level) and (action != "join" or data.get("code") is String)
+		"quick": return data.get("mode") is String and data.get("nick") is String and data.get("character") is String and data.get("version") is String and data.get("cosmetics") is Dictionary and cosmetics_valid(data.cosmetics, level)
+		"start_bots": return data.is_empty()
 		"cosmetics": return data.get("character") is String and data.get("cosmetics") is Dictionary and cosmetics_valid(data.cosmetics, level)
 		"mode": return data.get("mode") is String
 		"bots": return data.get("count") is int

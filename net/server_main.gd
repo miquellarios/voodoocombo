@@ -38,6 +38,10 @@ func _process(delta: float) -> void:
 	while accumulator >= GameConfig.NET_TICK:
 		accumulator -= GameConfig.NET_TICK
 		for room: Dictionary in rooms.values():
+			if directory.public_should_start(room):
+				directory.start_public(room)
+				_start_vote(room)
+				_publish(room)
 			if room.phase == "voting":
 				if room.vote.step(GameConfig.NET_TICK):
 					room.arena_id = room.vote.winner
@@ -93,14 +97,16 @@ func _request(sender: int, action: String, data: Dictionary) -> void:
 	if sender <= 1 or var_to_bytes(data).size() > GameConfig.RPC_MAX_BYTES or not _allow(sender, action): return
 	var level := mini(GameConfig.PROFILE_MAX_LEVEL, int(session_xp.get(sender, 0)) / GameConfig.PROFILE_XP_PER_LEVEL + 1)
 	if not RpcRules.valid(action, data, level):
-		if action in ["create", "join", "cosmetics"]: Net.room_error.rpc_id(sender, "cosmetics")
+		if action in ["create", "join", "quick", "cosmetics"]: Net.room_error.rpc_id(sender, "cosmetics")
 		return
 	var room := directory.for_peer(sender)
 	match action:
 		"ping": Net.pong.rpc_id(sender, int(data.stamp))
-		"create", "join":
+		"create", "join", "quick":
 			if action == "create":
 				room = directory.create(sender, data.nick, data.character, data.cosmetics, data.version, str(data.get("mode", "voodoo")))
+			elif action == "quick":
+				room = directory.quick(sender, data.nick, data.character, data.cosmetics, data.version, str(data.get("mode", "voodoo")))
 			else:
 				room = directory.join(sender, data.code, data.nick, data.character, data.cosmetics, data.version)
 			if room.is_empty():
@@ -112,19 +118,20 @@ func _request(sender: int, action: String, data: Dictionary) -> void:
 				_publish(room)
 				Net.log_line("room %s %s %d" % [action, room.code, sender])
 		"leave": _depart(sender)
+		"start_bots":
+			if room.is_empty() or not bool(room.get("public", false)) or room.phase != "lobby": return
+			room["start_now"] = true
 		"rematch":
 			if room.is_empty() or room.phase != "results": return
 			room.phase = "lobby"
 			room.erase("sim")
 			room.erase("vote")
+			room["public_since"] = directory.clock
 			for player: Dictionary in room.players: player.ready = false
 			_publish(room)
 		"ready", "bots", "mode", "cosmetics", "team", "duration":
 			if not room.is_empty() and LobbyRules.apply(room, sender, action, data):
-				if LobbyRules.all_ready(room):
-					room.phase = "voting"
-					room["vote"] = ArenaVote.new()
-					room.vote.setup(randi(), LobbyRules.roster(room))
+				if LobbyRules.all_ready(room): _start_vote(room)
 				_publish(room)
 		"vote":
 			if not room.is_empty() and room.phase == "voting" and room.vote.vote(sender, str(data.get("arena", ""))): _publish(room)
@@ -141,6 +148,11 @@ func _request(sender: int, action: String, data: Dictionary) -> void:
 			room["social_times"] = social
 			for player: Dictionary in room.players:
 				Net.match_events.rpc_id(int(player.peer_id), [{"type": "social", "peer_id": sender, "item": item}])
+
+func _start_vote(room: Dictionary) -> void:
+	room.phase = "voting"
+	room["vote"] = ArenaVote.new()
+	room.vote.setup(randi(), LobbyRules.roster(room))
 
 func _allow(sender: int, action: String) -> bool:
 	var key := str(sender) + ":" + action

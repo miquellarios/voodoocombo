@@ -21,7 +21,7 @@ func validate(nick: String, character: String, cosmetics: Dictionary, version: S
 		if nick.unicode_at(index) < 32 or nick.unicode_at(index) == 127: error = "nickname"
 	return error.is_empty()
 
-func create(sender: int, nick: String, character: String, cosmetics: Dictionary, version: String, mode: String = "voodoo") -> Dictionary:
+func create(sender: int, nick: String, character: String, cosmetics: Dictionary, version: String, mode: String = "voodoo", public: bool = false) -> Dictionary:
 	if not validate(nick, character, cosmetics, version): return {}
 	if membership.has(sender): error = "already_joined"; return {}
 	if rooms.size() >= GameConfig.NET_MAX_ROOMS: error = "server_full"; return {}
@@ -31,7 +31,7 @@ func create(sender: int, nick: String, character: String, cosmetics: Dictionary,
 		for index in GameConfig.ROOM_CODE_LENGTH:
 			code += GameConfig.ROOM_ALPHABET[rng.randi_range(0, GameConfig.ROOM_ALPHABET.length() - 1)]
 	var selected_mode := mode if GameConfig.MODES.has(mode) else "voodoo"
-	rooms[code] = {"code": code, "players": [], "host": sender, "mode": selected_mode, "duration": 90, "phase": "lobby", "empty_since": clock, "arena_id": "", "bots": 0}
+	rooms[code] = {"code": code, "players": [], "host": sender, "mode": selected_mode, "duration": 90, "phase": "lobby", "empty_since": clock, "arena_id": "", "bots": 0, "public": public, "public_since": clock}
 	return _insert(sender, code, nick, character, cosmetics)
 
 func join(sender: int, code: String, nick: String, character: String, cosmetics: Dictionary, version: String) -> Dictionary:
@@ -48,6 +48,35 @@ func join(sender: int, code: String, nick: String, character: String, cosmetics:
 	if room.phase != "lobby": error = "started"; return {}
 	if room.players.size() >= GameConfig.ROOM_CAPACITY: error = "full"; return {}
 	return _insert(sender, code, nick, character, cosmetics)
+
+# Partida rápida: la sala pública de ese modo que más lleva esperando, en lobby y con hueco; si no hay, una nueva.
+# Las salas de CREAR SALA son privadas: aquí no salen.
+func quick(sender: int, nick: String, character: String, cosmetics: Dictionary, version: String, mode: String) -> Dictionary:
+	if not validate(nick, character, cosmetics, version): return {}
+	if membership.has(sender): error = "already_joined"; return {}
+	var selected_mode := mode if GameConfig.MODES.has(mode) else "voodoo"
+	var best := ""
+	for code: String in rooms:
+		var room: Dictionary = rooms[code]
+		if not bool(room.get("public", false)) or room.mode != selected_mode or room.phase != "lobby": continue
+		if room.players.is_empty() or room.players.size() >= GameConfig.ROOM_CAPACITY: continue
+		if best.is_empty() or float(room.public_since) < float(rooms[best].public_since): best = code
+	if best.is_empty(): return create(sender, nick, character, cosmetics, version, selected_mode, true)
+	return _insert(sender, best, nick, character, cosmetics)
+
+# Una sala pública arranca sola: con 4 humanos, a los 30 s si hay al menos 2, o si alguien pide empezar con bots.
+func public_should_start(room: Dictionary) -> bool:
+	if not bool(room.get("public", false)) or room.phase != "lobby" or room.players.is_empty(): return false
+	var humans: int = room.players.size()
+	if humans >= GameConfig.ROOM_CAPACITY: return true
+	if bool(room.get("start_now", false)): return true
+	return humans >= 2 and clock - float(room.public_since) >= GameConfig.QUICK_AUTOSTART_SECONDS
+
+func start_public(room: Dictionary) -> void:
+	room.erase("start_now")
+	room.bots = GameConfig.ROOM_CAPACITY - room.players.size()
+	if room.mode == "greed": room.bots = 4 - room.players.size()
+	for player: Dictionary in room.players: player.ready = true
 
 func _insert(sender: int, code: String, nick: String, character: String, cosmetics: Dictionary) -> Dictionary:
 	var room: Dictionary = rooms[code]
@@ -73,6 +102,8 @@ func public_state(room: Dictionary) -> Dictionary:
 	var result := {}
 	for key in ["code", "players", "host", "mode", "duration", "phase", "arena_id", "bots"]:
 		result[key] = room[key]
+	result["public"] = bool(room.get("public", false))
+	result["public_wait"] = clock - float(room.get("public_since", clock))
 	if room.has("vote"): result["vote_state"] = room.vote.snapshot()
 	if room.phase == "loading" and room.has("sim"): result["initial"] = room.sim.snapshot()
 	return result.duplicate(true)
