@@ -11,7 +11,10 @@ signal room_failed(reason: String)
 signal snapshot_received(state: Dictionary)
 signal events_received(events: Array)
 signal pong_received(stamp: int)
-var peer: ENetMultiplayerPeer
+var peer: MultiplayerPeer
+var websocket := false
+# Código de sala que llega por un enlace de invitación (?sala=KWET7 en la web). Lo consume la pantalla JUGAR.
+var pending_invite_code := ""
 var room: Dictionary = {}
 var server_mode := false
 var snapshot_sequences: Dictionary = {}
@@ -56,27 +59,65 @@ func stop_host_server() -> void:
 		hosted_server_pid = -1
 		hosted_server_ip = ""
 
-func start_server(port: int = GameConfig.NET_PORT) -> Error:
-	peer = ENetMultiplayerPeer.new()
-	var error := peer.create_server(port, GameConfig.NET_MAX_PEERS, GameConfig.NET_CHANNEL_COUNT)
+# Servidor dedicado. Con use_websocket escucha WebSocket (internet, detrás de Caddy);
+# sin él, ENet por UDP (en clase y "Alojar en mi PC").
+func start_server(port: int = GameConfig.NET_PORT, use_websocket: bool = false, bind_address: String = "*") -> Error:
+	var error := OK
+	if use_websocket:
+		var ws := _new_websocket_peer()
+		error = ws.create_server(port, bind_address)
+		peer = ws
+	else:
+		var enet := ENetMultiplayerPeer.new()
+		if bind_address != "*": enet.set_bind_ip(bind_address)
+		error = enet.create_server(port, GameConfig.NET_MAX_PEERS, GameConfig.NET_CHANNEL_COUNT)
+		peer = enet
 	if error == OK:
+		websocket = use_websocket
 		multiplayer.server_relay = false
 		multiplayer.multiplayer_peer = peer
 		server_mode = true
-		log_line("listen UDP %d" % port)
+		log_line("listen %s %s:%d" % ["WebSocket" if use_websocket else "UDP", bind_address, port])
 	return error
 
+# Cliente. Si el destino es ws:// o wss:// va por WebSocket (servidor online); si no, ENet a una IP.
 func join_server(address: String, port: int = GameConfig.NET_PORT) -> Error:
 	leave_server()
-	peer = ENetMultiplayerPeer.new()
-	var error := peer.create_client(address, port, GameConfig.NET_CHANNEL_COUNT)
+	var error := OK
+	if is_websocket_url(address):
+		var ws := _new_websocket_peer()
+		error = ws.create_client(address)
+		peer = ws
+		websocket = true
+	else:
+		var enet := ENetMultiplayerPeer.new()
+		error = enet.create_client(address, port, GameConfig.NET_CHANNEL_COUNT)
+		peer = enet
 	if error == OK: multiplayer.multiplayer_peer = peer
+	else: peer = null
 	return error
+
+static func is_websocket_url(address: String) -> bool:
+	var lower := address.strip_edges().to_lower()
+	return lower.begins_with("ws://") or lower.begins_with("wss://")
+
+func _new_websocket_peer() -> WebSocketMultiplayerPeer:
+	var ws := WebSocketMultiplayerPeer.new()
+	# El estado de sala y el final de partida pueden pasar de los 64 KB por defecto.
+	ws.inbound_buffer_size = GameConfig.NET_WS_BUFFER_BYTES
+	ws.outbound_buffer_size = GameConfig.NET_WS_BUFFER_BYTES
+	ws.max_queued_packets = GameConfig.NET_WS_MAX_QUEUED_PACKETS
+	ws.handshake_timeout = GameConfig.NET_CONNECT_TIMEOUT_SECONDS
+	return ws
+
+func is_online_connected() -> bool:
+	return peer != null and websocket and not server_mode and peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
 
 func leave_server() -> void:
 	if peer != null: peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	peer = null
+	websocket = false
 	room.clear()
 	server_mode = false
 	incoming_sequence = -1
@@ -144,7 +185,14 @@ func room_error(reason: String) -> void:
 	room_failed.emit(reason)
 
 func can_send(id: int) -> bool:
-	return peer != null and id in multiplayer.get_peers() and peer.get_peer(id).get_state() == ENetPacketPeer.STATE_CONNECTED
+	if peer == null or not id in multiplayer.get_peers(): return false
+	if peer is WebSocketMultiplayerPeer:
+		var socket := (peer as WebSocketMultiplayerPeer).get_peer(id)
+		return socket != null and socket.get_ready_state() == WebSocketPeer.STATE_OPEN
+	if peer is ENetMultiplayerPeer:
+		var packet_peer := (peer as ENetMultiplayerPeer).get_peer(id)
+		return packet_peer != null and packet_peer.get_state() == ENetPacketPeer.STATE_CONNECTED
+	return true
 
 func send_snapshot(id: int, state: Dictionary) -> void:
 	if not can_send(id): return

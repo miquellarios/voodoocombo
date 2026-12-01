@@ -57,7 +57,11 @@ func _run() -> void:
 			quit()
 		else: push_error(reason); quit(1)
 	)
-	assert(net.join_server("127.0.0.1", 17777) == OK)
+	# Con una URL ws:// como argumento prueba el servidor online (WebSocket); si no, ENet en 17777.
+	var target := "127.0.0.1"
+	for argument: String in OS.get_cmdline_user_args():
+		if argument.begins_with("ws://") or argument.begins_with("wss://"): target = argument
+	assert(net.join_server(target, 17777) == OK)
 
 func _room(value: Dictionary) -> void:
 	room = value

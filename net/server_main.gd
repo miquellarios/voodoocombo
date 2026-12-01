@@ -10,17 +10,25 @@ var accumulator := 0.0
 var session_xp: Dictionary = {}
 var lan_ad_elapsed := 0.0
 var listen_port := GameConfig.NET_PORT
+var use_websocket := false
+var bind_address := "*"
 
 func _ready() -> void:
 	Net.request_received.connect(_request)
 	Net.peer_left.connect(_depart)
-	LanDiscovery.start_discovery(GameConfig.LAN_DISCOVERY_PORT)
 	var args := OS.get_cmdline_user_args()
+	# --ws: servidor de internet (WebSocket, puerto 7780 por defecto). Sin --ws: ENet en UDP 7777, como en clase.
+	use_websocket = args.has("--ws")
+	if use_websocket: listen_port = GameConfig.NET_WS_PORT
 	var arg_index := args.find("--port")
 	if arg_index >= 0 and arg_index + 1 < args.size(): listen_port = int(args[arg_index + 1])
-	var error := Net.start_server(listen_port)
+	var bind_index := args.find("--bind")
+	if bind_index >= 0 and bind_index + 1 < args.size(): bind_address = args[bind_index + 1]
+	# El anuncio por la red local solo tiene sentido en el servidor de clase.
+	if not use_websocket: LanDiscovery.start_discovery(GameConfig.LAN_DISCOVERY_PORT)
+	var error := Net.start_server(listen_port, use_websocket, bind_address)
 	if error != OK:
-		push_error("ENet: %s" % error_string(error))
+		push_error("%s: %s" % ["WebSocket" if use_websocket else "ENet", error_string(error)])
 		get_tree().quit(1)
 
 func _process(delta: float) -> void:
@@ -56,7 +64,7 @@ func _process(delta: float) -> void:
 		public_rooms.append(status)
 	HttpEndpoint.set_status({"rooms": public_rooms})
 	lan_ad_elapsed += delta
-	if lan_ad_elapsed >= 1.0:
+	if not use_websocket and lan_ad_elapsed >= 1.0:
 		lan_ad_elapsed = 0.0
 		var open_rooms: Array = rooms.values().filter(func(value: Dictionary) -> bool: return value.phase in ["lobby", "voting"])
 		if open_rooms.is_empty():
