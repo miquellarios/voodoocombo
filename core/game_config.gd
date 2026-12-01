@@ -76,6 +76,8 @@ const ONLINE_HOSTING_LABEL_SIZE := Vector2(420, 45)
 const NET_MAX_PEERS := 32
 const NET_MAX_ROOMS := 8
 const NET_TICK := 1.0 / 30.0
+# Si un muñeco salta más que esto en un paso (portal, golpe, ronda nueva), se dibuja directamente en su sitio.
+const RENDER_SNAP_DISTANCE := 80.0
 const NET_SNAPSHOT_TICK := 1.0 / 20.0
 const NET_MAX_FRAME := 0.25
 const NET_VERSION := PROJECT_VERSION

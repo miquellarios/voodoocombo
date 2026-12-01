@@ -202,7 +202,7 @@ func _network_process(delta: float) -> void:
 		if pending_spell: Net.intent.rpc_id(1, client_match.seq, "spell")
 		pending_dash = false
 		pending_spell = false
-	_read_state(client_match.render(delta))
+	_read_state(client_match.render(delta, simulation_accumulator / GameConfig.NET_TICK))
 	ping_clock += delta
 	if ping_clock >= 1.0:
 		ping_clock = 0.0
@@ -365,12 +365,14 @@ func _process(delta: float) -> void:
 	simulation_accumulator += minf(delta, 0.25)
 	while simulation_accumulator >= 1.0 / 30.0 and state == "playing":
 		var inputs: Array[Dictionary] = [{"move": Input.get_vector("move_left", "move_right", "move_up", "move_down"), "dash": pending_dash, "spell": pending_spell}]
+		sim_prev_positions = _simulation_positions()
 		simulation.step(1.0 / 30.0, inputs)
 		pending_dash = false
 		pending_spell = false
 		simulation_accumulator -= 1.0 / 30.0
 		_read_simulation()
 		_show_simulation_events()
+	if state == "playing": _interpolate_player_positions(simulation_accumulator * 30.0)
 	if state == "playing":
 		if not players.is_empty() and float(players[local_player].dash_left) > 0.0 and dash_trail_emit <= 0.0:
 			_add_dash_trail(players[local_player].pos, players[local_player].color)
@@ -424,6 +426,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _begin_match(arena_id: String = "", overrides: Dictionary = {}) -> void:
+	sim_prev_positions.clear()
 	Fx.clear_text()
 	spell_effects.clear()
 	pin_projectiles.clear()
@@ -463,6 +466,25 @@ func _begin_match(arena_id: String = "", overrides: Dictionary = {}) -> void:
 		if not character_sheets.has(key): character_sheets[key] = load("res://assets/characters/%s.png" % key)
 	floating.clear()
 	_build_loading()
+
+# La simulación va a 30 pasos por segundo. Para que en pantallas de 60/144 Hz los muñecos no se muevan a saltos,
+# se dibujan entre la posición del paso anterior y la del actual.
+var sim_prev_positions: Array[Vector2] = []
+
+func _simulation_positions() -> Array[Vector2]:
+	var result: Array[Vector2] = []
+	if simulation != null:
+		for player: Dictionary in simulation.players: result.append(player.pos)
+	return result
+
+func _interpolate_player_positions(alpha: float) -> void:
+	if simulation == null or Fx.hitstop > 0.0: return
+	var current := _simulation_positions()
+	if sim_prev_positions.size() != current.size(): sim_prev_positions = current
+	for index in mini(players.size(), current.size()):
+		var from: Vector2 = sim_prev_positions[index]
+		var to: Vector2 = current[index]
+		players[index].pos = to if from.distance_to(to) > GameConfig.RENDER_SNAP_DISTANCE else from.lerp(to, clampf(alpha, 0.0, 1.0))
 
 func _read_simulation() -> void:
 	_read_state(simulation.snapshot())

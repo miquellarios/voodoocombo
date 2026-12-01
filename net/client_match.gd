@@ -8,6 +8,8 @@ var frames: Array[Dictionary] = []
 var player_index := 0
 var peer_id := 0
 var predicted := Vector2.ZERO
+# Posición predicha en el paso anterior: se interpola entre las dos para que el muñeco se mueva suave a cualquier fps.
+var predicted_prev := Vector2.ZERO
 var target := Vector2.ZERO
 var correction := false
 var correction_duration := GameConfig.NET_CORRECTION_SMALL_SECONDS
@@ -25,6 +27,7 @@ func setup(initial: Dictionary, id: int) -> void:
 	for index in state.players.size():
 		if int(state.players[index].peer_id) == id: player_index = index
 	predicted = state.players[player_index].pos
+	predicted_prev = predicted
 	target = predicted
 	clock = float(state.elapsed)
 	frames.clear()
@@ -53,7 +56,10 @@ func receive(snapshot: Dictionary) -> void:
 	for input: Dictionary in pending:
 		target = _move(target, input.move, float(input.dt), bool(input.dash))
 	var error := predicted.distance_to(target)
-	if error > GameConfig.NET_CORRECT_SNAP: predicted = target; correction = false
+	if error > GameConfig.NET_CORRECT_SNAP:
+		predicted = target
+		predicted_prev = target
+		correction = false
 	elif error >= GameConfig.NET_CORRECT_MIN:
 		correction = true
 		correction_duration = GameConfig.NET_CORRECTION_SMALL_SECONDS if error < GameConfig.NET_CORRECT_MEDIUM else GameConfig.NET_CORRECTION_MEDIUM_SECONDS
@@ -63,6 +69,7 @@ func predict(move: Vector2, delta: float, dash: bool) -> void:
 	if float(state.get("round_wait",0)) > 0: return
 	var player: Dictionary = state.players[player_index]
 	if dash and float(player.dash_cd) <= 0 and float(player.stun) <= 0: dash_left = GameConfig.DASH_DURATION
+	predicted_prev = predicted
 	predicted = _move(predicted, move, delta, dash_left > 0)
 	dash_left = maxf(0, dash_left - delta)
 	pending.append({"seq": seq, "move": move, "dt": delta, "dash": dash_left > 0})
@@ -99,10 +106,12 @@ func _move(position: Vector2, move: Vector2, delta: float, dashing: bool) -> Vec
 				moved = ArenaPhysics.move_circle(conveyor_feet, direction * GameConfig.CONVEYOR_SPEED * delta, GameConfig.PLAYER_FOOT_RADIUS, state.player_hitbox_rects) - Vector2(0,GameConfig.PLAYER_FOOT_OFFSET)
 	return moved
 
-func render(delta: float) -> Dictionary:
+func render(delta: float, alpha: float = 1.0) -> Dictionary:
 	clock += delta
 	if correction:
+		var before_correction := predicted
 		predicted = predicted.lerp(target, minf(1.0, delta / maxf(0.001, correction_duration)))
+		predicted_prev += predicted - before_correction
 		if predicted.distance_to(target) < 1.0: correction = false
 	var result := state.duplicate(true)
 	var render_time := clock - interpolation_delay
@@ -116,5 +125,5 @@ func render(delta: float) -> Dictionary:
 		for index in result.players.size():
 			if index < before.players.size() and index < after.players.size():
 				result.players[index].pos = before.players[index].pos.lerp(after.players[index].pos, weight)
-	result.players[player_index].pos = predicted
+	result.players[player_index].pos = predicted_prev.lerp(predicted, clampf(alpha, 0.0, 1.0))
 	return result
