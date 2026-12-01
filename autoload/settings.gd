@@ -31,7 +31,8 @@ func _ready() -> void:
 		window_fullscreen = bool(config.get_value("display", "fullscreen", window_fullscreen))
 		window_size_index = clampi(int(config.get_value("display", "window_size_index", window_size_index)), 0, GameConfig.WINDOW_SIZE_OPTIONS.size() - 1)
 		I18n.set_language(str(config.get_value("general", "language", "es")))
-	ui_scale = _nearest_ui_scale(ui_scale)
+	# La escala de interfaz se quitó (fase 16): las pantallas tienen posiciones fijas para 1280×720 y la ventana ya se adapta sola.
+	ui_scale = 1.0
 
 func _nearest_ui_scale(value: float) -> float:
 	var nearest: float = GameConfig.SETTINGS_UI_SCALE_VALUES[0]
@@ -58,9 +59,7 @@ func save() -> void:
 	config.save("user://settings.cfg")
 
 func scale_canvas_layer(layer: CanvasLayer) -> void:
-	var scale_value := ui_scale
-	var center := Vector2(GameConfig.VIEWPORT_WIDTH, GameConfig.VIEWPORT_HEIGHT) * 0.5
-	layer.transform = Transform2D(Vector2(scale_value, 0.0), Vector2(0.0, scale_value), center * (1.0 - scale_value))
+	layer.transform = Transform2D.IDENTITY
 
 func apply_ui_scale() -> void:
 	if not is_inside_tree(): return

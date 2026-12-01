@@ -89,7 +89,6 @@ func _refresh() -> void:
 	for child in page.get_children(): child.queue_free()
 	match selected_tab:
 		0:
-			_add_choice("settings_ui_scale", ["75 %", "85 %", "100 %", "115 %", "130 %", "150 %"], _get_scale_index, _set_scale_index)
 			_add_choice("settings_reduce_motion", ["settings_no", "settings_yes"], func() -> int: return int(Settings.reduce_motion), func(v: int) -> void: Settings.reduce_motion = v == 1)
 			_add_choice("settings_reduce_flashes", ["settings_no", "settings_yes"], func() -> int: return int(Settings.reduce_flashes), func(v: int) -> void: Settings.reduce_flashes = v == 1)
 			_add_choice("settings_vibration", ["settings_no", "settings_yes"], func() -> int: return int(Settings.vibration), func(v: int) -> void: Settings.vibration = v == 1)
