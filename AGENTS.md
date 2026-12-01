@@ -1,14 +1,15 @@
-# AGENTS.md — VoodooCombo (versión para la fase 14)
+# AGENTS.md — VoodooCombo (versión para la fase 15)
 
 > Instrucciones permanentes para el agente (Codex las lee en cada tarea). Es la fuente de verdad del proyecto:
 > si un prompt contradice este archivo, pregunta antes de programar.
-> **Esta versión describe cómo tiene que quedar el juego al terminar la fase 14.** Incluye todo lo de las fases 10-13, y además:
-> - conectar con código de invitación, lista de partidas en la red local y UPnP;
-> - online fluido (cola de entradas, snapshot en un paquete);
-> - registros para saber por qué se cierra;
-> - escala de la interfaz en todo el juego.
+> **Esta versión describe cómo tiene que quedar el juego al terminar la fase 15.** Incluye todo lo de las fases 10-14, y además:
+> - servidor en internet por WebSocket seguro;
+> - versión web;
+> - enlaces de invitación que te meten en la sala;
+> - partida rápida;
+> - reconexión automática.
 >
-> Antes de empezar la fase 14, copia este archivo a la raíz del proyecto como `AGENTS.md`. Sustituye a la versión de la fase 13.
+> Antes de empezar la fase 15, copia este archivo a la raíz del proyecto como `AGENTS.md`. Sustituye a la versión de la fase 14.
 > Visión y referencias del diseño para humanos: `docs/DISENO.md`. Requisitos del enunciado y plan: `docs/PLAN.md`.
 
 ## 1. Qué es
@@ -324,36 +325,41 @@ Sin otros humanos, a partir de los 5 s se puede saltar con Espacio.
 Plan completo del equipo: `docs/codex/plan-multijugador.md`. Guía para desplegar el servidor: `docs/DESPLIEGUE.md`.
 
 ### 5.1 Servidor dedicado
-- **Transporte:** `ENetMultiplayerPeer` por UDP, puerto **7777**.
-- **Arranque:**
-  - `godot --headless --path . -- --server --port 7777`;
-  - carga `scenes/server/server.tscn`, sin menús, HUD, audio ni texturas.
+- **Transporte:**
+  - **En internet:** `WebSocketMultiplayerPeer`.
+    - Arranque: `godot --headless --path . -- --server --ws --bind 127.0.0.1 --port 7780`.
+    - Caddy lo publica como `wss://<dominio>/ws`, con certificado. Así, el navegador y el `.exe` se conectan igual.
+  - **Sin internet (en clase / alojar en mi PC):** `ENetMultiplayerPeer` por UDP 7777.
+    - Arranque: `godot --headless --path . -- --server --port 7777`.
+  - **Cliente:** `Net.join_server(destino)` usa WebSocket si `destino` empieza por `ws://` o `wss://`, y ENet si es una IP.
+  - Las dos formas cargan `scenes/server/server.tscn`, sin menús, HUD, audio ni texturas.
+- **Dónde está el servidor:** `assets/servidor.json` (`ws_url`, `web_url`). En la web se calcula de la página (`wss://` + `location.host` + `/ws`).
+- **Despliegue:** `deploy/` (Oracle Cloud Madrid, Caddy, systemd y DuckDNS). La guía para humanos está en `docs/SERVIDOR-ONLINE.md`, y `sudo /opt/voodoocombo/actualizar.sh` regenera la web y el `.exe`.
 - **Un proceso, varias salas:**
   - `MAX_PEERS = 32` (8 salas de 4);
   - cada sala con su propia `MatchSim` a **30 Hz**.
-- **Dónde corre:** Oracle Cloud Always Free para jugar desde casa y, de respaldo, un PC de clase en la red local.
-- **Conectar tiene que ser fácil** (pantalla JUGAR ONLINE, `docs/media/online_facil_referencia.png`):
-  - **Crear partida:**
-    - arranca el servidor dedicado como proceso aparte con el mismo ejecutable y se conecta a `127.0.0.1`;
-    - enseña un **código de invitación** (`SALA-DIRECCIÓN`, clase `InviteCode`) con COPIAR INVITACIÓN.
-  - **Qué dirección lleva el código** (en este orden):
-    1. la IP pública, si el UPnP abre el puerto 7777 UDP solo;
-    2. la IP de la VPN (Radmin 26.x, Tailscale 100.64-127.x, ZeroTier);
-    3. la IP de la red local, sin adaptadores virtuales.
-  - Se ve qué red se ha usado y se puede cambiar.
-  - Al cerrar la sala o el juego: se quita el puerto UPnP y se mata el proceso del servidor.
-- **Unirse:**
+- **Jugar desde casa** (lo más importante del proyecto para el profesor):
+  - **CREAR SALA** → **INVITAR** copia un enlace `https://<dominio>/?sala=KWET7`;
+  - quien lo abre en el navegador entra **directamente en la sala**, sin IPs, sin puertos y sin instalar nada;
+  - en el `.exe`, el enlace o el código se pega en UNIRSE.
+- **Partida rápida:** junta a quien esté buscando en salas públicas del mismo modo. Empieza sola a los 30 s con al menos 2 humanos, rellenando con bots.
+- **Reconexión:** si se corta la conexión, el servidor guarda el hueco 20 s y el cliente vuelve solo con su `token`.
+- **Estado del servidor:** se ve arriba en JUGAR. Si no contesta en 5 s: "Servidor en mantenimiento", y se puede jugar contra bots o sin internet.
+- **Sin internet (en clase):**
   - **Partidas en tu red:** lista automática por broadcast UDP 7778 (`LanDiscovery`); ENTRAR con un clic.
-  - **Código:** campo con PEGAR. Vale el código de invitación entero o solo los 5 caracteres de la sala; con solo la sala, se busca en la red local.
-  - **Misma red:** si la partida está en tu red, se entra por la IP local aunque el código lleve la pública.
-  - La IP a mano solo está en AJUSTES → ONLINE → Avanzado.
-- **Servidor del equipo (Oracle):** cuando esté, tercera opción "Servidor VoodooCombo", solo con código de sala (`GameConfig.ONLINE_HOST`).
+  - **Unirse con código:** con solo los 5 caracteres de la sala, se busca en la red local.
+  - **Alojar en mi PC:** arranca el servidor dedicado como proceso aparte con el mismo ejecutable y se conecta a `127.0.0.1`. Al salir, se mata el proceso.
+  - **IP del anfitrión:** primero las de la red local real, sin adaptadores virtuales; se puede cambiar. La IP a mano solo está en AJUSTES → ONLINE → Avanzado.
 - **Si no conecta:** 3 reintentos y un mensaje en una línea que diga qué hacer. Nunca se queda colgado. Antes de alojar por primera vez, aviso del cortafuegos de Windows.
 - **Registros:**
   - `user://logs/godot.log` y `user://logs/servidor.log`, con un botón para abrir la carpeta en AJUSTES → ONLINE;
   - aviso al arrancar si la última vez el juego se cerró mal.
-- **Ejecutable:** `build/VoodooCombo-v<versión>-Windows.zip`, con el exe, `LEEME.txt` y `servidor.bat`.
-  - `build/` no se sube al repositorio; el zip va en GitHub Releases.
+- **Versión web:** preset "Web", sin hilos.
+  - Al abrir: "Pulsa para jugar" (para que el navegador deje sonar el audio).
+  - Sin SALIR, sin tamaño de ventana y sin las opciones de red local.
+  - Objetivo: 60 fps en Chrome.
+- **Ejecutable:** el servidor lo genera con `actualizar.sh` y se descarga en `https://<dominio>/descargar/VoodooCombo-Windows.zip`.
+  - `build/` no se sube al repositorio.
   - La versión del juego se ve en el menú y tiene que coincidir con la del servidor.
 - **Contra bots:** la misma `MatchSim` en local, sin red.
 - **Solo hay una fuente de verdad de la red:** el autoload `Net`. Todas las RPC viven ahí, para que la ruta `/root/Net` sea igual en todos los peers.
@@ -578,18 +584,27 @@ Cada acción tiene respuesta visual y sonora en menos de 100 ms. Todo pasa por l
   - **Pestañas:** PARTIDA · PANTALLA · SONIDO · ONLINE.
   - **Cada opción es una fila** con **‹ valor ›** y flechas clicables. Con teclado o mando: izquierda y derecha cambian el valor, y arriba y abajo cambian de fila. Se guarda solo.
   - **PARTIDA:**
-    - escala de la interfaz 75/85/100/115/130/150 %; escala **toda** la interfaz, sin solapes;
     - reducir movimiento;
     - reducir destellos;
     - vibración;
     - idioma (ESPAÑOL / CATALÀ / ENGLISH).
-  - **PANTALLA:** modo (ventana o pantalla completa) y tamaño de ventana.
+  - **PANTALLA:** modo (ventana o pantalla completa) y tamaño de ventana (no en la web).
   - **SONIDO:** música y efectos.
-  - **ONLINE:** servidor e IP.
+  - **ONLINE:** servidor online (avanzado, para pruebas), servidor de clase e IP, y carpeta de registros. En la web no hay nada de esto.
+  - **Sin escala de interfaz:** se quitó en la fase 16 porque descuadraba las pantallas. Todo se diseña a 1280×720 y la ventana se adapta sola.
   - También se abren desde la pausa.
 - **Layout:** los menús se montan con contenedores (`VBoxContainer`, `HBoxContainer`, `MarginContainer`), no con posiciones fijas, para que ningún texto se salga ni se pise en ningún idioma ni escala.
 
 ## 9. Cómo trabajar
+
+### Fase 15 — decisiones de implementación (Claude, 01/12/2026)
+
+- Red: `Net.start_server(port, use_websocket, bind)` y `Net.join_server(destino)`; `OnlineConfig` (`net/online_config.gd`) dice la URL del servidor, la de la web y los enlaces de invitación, y saca el código de lo que pegue el jugador.
+- `OnlineLobby._entry()` es la pantalla JUGAR online; `_lan_entry()` es SIN INTERNET (la de la fase 14). La conexión al servidor online se abre al entrar en JUGAR y se reutiliza para crear, entrar y partida rápida.
+- Partida rápida: `RoomDirectory.quick()`, `public_should_start()` y `start_public()`.
+- Web: `main._build_web_start()` (pulsa para jugar) y `Net.pending_invite_code` para `?sala=`.
+- Pruebas de red en Linux: `tools/test-network.sh [modo] [ws]`.
+- Pendiente: 15f (reconexión), en `docs/codex/fase-15/FASE-15f-reconexion.md`.
 
 ### Fase 13 — decisiones de implementación
 
@@ -598,7 +613,7 @@ Cada acción tiene respuesta visual y sonora en menos de 100 ms. Todo pasa por l
 - Los textos añadidos a controles e historial pasan por I18n en español, catalán e inglés. El historial traduce el modo y usa el número de partidas válidas para decidir si muestra el estado vacío. Los textos de interfaz van en hueso/brasa; el dorado se reserva para doblones y sus efectos.
 - Revisión de cierre: Godot 4.7.2, `tests/run_tests.gd`, pruebas de vista/escena y `tools/test-network.ps1` por modo. Consulta resultados y pendientes de revisión humana en `docs/BITACORA.md`.
 
-- **Una fase cada vez:** trabaja solo en la fase que se pide. Hay un commit por bloque (`Fase 14a: <resumen>`).
+- **Una fase cada vez:** trabaja solo en la fase que se pide. Hay un commit por bloque (`Fase 15a: <resumen>`).
 - **Capturas:** después de cada bloque de interfaz, guarda capturas en `docs/capturas/fase-N/` y revisa que nada se pisa.
 - **Antes de programar:** resume en 3-5 líneas qué vas a hacer.
 - **Tests:** si hay Godot en el PATH como `godot`, ejecuta `godot --headless --path . --script res://tests/run_tests.gd` y arregla lo que falle. Si no está, dilo.
