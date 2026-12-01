@@ -20,7 +20,11 @@
 | **Claude** | Diseño, arte y documentos. **Desde el 01/12/2026 también programa** (Miquel lo pidió: "Claude arregla y prueba"): arregla, prueba con capturas y sube a `main`. |
 | **Miquel y Joel** | Prueban, deciden y aprueban. |
 
-**Mientras Claude programa, Codex no sube nada a `main`**, para no pisarse. Si vuelve Codex, que lea antes el "Registro de Claude" de `docs/BITACORA.md`.
+**Para no pisarse, cada uno toca solo lo suyo.** Ahora (01/12/2026):
+- Codex hace la reconexión automática (`docs/codex/fase-15/FASE-15f-reconexion.md`).
+- Claude monta el servidor de Oracle y no toca el código de red.
+
+Antes de empezar, Codex lee el "Registro de Claude" de `docs/BITACORA.md`.
 
 ## 3. Estado actual (01/12/2026)
 
