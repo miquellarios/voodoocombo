@@ -16,19 +16,24 @@
 
 | Quién | Qué hace |
 |---|---|
-| **Codex** (lo maneja Joel) | Escribe el código del juego en Godot. Lee `AGENTS.md` y hace una fase cada vez, con un commit por bloque (`Fase 11a: …`). |
-| **Claude** | Diseño, arte y documentos. Escribe los documentos para Codex (`docs/codex/fase-N-*.md`), genera todo el arte por código, revisa el código de Codex y detecta bugs para la fase siguiente. |
+| **Codex** (lo maneja Joel) | Escribía el código del juego en Godot (fases 1-14), una fase cada vez, con un commit por bloque (`Fase 11a: …`). |
+| **Claude** | Diseño, arte y documentos. **Desde el 01/12/2026 también programa** (Miquel lo pidió: "Claude arregla y prueba"): arregla, prueba con capturas y sube a `main`. |
 | **Miquel y Joel** | Prueban, deciden y aprueban. |
 
-**Claude normalmente no programa el juego.** Si hay que cambiarlo, escribe o amplía un bloque en `docs/codex/`, salvo que el equipo pida lo contrario.
+**Mientras Claude programa, Codex no sube nada a `main`**, para no pisarse. Si vuelve Codex, que lea antes el "Registro de Claude" de `docs/BITACORA.md`.
 
-## 3. Estado actual (27/11/2026)
+## 3. Estado actual (01/12/2026)
 
 | Fase | Estado |
 |---|---|
-| 1-13 | Hechas por Codex. Registro en `docs/BITACORA.md`. |
-| **14** | Escrita, pendiente: `docs/codex/fase-14/FASE-14.md`. |
-| **15** | Escrita, pendiente: `docs/codex/fase-15/FASE-15.md`. |
+| 1-14 | Hechas por Codex. Registro en `docs/BITACORA.md`. |
+| Arreglos | Hechos por Claude: movimiento suave (interpolación), escala de interfaz quitada, carga, podio, marcador, taquilla e historial. |
+| **15** | Hecha por Claude salvo la **reconexión automática (15f)**. Ver "Registro de Claude" en la bitácora. |
+
+**Cómo probar el online sin Oracle** (lo que hace Claude):
+- `tools/test-network.sh voodoo ws`: servidor WebSocket + 5 clientes headless.
+- Servidor `godot --headless --path . -- --server --ws --bind 127.0.0.1 --port 7780` y dos juegos con `-- --online-url ws://127.0.0.1:7780`.
+- Web: exportar el preset "Web" a `build/web/` y servirlo con Caddy en `:8099` (`/ws` → 7780), como en `docs/codex/fase-15/FASE-15.md` §15h.
 
 **Fase 14:**
 - **El cuelgue:** `to_local()` en un `Control` crea un `Label` en cada fotograma.

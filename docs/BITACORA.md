@@ -439,3 +439,44 @@ Formato de cada entrada:
 - Publicados `main`, el tag `v0.14.0` y el release con el ZIP adjunto: https://github.com/miquellarios/voodoocombo/releases/tag/v0.14.0.
 - Pruebas reales con dos PCs, pendientes en este entorno: (1) misma wifi y entrada desde lista — pendiente; (2) entrada con cinco caracteres — pendiente; (3) otra casa con UPnP o ayuda — pendiente; (4) Radmin/Tailscale — pendiente; (5) partida online de 90 s y ausencia de errores — pendiente; (6) memoria tras tres partidas — pendiente; (7) salida del anfitrión y vuelta del cliente al menú — pendiente. Se necesita ejecutarlas con los equipos y redes físicos.
 - Humanos: realizar los siete puntos anteriores y anotar el resultado de cada uno; probar también menú, HUD, lobby, podio y taquilla en una ventana de Windows.
+
+## Registro de Claude (fase 16: arreglos y online por enlace)
+
+> A partir de aquí programa Claude directamente, a petición de Miquel ("Claude arregla y prueba"). Codex no sube nada mientras tanto.
+
+### Movimiento suave
+- **Problema:** la simulación va a 30 Hz y la pantalla a 60/144 Hz sin interpolar, así que los muñecos avanzaban a saltos ("se ve super lageado"). Medido con una traza: la x de un bot repetía valor 1 de cada 2 fotogramas.
+- **Arreglo:** en local se dibuja interpolando entre el paso anterior y el actual de la simulación; online, la predicción propia también se interpola. Si un muñeco salta más de 80 px (portal, reaparición) no se interpola.
+
+### Interfaz
+- **Escala de interfaz quitada:** las pantallas tienen posiciones fijas para 1280×720 y la ventana ya se adapta sola; la escala lo descuadraba todo y a 150 % no se podía volver. Siempre 100 %.
+- **Carga:** mapa grande a la izquierda, trampas con nombre y descripción, retos, consejo grande y barra a lo ancho. Las reglas del modo ya no pisan el título. La barra medía 27 px en vez de 8 porque se le daba tamaño antes de entrar en el árbol.
+- **Podio:** placas, nombres y botones colocados sobre la imagen real del podio.
+- **Partida:** los nombres de los rivales no se salen de la pantalla ni se meten bajo el marcador; la tarjeta del marcador se vuelve translúcida si un muñeco pasa por debajo.
+- **Taquilla:** rueda de emotes con aro y huecos redondos; los iconos ya no salen estirados.
+- **Historial:** una fila por partida con fecha corta, modo, ganador y tu puesto.
+
+### Fase 15a — WebSocket
+- `--server --ws [--bind 127.0.0.1] [--port 7780]` escucha WebSocket; sin `--ws` sigue ENet en UDP 7777 (clase y "Alojar en mi PC"). `Net.join_server()` usa WebSocket si el destino empieza por `ws://` o `wss://`.
+- `tools/test-network.sh [modo] [ws]`: la prueba de 4 clientes + 1 rechazado en Linux. Pasa con WebSocket (voodoo, greed) y con ENet (survival).
+
+### Fase 15b-15e — Servidor, pantalla JUGAR, INVITAR, partida rápida
+- `assets/servidor.json` dice dónde está el servidor para el `.exe`. En la web se calcula de la página. Para pruebas: `--online-url ws://…` o AJUSTES → ONLINE → "Servidor online (avanzado)". El servidor de Oracle reescribe `servidor.json` con su dominio al generar el `.zip` de Windows (`deploy/actualizar.sh`).
+- **Pantalla JUGAR nueva** (online primero): estado del servidor con ping, CREAR SALA, PARTIDA RÁPIDA, campo para enlace o código, CONTRA BOTS, SIN INTERNET (la pantalla de la fase 14, intacta) y MENÚ.
+- **Lobby online:** SALA + código grande + INVITAR, que copia "¡Te reto a VoodooCombo! … https://<dominio>/?sala=CODIGO". En el móvil abre además el menú de compartir.
+- **Enlace en la web:** `?sala=CODIGO` te mete en la sala al arrancar (pide el nombre si es la primera vez) y se quita de la dirección.
+- **Partida rápida:** `quick(modo)` te mete en la sala pública de ese modo que más lleva esperando; si no hay, crea una. Empieza sola con 4 humanos, a los 30 s con 2 o más (rellena con bots) o con EMPEZAR CON BOTS (aparece a los 10 s si estás solo). Las salas de CREAR SALA no salen en partida rápida.
+- **Errores** en una línea: sala que no existe (con botón CREAR MI SALA), ya empezada, llena, versión distinta (en el `.exe`, botón para descargar la nueva).
+
+### Fase 15g — Versión web
+- Preset "Web" sin hilos. Primera pantalla "Pulsa cualquier tecla o haz clic" (el navegador no deja sonar el audio antes). Sin SALIR ni tamaño de ventana ni opciones de red local; enlace "Descargar para Windows".
+- **Bug encontrado:** el parpadeo de "Pulsa…" era un tween infinito del nodo principal; al borrar la pantalla daba vueltas sin fin y en el navegador congelaba la página. Ahora va ligado al texto.
+
+### Pruebas hechas por Claude
+- Servidor `--ws` + dos juegos de escritorio con capturas: crear sala → INVITAR copia el mensaje → el segundo pega el enlace y entra → votación → partida online completa (ping ~50 ms en local, snapshot máximo 855 B).
+- Web exportada + Caddy local (`:8099`, `/ws` → 7780) + Chromium: pulsa para jugar → nombre → menú → JUGAR.
+
+### Pendiente
+- **15f, reconexión automática:** no está hecha. Si se corta la conexión, se vuelve al menú como antes.
+- **Controles táctiles:** no hay. El enlace hay que abrirlo en un ordenador (con WhatsApp Web, por ejemplo).
+- **Servidor de Oracle:** lo tienen que crear los humanos (`docs/SERVIDOR-ONLINE.md`). Hasta entonces, el estado sale en rojo "Servidor en mantenimiento" y se puede jugar contra bots o sin internet.
