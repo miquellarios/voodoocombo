@@ -241,11 +241,49 @@ func _ready() -> void:
 		spell_atlases.append(atlas)
 	Fx.floating_text.connect(_on_floating_text)
 	Fx.shake.connect(_on_shake)
-	if Profile.nick.strip_edges().is_empty():
-		_build_nickname_dialog()
+	# Enlace de invitación (?sala=KWET7): al terminar el arranque te mete directamente en esa sala.
+	Net.pending_invite_code = OnlineConfig.take_invite_from_page()
+	if OS.has_feature("web"):
+		_build_web_start()
 	else:
-		_build_menu()
+		_after_start()
 	if SessionLog.previous_session_crashed: call_deferred("_show_crash_notice")
+
+func _after_start() -> void:
+	if Profile.nick.strip_edges().is_empty(): _build_nickname_dialog()
+	elif not Net.pending_invite_code.is_empty(): _build_online()
+	else: _build_menu()
+
+# Web: el navegador no deja sonar el audio hasta que el jugador toca algo, así que la primera pantalla pide un clic.
+func _build_web_start() -> void:
+	_clear_hud()
+	state = "web_start"
+	var root := _new_overlay()
+	var backdrop := _screen_backdrop()
+	root.add_child(backdrop)
+	var logo := TextureRect.new()
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	logo.texture = load("res://assets/ui/logo_brasa.png")
+	logo.position = Vector2(360, 150)
+	logo.size = Vector2(560, 253)
+	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(logo)
+	var prompt := _label(root, I18n.t("web_click_to_play"), Vector2(0, 470), 26, GameConfig.EMBER, false)
+	if not Settings.reduce_motion:
+		# El tween va ligado al texto: si fuese del nodo principal, al borrar la pantalla daría vueltas sin fin.
+		var blink := prompt.create_tween().set_loops()
+		blink.tween_property(prompt, "modulate:a", 0.35, 0.7)
+		blink.tween_property(prompt, "modulate:a", 1.0, 0.7)
+	if not Net.pending_invite_code.is_empty():
+		_label(root, I18n.t("joining_room") % Net.pending_invite_code, Vector2(0, 530), 20, GameConfig.BONE_TEXT, false)
+	backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+	backdrop.gui_input.connect(func(event: InputEvent): if event is InputEventMouseButton and event.pressed: _leave_web_start())
+
+func _leave_web_start() -> void:
+	if state != "web_start": return
+	Sfx.play_tone(660.0, 0.08)
+	_after_start()
 
 func _show_crash_notice() -> void:
 	var layer := CanvasLayer.new()
@@ -389,6 +427,10 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if state == "web_start" and ((event is InputEventKey and event.pressed) or (event is InputEventJoypadButton and event.pressed)):
+		get_viewport().set_input_as_handled()
+		_leave_web_start()
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == GameConfig.SETTINGS_F11_KEY:
 		Settings.toggle_fullscreen()
 		get_viewport().set_input_as_handled()
@@ -951,6 +993,16 @@ func _build_menu() -> void:
 		menu_logo_tween.set_loops()
 	var labels := [I18n.t("play"), I18n.t("characters"), I18n.t("settings"), I18n.t("history"), I18n.t("exit")]
 	var actions: Array[Callable] = [_build_online, _build_characters, _build_settings, _build_history, func(): get_tree().quit()]
+	if OS.has_feature("web"):
+		# En el navegador no se puede salir del juego; en su lugar, el enlace al .exe.
+		labels.pop_back()
+		actions.pop_back()
+		var download := _hud_label(root, Vector2(30, 674), Vector2(320, 28), 16, HORIZONTAL_ALIGNMENT_LEFT)
+		download.text = I18n.t("download_windows")
+		download.add_theme_color_override("font_color", GameConfig.EMBER)
+		download.mouse_filter = Control.MOUSE_FILTER_STOP
+		download.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		download.gui_input.connect(func(event: InputEvent): if event is InputEventMouseButton and event.pressed: OS.shell_open(OnlineConfig.download_url()))
 	for index in range(labels.size()):
 		var button := _button(root, labels[index], Vector2(0, 302 + index * 59), actions[index])
 		if not Settings.reduce_motion:
@@ -1315,6 +1367,8 @@ func _save_nickname(value: String) -> void:
 	Profile.save()
 	if nick_dialog_returns_to_characters:
 		_build_characters()
+	elif not Net.pending_invite_code.is_empty():
+		_build_online()
 	else:
 		_build_menu()
 
