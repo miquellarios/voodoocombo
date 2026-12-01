@@ -45,6 +45,24 @@ var pending_mode := "voodoo"
 var local_vote: ArenaVote
 var vote_view: ArenaVoteView
 var background := preload("res://assets/ui/lobby_mazmorra.png")
+# Servidor online (fase 15): idle → probing → online / offline.
+var online_state := "idle"
+var online_elapsed := 0.0
+var ping_elapsed := 0.0
+var ping_ms := -1
+var online_action := "" # create / join / quick: se lanza en cuanto hay conexión
+var online_code := ""
+var online_room := false # la sala actual está en el servidor online
+var status_label: Label
+var status_dot: Panel
+var link_field: LineEdit
+var invite_feedback: Label
+var invite_feedback_left := 0.0
+var lan_screen := false
+var quick_clock: Label
+var quick_bots_button: Button
+var public_wait_base := 0.0
+var public_wait_at := 0.0
 
 func _ready() -> void:
 	size = Vector2(1280, 720)
@@ -56,11 +74,17 @@ func _ready() -> void:
 	Net.room_failed.connect(_error)
 	Net.disconnected.connect(_error)
 	Net.events_received.connect(_events)
+	Net.pong_received.connect(_on_pong)
 	LanDiscovery.room_found.connect(_on_lan_room_found)
 	mapper.finished.connect(_on_upnp_finished)
-	LanDiscovery.start_discovery()
+	online_room = Net.is_online_connected()
 	if not Net.room.is_empty(): _room_changed(Net.room)
-	else: _entry()
+	else:
+		_entry()
+		if not Net.pending_invite_code.is_empty():
+			var code := Net.pending_invite_code
+			Net.pending_invite_code = ""
+			_join_online(code)
 
 func _new_view() -> void:
 	if is_instance_valid(view): remove_child(view); view.queue_free()
@@ -90,11 +114,194 @@ func _button(key: String, at: Vector2, dimensions: Vector2, action: Callable) ->
 	view.add_child(node)
 	return node
 
+# ── JUGAR (online primero) ──────────────────────────────────────────────
 func _entry() -> void:
+	lan_screen = false
+	_new_view()
+	notice.position = Vector2(80, 532)
+	var title := _label(I18n.t("online"), Vector2(0, 22), Vector2(1280, 64), 46)
+	title.add_theme_font_override("font", ThemeBuilder.title_font(46))
+	title.add_theme_color_override("font_color", GameConfig.BONE_TEXT)
+	status_dot = Panel.new()
+	status_dot.size = Vector2(12, 12)
+	status_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	view.add_child(status_dot)
+	status_label = _label("", Vector2(0, 80), Vector2(1280, 30), 18)
+	status_label.add_theme_color_override("font_color", GameConfig.LOADING_MUTED_TEXT)
+	# Izquierda: jugar con amigos.
+	_entry_panel(Rect2(106, 132, 522, 376)).add_theme_stylebox_override("panel", _network_panel_style())
+	var friends := _label(I18n.t("play_friends_title"), Vector2(126, 160), Vector2(482, 50), 30)
+	friends.add_theme_font_override("font", ThemeBuilder.title_font(30))
+	friends.add_theme_color_override("font_color", GameConfig.EMBER)
+	_label(I18n.t("play_friends_text"), Vector2(126, 216), Vector2(482, 62), 19)
+	_label(I18n.t("play_friends_hint"), Vector2(126, 286), Vector2(482, 28), 15).add_theme_color_override("font_color", GameConfig.LOADING_MUTED_TEXT)
+	var create := _solid_button("create_room", Vector2(200, 352), Vector2(334, 64), func(): _mode_select("online"))
+	create.grab_focus()
+	# Derecha arriba: partida rápida.
+	_entry_panel(Rect2(652, 132, 522, 174))
+	var quick := _label(I18n.t("quick_title"), Vector2(672, 156), Vector2(482, 40), 24)
+	quick.add_theme_font_override("font", ThemeBuilder.title_font(24))
+	_label(I18n.t("quick_text"), Vector2(672, 196), Vector2(482, 26), 15).add_theme_color_override("font_color", GameConfig.LOADING_MUTED_TEXT)
+	_solid_button("quick_button", Vector2(780, 234), Vector2(266, 50), func(): _quick_select(), false)
+	# Derecha abajo: enlace o código.
+	_entry_panel(Rect2(652, 332, 522, 176))
+	var join_title := _label(I18n.t("join_link_title"), Vector2(672, 356), Vector2(482, 36), 17)
+	join_title.add_theme_font_override("font", ThemeBuilder.title_font(17))
+	link_field = LineEdit.new()
+	link_field.max_length = 200
+	link_field.placeholder_text = I18n.t("join_link_placeholder")
+	link_field.position = Vector2(692, 406)
+	link_field.size = Vector2(300 if not OS.has_feature("web") else 300, 52)
+	link_field.add_theme_font_size_override("font_size", 22)
+	link_field.text_submitted.connect(func(_text: String): _join_link())
+	view.add_child(link_field)
+	code_field = link_field
+	_solid_button("join_enter", Vector2(1006, 406), Vector2(128, 52), _join_link)
+	var join_hint := _label(I18n.t("join_link_hint"), Vector2(672, 468), Vector2(482, 26), 15)
+	join_hint.add_theme_color_override("font_color", GameConfig.LOADING_MUTED_TEXT)
+	if not OS.has_feature("web"):
+		var paste := _button("online_paste", Vector2(1006, 464), Vector2(128, 34), func(): link_field.text = DisplayServer.clipboard_get().strip_edges(); link_field.grab_focus())
+		paste.add_theme_font_size_override("font_size", 15)
+		join_hint.size.x = 320
+	# Abajo: contra bots, sin internet (no en la web: el navegador no abre servidores ni UDP) y menú.
+	var web := OS.has_feature("web")
+	_button("bots", Vector2(130 if not web else 300, 640), Vector2(320, 50), func(): _mode_select("bots"))
+	if not web:
+		var lan := _button("offline_play", Vector2(460, 640), Vector2(420, 50), _lan_entry)
+		lan.add_theme_color_override("font_color", GameConfig.LOADING_MUTED_TEXT)
+	_button("menu", Vector2(890 if not web else 680, 640), Vector2(260, 50), _back_to_menu)
+	_start_probe()
+	_update_status()
+
+func _solid_button(key: String, at: Vector2, dimensions: Vector2, action: Callable, filled: bool = true) -> Button:
+	var node := _button(key, at, dimensions, action)
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = GameConfig.EMBER if filled else Color("2a1d40")
+	normal.border_color = GameConfig.EMBER if filled else Color("5c496d")
+	normal.set_border_width_all(0 if filled else 2)
+	normal.set_corner_radius_all(int(dimensions.y * 0.5))
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = Color("ff8a52") if filled else Color("3a2c52")
+	hover.border_color = GameConfig.EMBER
+	for state_name in ["normal", "disabled"]: node.add_theme_stylebox_override(state_name, normal)
+	for state_name in ["hover", "pressed", "focus"]: node.add_theme_stylebox_override(state_name, hover)
+	var text_color := Color("160e22") if filled else GameConfig.BONE_TEXT
+	for color_name in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: node.add_theme_color_override(color_name, text_color)
+	node.add_theme_font_override("font", ThemeBuilder.font("Oswald-Bold.woff2"))
+	node.add_theme_font_size_override("font_size", int(dimensions.y * 0.42))
+	return node
+
+func _back_to_menu() -> void:
+	if Net.is_online_connected() and room.is_empty(): Net.leave_server()
+	exit_requested.emit()
+
+func _update_status() -> void:
+	if not is_instance_valid(status_label): return
+	var color := Color("e0b84a")
+	match online_state:
+		"online":
+			color = Color("5fd38d")
+			status_label.text = I18n.t("server_online") % maxi(ping_ms, 1) if ping_ms >= 0 else I18n.t("server_checking")
+		"offline":
+			color = GameConfig.LOSS_TEXT
+			status_label.text = I18n.t("server_offline")
+		_:
+			status_label.text = I18n.t("server_checking")
+	var dot_style := StyleBoxFlat.new()
+	dot_style.bg_color = color
+	dot_style.set_corner_radius_all(6)
+	status_dot.add_theme_stylebox_override("panel", dot_style)
+	var text_width := ThemeBuilder.font("Oswald-Medium.woff2").get_string_size(status_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x if ThemeBuilder.font("Oswald-Medium.woff2") != null else 300.0
+	status_dot.position = Vector2(640.0 - text_width * 0.5 - 22.0, 89)
+
+# Se conecta al servidor online para saber si está y medir el ping. La conexión se queda abierta
+# y CREAR SALA / ENTRAR / BUSCAR PARTIDA la usan al momento.
+func _start_probe() -> void:
+	if Net.is_online_connected():
+		online_state = "online"
+		_send_ping()
+		return
+	if online_state == "probing": return
+	online_state = "probing"
+	online_elapsed = 0.0
+	target_address = OnlineConfig.ws_url()
+	if Net.join_server(target_address) != OK: _online_failed()
+
+func _online_failed() -> void:
+	var had_action := not online_action.is_empty()
+	online_state = "offline"
+	online_elapsed = 0.0
+	online_action = ""
+	if Net.websocket: Net.leave_server()
+	_update_status()
+	if had_action and is_instance_valid(notice): notice.text = I18n.t("server_not_ready")
+
+func _send_ping() -> void:
+	ping_elapsed = 0.0
+	if Net.is_online_connected(): Net.ping.rpc_id(1, Time.get_ticks_msec())
+
+func _on_pong(stamp: int) -> void:
+	ping_ms = Time.get_ticks_msec() - stamp
+	if online_state == "online": _update_status()
+
+# CREAR SALA / ENTRAR / BUSCAR PARTIDA: si ya hay conexión se hace ya; si no, en cuanto conecte.
+func _online_request(action: String, code: String = "") -> void:
+	online_action = action
+	online_code = code
+	if action == "join": notice.text = I18n.t("joining_room") % code
+	else: notice.text = I18n.t("connecting")
+	if Net.is_online_connected(): _run_online_action()
+	elif online_state != "probing":
+		online_state = "idle"
+		_start_probe()
+		_update_status()
+
+func _run_online_action() -> void:
+	var action := online_action
+	online_action = ""
+	local = false
+	hosting_here = false
+	online_room = true
+	local_id = multiplayer.get_unique_id()
+	match action:
+		"create": Net.create_room.rpc_id(1, Profile.nick, Profile.character, Profile.cosmetics, GameConfig.NET_VERSION, pending_mode)
+		"join": Net.join_room.rpc_id(1, online_code, Profile.nick, Profile.character, Profile.cosmetics, GameConfig.NET_VERSION)
+		"quick": Net.lobby_action.rpc_id(1, "quick", {"mode": pending_mode, "nick": Profile.nick, "character": Profile.character, "cosmetics": Profile.cosmetics, "version": GameConfig.NET_VERSION})
+
+func _join_link() -> void:
+	var text := link_field.text.strip_edges()
+	# Una invitación antigua de "Alojar en mi PC" (con la IP dentro) sigue funcionando por la red local.
+	if text.contains("-") and not InviteCode.decode(text.to_upper()).is_empty():
+		_lan_entry()
+		invite_field.text = text
+		_join_invite()
+		return
+	var code := OnlineConfig.extract_code(text)
+	if code.is_empty():
+		notice.text = I18n.t("room_invalid_code")
+		return
+	link_field.text = code
+	_join_online(code)
+
+func _join_online(code: String) -> void:
+	if is_instance_valid(link_field): link_field.text = code
+	_online_request("join", code)
+
+func _quick_select() -> void:
+	pending_mode = "voodoo"
+	_mode_select("quick")
+
+# ── SIN INTERNET (en clase): red local y "Alojar en mi PC" (fase 14) ──────
+func _lan_entry() -> void:
+	lan_screen = true
+	if Net.is_online_connected(): Net.leave_server()
+	online_state = "idle"
+	online_action = ""
+	LanDiscovery.start_discovery()
 	_new_view()
 	_refresh_interfaces()
 	_add_title_backplate(Vector2(380, 24), Vector2(520, 76))
-	_label(I18n.t("online"), Vector2(0, 32), Vector2(1280, 58), 40)
+	_label(I18n.t("lan_title"), Vector2(0, 32), Vector2(1280, 58), 40)
 	_entry_panel(Rect2(52, 112, 550, 510))
 	_entry_panel(Rect2(630, 112, 598, 510))
 	_label(I18n.t("online_create_title"), Vector2(80, 132), Vector2(490, 44), 28)
@@ -123,9 +330,7 @@ func _entry() -> void:
 	_button("online_paste", Vector2(1004, 449), Vector2(192, 48), _paste_invite)
 	_button("join_room", Vector2(656, 506), Vector2(540, 48), _join_invite)
 	_button("bots", Vector2(300, 640), Vector2(300, 48), func(): _mode_select("bots"))
-	if not GameConfig.ONLINE_HOST.is_empty():
-		_button("online_oracle", Vector2(620, 640), Vector2(300, 48), _join_oracle)
-	_button("menu", Vector2(940, 640), Vector2(260, 48), func(): exit_requested.emit())
+	_button("back", Vector2(940, 640), Vector2(260, 48), _entry)
 	_refresh_room_list()
 
 func _entry_panel(rect: Rect2) -> Panel:
@@ -148,7 +353,7 @@ func _refresh_interfaces() -> void:
 func _cycle_interface() -> void:
 	_refresh_interfaces()
 	if network_interfaces.size() > 1: selected_interface = (selected_interface + 1) % network_interfaces.size()
-	if is_instance_valid(view): _entry()
+	if is_instance_valid(view): _lan_entry()
 
 func _refresh_room_list() -> void:
 	if not is_instance_valid(lan_list): return
@@ -272,6 +477,13 @@ func _attempt_connect() -> void:
 	Net.join_server(target_address, Settings.server_port)
 
 func _connected() -> void:
+	if Net.websocket and online_state == "probing":
+		online_state = "online"
+		ping_ms = -1
+		_send_ping()
+		_update_status()
+		if not online_action.is_empty(): _run_online_action()
+		return
 	if not connection_pending: return
 	connection_pending = false
 	local_id = multiplayer.get_unique_id()
@@ -320,11 +532,13 @@ func _mode_select(action: String) -> void:
 		button.pressed.connect(func() -> void:
 			pending_mode = mode_id
 			if action == "bots": _local_room(mode_id)
+			elif action == "online": _entry(); _online_request("create")
+			elif action == "quick": _entry(); _online_request("quick")
 			else: _request_host()
 		)
 		view.add_child(button)
 		card_buttons.append(button)
-	_button("menu", Vector2(490, 638), Vector2(300, 54), _entry)
+	_button("back", Vector2(490, 638), Vector2(300, 54), _lan_entry if action == "create" else _entry)
 	if not card_buttons.is_empty(): card_buttons[0].grab_focus()
 
 func _request_host() -> void:
@@ -391,6 +605,8 @@ func _local_room(selected_mode: String = "voodoo") -> void:
 
 func _room_changed(value: Dictionary) -> void:
 	room = value
+	public_wait_base = float(room.get("public_wait", 0.0))
+	public_wait_at = elapsed
 	if not local: local_id = multiplayer.get_unique_id()
 	roster = LobbyRules.roster(room)
 	_load_sheets()
@@ -420,6 +636,8 @@ func _build_room() -> void:
 	_new_view()
 	if local:
 		_label(I18n.t("bots_match"), Vector2(20, 30), Vector2(360, 60), 26)
+	elif online_room:
+		_build_invite_panel()
 	else:
 		_label(I18n.t("room_code") + "  " + str(room.code), Vector2(20, 30), Vector2(360, 60), 26)
 		_button("copy", Vector2(35, 94), Vector2(150, 42), func(): DisplayServer.clipboard_set(str(room.code)))
@@ -499,6 +717,52 @@ func _build_room() -> void:
 	_button("exit", Vector2(990, 635), Vector2(240, 55), _leave)
 	_label(I18n.t("wheel"), Vector2(300, 590), Vector2(680, 35), 18)
 
+# Arriba a la izquierda del lobby online: SALA KWET7 en grande y el botón INVITAR.
+func _build_invite_panel() -> void:
+	var panel := _entry_panel(Rect2(20, 18, 392, 156))
+	panel.add_theme_stylebox_override("panel", _network_panel_style())
+	var room_label := _label(I18n.t("room_label"), Vector2(40, 28), Vector2(180, 22), 15)
+	room_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	room_label.add_theme_color_override("font_color", GameConfig.LOADING_MUTED_TEXT)
+	quick_clock = null
+	quick_bots_button = null
+	if bool(room.get("public", false)):
+		# Partida rápida: se ve cuánto llevas buscando y, si estás solo, puedes empezar con bots.
+		quick_clock = room_label
+		quick_clock.add_theme_color_override("font_color", GameConfig.EMBER)
+		quick_bots_button = _solid_button("quick_start_bots", Vector2(20, 184), Vector2(392, 46), func(): _action("start_bots"), false)
+		quick_bots_button.visible = false
+		_update_quick_clock()
+	var code := _label(str(room.code), Vector2(40, 46), Vector2(180, 66), 54)
+	code.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	code.add_theme_font_override("font", ThemeBuilder.font("Oswald-Bold.woff2"))
+	code.add_theme_color_override("font_color", GameConfig.BONE_TEXT)
+	_solid_button("invite_button", Vector2(222, 50), Vector2(172, 56), _invite)
+	invite_feedback = _label("", Vector2(222, 108), Vector2(172, 24), 16)
+	invite_feedback.add_theme_color_override("font_color", Color("5fd38d"))
+	var link := _label(OnlineConfig.invite_link(str(room.code)).replace("https://", "").replace("http://", ""), Vector2(30, 138), Vector2(372, 24), 14)
+	link.add_theme_color_override("font_color", GameConfig.LOADING_MUTED_TEXT)
+	link.clip_text = true
+	link.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+
+func _update_quick_clock() -> void:
+	if not is_instance_valid(quick_clock): return
+	var wait := public_wait_base + elapsed - public_wait_at
+	quick_clock.text = I18n.t("quick_searching") % ("%d:%02d" % [int(wait) / 60, int(wait) % 60])
+	if is_instance_valid(quick_bots_button):
+		quick_bots_button.visible = room.get("phase") == "lobby" and room.players.size() == 1 and wait >= GameConfig.QUICK_SOLO_BOTS_SECONDS
+
+# Copia el mensaje con el enlace; en el móvil abre además el menú de compartir.
+func _invite() -> void:
+	var message := OnlineConfig.invite_message(str(room.code))
+	DisplayServer.clipboard_set(message)
+	if OS.has_feature("web"):
+		var share := "if (navigator.share && ('ontouchstart' in window)) { navigator.share({title: 'VoodooCombo', text: %s}).catch(function(){}); }" % JSON.stringify(message)
+		JavaScriptBridge.eval(share, true)
+	if is_instance_valid(invite_feedback): invite_feedback.text = I18n.t("invite_copied")
+	invite_feedback_left = GameConfig.INVITE_COPIED_SECONDS
+	Sfx.play_tone(880.0, 0.08)
+
 func _display_order() -> Array[int]:
 	if room.get("mode") == "greed":
 		var teams: Array[int] = []
@@ -533,6 +797,14 @@ func _action(action: String, data: Dictionary = {}) -> void:
 	else: Net.lobby_action.rpc_id(1, action, data)
 
 func _leave() -> void:
+	if online_room and Net.is_online_connected():
+		Net.leave_room.rpc_id(1)
+		Net.room.clear()
+		room.clear()
+		roster.clear()
+		online_room = false
+		_entry()
+		return
 	if not local and Net.peer != null:
 		Net.leave_room.rpc_id(1)
 	Net.leave_server()
@@ -543,6 +815,26 @@ func _leave() -> void:
 	exit_requested.emit()
 
 func _error(reason: String) -> void:
+	if reason in ["connect_failed", "server_lost"] and (online_state == "probing" or online_room or (Net.websocket and not lan_screen)):
+		var was_in_room := not room.is_empty()
+		room.clear()
+		roster.clear()
+		online_room = false
+		_online_failed()
+		if was_in_room or not is_instance_valid(link_field): _entry()
+		return
+	if online_room or (not lan_screen and not local):
+		online_room = false
+		if reason.begins_with("version:") and not OS.has_feature("web"):
+			notice.text = I18n.t("version_new_available")
+			var download := _button("download_windows", Vector2(440, 650), Vector2(400, 40), func(): OS.shell_open(OnlineConfig.download_url()))
+			download.add_theme_color_override("font_color", GameConfig.EMBER)
+			return
+		notice.text = I18n.t("room_" + reason)
+		if reason == "missing":
+			var own := _solid_button("create_my_room", Vector2(500, 646), Vector2(280, 46), func(): _mode_select("online"), false)
+			own.grab_focus()
+		return
 	if reason == "connect_failed" and connection_pending: return
 	if reason == "host_start_failed":
 		notice.text = I18n.t("host_start_failed")
@@ -714,8 +1006,19 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	elapsed += delta
-	mapper.poll()
-	if room.is_empty():
+	if not OS.has_feature("web"): mapper.poll()
+	if is_instance_valid(quick_clock): _update_quick_clock()
+	if invite_feedback_left > 0.0:
+		invite_feedback_left -= delta
+		if invite_feedback_left <= 0.0 and is_instance_valid(invite_feedback): invite_feedback.text = ""
+	if not lan_screen and room.is_empty():
+		online_elapsed += delta
+		if online_state == "probing" and online_elapsed >= GameConfig.ONLINE_STATUS_TIMEOUT_SECONDS: _online_failed()
+		elif online_state == "offline" and online_elapsed >= GameConfig.ONLINE_RETRY_SECONDS: _start_probe(); _update_status()
+		if online_state == "online":
+			ping_elapsed += delta
+			if ping_elapsed >= GameConfig.ONLINE_PING_SECONDS: _send_ping()
+	if lan_screen and room.is_empty():
 		lan_refresh_elapsed += delta
 		if lan_refresh_elapsed >= GameConfig.LAN_DISCOVERY_INTERVAL_SECONDS:
 			lan_refresh_elapsed = 0.0

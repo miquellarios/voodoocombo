@@ -5,6 +5,7 @@ var reduce_flashes := false
 var vibration := true
 var server_host := "127.0.0.1"
 var join_host := ""
+var online_url := "" # vacío = el de assets/servidor.json
 var server_port := GameConfig.SETTINGS_PORT
 var server_choice := 2
 var firewall_notice_shown := false
@@ -21,6 +22,7 @@ func _ready() -> void:
 		vibration = bool(config.get_value("accessibility", "vibration", true))
 		server_host = str(config.get_value("network", "host", server_host))
 		join_host = str(config.get_value("network", "join_host", join_host))
+		online_url = str(config.get_value("network", "online_url", online_url))
 		server_port = clampi(int(config.get_value("network", "port", server_port)), 1, 65535)
 		server_choice = int(config.get_value("network", "choice", server_choice))
 		firewall_notice_shown = bool(config.get_value("network", "firewall_notice_shown", false))
@@ -31,6 +33,7 @@ func _ready() -> void:
 		window_fullscreen = bool(config.get_value("display", "fullscreen", window_fullscreen))
 		window_size_index = clampi(int(config.get_value("display", "window_size_index", window_size_index)), 0, GameConfig.WINDOW_SIZE_OPTIONS.size() - 1)
 		I18n.set_language(str(config.get_value("general", "language", "es")))
+	if OS.has_feature("web"): window_fullscreen = false
 	# La escala de interfaz se quitó (fase 16): las pantallas tienen posiciones fijas para 1280×720 y la ventana ya se adapta sola.
 	ui_scale = 1.0
 
@@ -44,6 +47,7 @@ func save() -> void:
 	var config := ConfigFile.new()
 	config.set_value("network", "host", server_host)
 	config.set_value("network", "join_host", join_host)
+	config.set_value("network", "online_url", online_url)
 	config.set_value("network", "port", server_port)
 	config.set_value("network", "choice", server_choice)
 	config.set_value("network", "firewall_notice_shown", firewall_notice_shown)
@@ -70,6 +74,10 @@ func apply_ui_scale() -> void:
 		for child in node.get_children(): pending.append(child)
 
 func apply_display() -> void:
+	if OS.has_feature("web"):
+		# En el navegador solo hay pantalla completa (tras un clic); el tamaño lo pone la página.
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if window_fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
+		return
 	if window_fullscreen:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	else:

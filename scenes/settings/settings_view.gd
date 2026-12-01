@@ -97,15 +97,19 @@ func _refresh() -> void:
 			_add_choice("settings_display_mode", ["settings_windowed", "settings_fullscreen"], func() -> int: return int(Settings.window_fullscreen), func(v: int) -> void: Settings.window_fullscreen = v == 1; Settings.apply_display())
 			var sizes: Array[String] = []
 			for size: Vector2i in GameConfig.WINDOW_SIZE_OPTIONS: sizes.append("%d × %d" % [size.x, size.y])
-			_add_choice("settings_window_size", sizes, func() -> int: return Settings.window_size_index, func(v: int) -> void: Settings.window_size_index = v; Settings.apply_display(), false, Settings.window_fullscreen)
+			if not OS.has_feature("web"):
+				_add_choice("settings_window_size", sizes, func() -> int: return Settings.window_size_index, func(v: int) -> void: Settings.window_size_index = v; Settings.apply_display(), false, Settings.window_fullscreen)
 		2:
 			_add_slider("settings_music", "music_volume")
 			_add_slider("settings_sfx", "sfx_volume")
 		3:
-			_add_choice("settings_server", ["settings_local", "settings_lan", "settings_oracle"], func() -> int: return Settings.server_choice, _set_server_choice, true)
-			_add_text_field("settings_address", "server_host", GameConfig.SETTINGS_INPUT_MAX_LENGTH)
-			_add_text_field("settings_port", "server_port", 5, true)
-			_add_action("settings_logs", "logs_open", _open_logs_folder)
+			if not OS.has_feature("web"):
+				# Avanzado: otro servidor online para pruebas (vacío = el de assets/servidor.json).
+				_add_text_field("settings_online_url", "online_url", GameConfig.SETTINGS_ONLINE_URL_MAX_LENGTH)
+				_add_choice("settings_server", ["settings_local", "settings_lan", "settings_oracle"], func() -> int: return Settings.server_choice, _set_server_choice, true)
+				_add_text_field("settings_address", "server_host", GameConfig.SETTINGS_INPUT_MAX_LENGTH)
+				_add_text_field("settings_port", "server_port", 5, true)
+				_add_action("settings_logs", "logs_open", _open_logs_folder)
 	if focusables.size() > 0: focusables[0].grab_focus()
 
 func _new_row(key: String) -> HBoxContainer:
@@ -279,6 +283,9 @@ func _open_logs_folder() -> void:
 func _store_field(setting: String, text: String) -> void:
 	if setting == "server_port":
 		if text.is_valid_int(): Settings.server_port = clampi(int(text), 1, 65535)
+	elif setting == "online_url":
+		var url := text.strip_edges()
+		Settings.online_url = url if url.is_empty() or Net.is_websocket_url(url) else Settings.online_url
 	else:
 		Settings.server_host = text.strip_edges()
 	Settings.save()
