@@ -33,6 +33,7 @@ Antes de empezar, Codex lee el "Registro de Claude" de `docs/BITACORA.md`.
 | 1-14 | Hechas por Codex. Registro en `docs/BITACORA.md`. |
 | Arreglos | Hechos por Claude: movimiento suave (interpolación), escala de interfaz quitada, carga, podio, marcador, taquilla e historial. |
 | **15** | Hecha por Claude salvo la **reconexión automática (15f)**. Ver "Registro de Claude" en la bitácora. |
+| **16 (pulido)** | Hecha por Claude el 04/12/2026: muñecos más grandes y animados, choques, polvo, menos monedas en racimos, sonido con varias voces, marcador simple, suelo limpio y nitidez. Partida rápida quitada de la pantalla. |
 
 **Cómo probar el online sin Oracle** (lo que hace Claude):
 - `tools/test-network.sh voodoo ws`: servidor WebSocket + 5 clientes headless.
@@ -102,7 +103,7 @@ Qué trae cada fase:
 **Puntos**
 - Los bonus de un doblón se suman, con un máximo de 5 por doblón.
 - Combo x2 a partir de 5 y x3 ("¡VOODOO COMBO!") a partir de 12.
-- Cada partida empieza con 30 doblones en la arena.
+- Cada partida empieza con 16 doblones en racimos de 4 (Miquel pidió menos monedas y más ritmo en la fase 16; antes eran 30).
 
 **Trampas, partida y hechizos**
 - Las trampas quitan un 15 % de los doblones (mínimo 2, máximo 10).

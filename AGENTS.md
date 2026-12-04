@@ -111,9 +111,10 @@ res://
   - encima de cada personaje, su nombre;
   - el tuyo, más grande, en tu color y con "TÚ" y una flecha;
   - bajo tus pies, un aro de tu color que late suavemente.
-- **Movimiento:** 260 px/s y radio de 22 px para recoger, golpear y separarse de otros jugadores. Choca con los obstáculos (§4.1) y con los bordes.
+- **Movimiento:** 275 px/s y radio de 22 px para recoger, golpear y separarse de otros jugadores. Choca con los obstáculos (§4.1) y con los bordes.
+- **Choques entre muñecos (fase 16):** si dos se chocan andando hacia el otro (a más de 180 px/s de acercamiento), rebotan 28 px en 0,12 s, sin perder doblones. Cada muñeco espera 0,7 s antes de poder rebotar otra vez.
 - **Dash:**
-  - Dura 0,18 s a 3× la velocidad normal (unos 140 px) y tiene 1,5 s de espera.
+  - Dura 0,18 s a 3× la velocidad normal (unos 150 px) y tiene 1,2 s de espera.
   - Si golpea a un rival, este:
     - suelta el `25 %` de sus doblones (mínimo 3, máximo 12; con la corona, el `35 %`; con el Anillo activo, el `40 %`),
     - queda aturdido 0,4 s,
@@ -123,10 +124,10 @@ res://
 - **Doblones sueltos:** saltan en abanico a una distancia de 60-140 px. La víctima no puede recogerlos durante los primeros 0,6 s.
 
 ### 4.3 Doblones y combo
-- **Al empezar:** la partida arranca con **30 doblones** repartidos por la arena, a 35 px como mínimo entre ellos y de los obstáculos.
+- **Al empezar:** la partida arranca con **16 doblones en racimos de 4** (en fila, con el centro un poco abombado), a 35 px como mínimo entre ellos y de los obstáculos. Hay menos monedas en el mapa, pero cada racimo se encadena de un tirón.
 - **Reposición:**
-  - si quedan menos de 12, aparece uno cada 1,0 s;
-  - en el Frenesí, hasta mantener unos 18.
+  - si quedan menos de 8, aparece un racimo de 4 cada 1,6 s dentro de la zona segura;
+  - en el Frenesí, hasta mantener unos 14.
 - **Valor de cada doblón** = multiplicador de combo + 1 si es Frenesí + 1 si llevas el Anillo. **Máximo 5.** Los bonus se suman, nunca se multiplican.
 - **Combo:**
   - Sube en +1 por cada doblón recogido con menos de 1,5 s desde el anterior.
@@ -342,7 +343,7 @@ Plan completo del equipo: `docs/codex/plan-multijugador.md`. Guía para desplega
   - **CREAR SALA** → **INVITAR** copia un enlace `https://<dominio>/?sala=KWET7`;
   - quien lo abre en el navegador entra **directamente en la sala**, sin IPs, sin puertos y sin instalar nada;
   - en el `.exe`, el enlace o el código se pega en UNIRSE.
-- **Partida rápida:** junta a quien esté buscando en salas públicas del mismo modo. Empieza sola a los 30 s con al menos 2 humanos, rellenando con bots.
+- **Partida rápida:** quitada de la pantalla JUGAR en la fase 16 (con 2-4 amigos no se usaba). El servidor la sigue admitiendo (`RoomDirectory.quick()`), por si vuelve.
 - **Reconexión:** si se corta la conexión, el servidor guarda el hueco 20 s y el cliente vuelve solo con su `token`.
 - **Estado del servidor:** se ve arriba en JUGAR. Si no contesta en 5 s: "Servidor en mantenimiento", y se puede jugar contra bots o sin internet.
 - **Sin internet (en clase):**
@@ -596,6 +597,16 @@ Cada acción tiene respuesta visual y sonora en menos de 100 ms. Todo pasa por l
 - **Layout:** los menús se montan con contenedores (`VBoxContainer`, `HBoxContainer`, `MarginContainer`), no con posiciones fijas, para que ningún texto se salga ni se pise en ningún idioma ni escala.
 
 ## 9. Cómo trabajar
+
+### Fase 16 — pulido (Claude, 04/12/2026)
+
+- **Partida:** muñecos un 20 % más grandes (crecen hacia arriba; los choques no cambian), sombra bajo cada muñeco, balanceo al andar, polvo al andar y en el dash, estrellas en los choques, anillo dorado al coger una moneda, monedas que aparecen con rebote y corona dibujada (antes era un emoji).
+- **Sonido:** `Sfx` tiene 12 voces (antes cada sonido cortaba al anterior) y sonidos propios generados por código: `coin`, `coin_spawn`, `whoosh`, `bump`, `thud`, `clang`, `hit`, `tick`, `go`. Se llaman con `Sfx.play(nombre, tono, volumen)`.
+- **Eventos nuevos de la simulación:** `dash_started`, `dash_wall`, `player_bump`, `dash_clash` y `coin_spawned` con `order`. La vista pone el polvo, las estrellas y los sonidos.
+- **Marcador:** cada ficha solo lleva retrato, nombre y puntos; la tuya, con un borde en brasa.
+- **Cuenta atrás:** 3-2-1 en Cinzel grande con golpe y ¡YA! en brasa.
+- **Arenas:** suelo más limpio (menos contraste y detalles, con viñeta) en `tools/arte/arenas.py` (`CALM_*`). La ranura del hechizo pasa de dorado a hueso (`tools/arte/export_fase16.py`).
+- **Nitidez:** mipmaps en personajes, objetos, trampas, fondos y efectos, y filtro `Linear Mipmap` por defecto: los sprites se ven limpios al reducirlos (ventanas pequeñas, portátiles).
 
 ### Fase 15 — decisiones de implementación (Claude, 01/12/2026)
 

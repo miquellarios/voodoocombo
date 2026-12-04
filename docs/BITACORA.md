@@ -480,3 +480,20 @@ Formato de cada entrada:
 - **15f, reconexión automática:** no está hecha. Si se corta la conexión, se vuelve al menú como antes.
 - **Controles táctiles:** no hay. El enlace hay que abrirlo en un ordenador (con WhatsApp Web, por ejemplo).
 - **Servidor de Oracle:** lo tienen que crear los humanos (`docs/SERVIDOR-ONLINE.md`). Hasta entonces, el estado sale en rojo "Servidor en mantenimiento" y se puede jugar contra bots o sin internet.
+
+### Fase 16 — pulido (04/12/2026)
+
+Miquel pidió "más nítido, más pulido, más fluido, menos monedas y más dopamina", con permiso para quitar cosas. Eligió: quitar la partida rápida, muñecos +20 % y suelo limpio, y un marcador más simple.
+
+- **Menos monedas, más ritmo:** 16 al empezar en racimos de 4; si quedan menos de 8, sale otro racimo cada 1,6 s. Velocidad 275 px/s (antes 260) y dash cada 1,2 s (antes 1,5). En una partida de 4 bots hay de media 9-11 monedas en el mapa (antes 12-30) y se cogen 300-350.
+- **Choques:** dos muñecos que se chocan andando rebotan un poco (estrellas, "boing", temblor si eres tú). El dash contra una pared hace polvo, "pum" y se aplasta el muñeco.
+- **Animación:** muñecos +20 % con sombra, balanceo al andar y respiración parados; polvo al andar y en el dash; anillo dorado al coger moneda; monedas que caen con rebote; corona dibujada sobre la cabeza de cada personaje (antes era un emoji).
+- **Sonido:** varias voces a la vez (antes cada sonido cortaba al anterior, y se oían dobles pitidos) y sonidos nuevos: moneda, dash, choque, pared, golpe, cuenta atrás.
+- **Cuenta atrás nueva** y arreglado el "1" que se quedaba encima de "¡TIEMPO!".
+- **Pantallas:** marcador con solo retrato, nombre y puntos; JUGAR sin partida rápida y con el estado del servidor legible; lobby con la duración junto al modo y la ayuda de la rueda abajo; votación con el nombre en Cinzel y margen (el marco tapaba la primera letra); carga con el nombre del personaje ("Brasa", no "Mago").
+- **Arte:** suelo de las 4 arenas más limpio y miniaturas regeneradas; ranura del hechizo en hueso en vez de dorado.
+- **Nitidez:** mipmaps y filtro `Linear Mipmap` para que los sprites no "chisporroteen" al reducirse.
+
+**Pruebas:** `run_tests.gd`, las 5 pruebas de escena de interfaz y `tools/test-network.sh` (voodoo ws, greed enet, survival ws) en verde; capturas a 1280×720 y 1920×1080.
+
+**Qué tienen que probar los humanos:** que el ritmo con menos monedas os guste (los números están en `GameConfig`: `STARTING_COINS`, `COIN_RESPAWN_*`, `COIN_CLUSTER_*`); que el "boing" de los choques no canse; y cómo suena todo con altavoces de verdad.
