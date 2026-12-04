@@ -251,36 +251,45 @@ OBSTACLE_DRAW = {'stone': ob_stone, 'log': ob_log, 'tree': ob_tree, 'bigstone': 
 
 
 # ================================================================ suelo y decoración
+# Suelo limpio (fase 16): cuánto se parecen los dos colores del ajedrez (0 = iguales, 1 = como antes),
+# cuántos detalles sueltos (hierbas, huesos, tornillos) y cuánto oscurecen los bordes.
+CALM_CHECKER = 0.45
+CALM_DETAILS = 50
+CALM_VIGNETTE = 0.32
+
+
 def floor(ctx, aid, seed=5):
     A = ARENAS[aid]; ca, cb = hexc(A['floor'][0]), hexc(A['floor'][1])
     rng = random.Random(seed)
     rrect(ctx, -10, -10, AW + 20, AH + 20, 26); ctx.set_source_rgba(*hexc('#0E0817')); ctx.fill()
     ctx.save(); rrect(ctx, 0, 0, AW, AH, 18); ctx.clip()
+    # Fase 16 ("suelo limpio"): cuadros con menos contraste y menos ruido, para que muñecos y doblones destaquen.
+    cb = tuple(ca[i] + (cb[i] - ca[i]) * CALM_CHECKER for i in range(4))
     for ty in range(GH):
         for tx in range(GW):
             c = ca if (tx + ty) % 2 == 0 else cb
-            ctx.rectangle(tx * TILE, ty * TILE, TILE, TILE); ctx.set_source_rgba(*shade(c, rng.uniform(-0.05, 0.05))); ctx.fill()
+            ctx.rectangle(tx * TILE, ty * TILE, TILE, TILE); ctx.set_source_rgba(*shade(c, rng.uniform(-0.02, 0.02))); ctx.fill()
     if aid == 'cripta':
-        ctx.set_source_rgba(0, 0, 0, 0.35); ctx.set_line_width(1.5)
+        ctx.set_source_rgba(0, 0, 0, 0.2); ctx.set_line_width(1.5)
         for ty in range(GH + 1):
             ctx.move_to(0, ty * TILE); ctx.line_to(AW, ty * TILE)
         for tx in range(GW + 1):
             ctx.move_to(tx * TILE, 0); ctx.line_to(tx * TILE, AH)
         ctx.stroke()
-        for _ in range(40):
+        for _ in range(16):
             x, y = rng.uniform(0, AW), rng.uniform(0, AH)
             ctx.move_to(x, y)
             for k in range(3):
                 x += rng.uniform(-14, 14); y += rng.uniform(-14, 14); ctx.line_to(x, y)
-            ctx.set_source_rgba(0, 0, 0, 0.4); ctx.set_line_width(1.2); ctx.stroke()
+            ctx.set_source_rgba(0, 0, 0, 0.25); ctx.set_line_width(1.2); ctx.stroke()
     if aid == 'taller':
         for ty in range(GH):
             ctx.move_to(0, ty * TILE + 0.5); ctx.line_to(AW, ty * TILE + 0.5)
             off = (ty % 2) * 60
             for x0 in range(-60 + off, AW, 120):
                 ctx.move_to(x0, ty * TILE); ctx.line_to(x0, ty * TILE + TILE)
-        ctx.set_source_rgba(0, 0, 0, 0.45); ctx.set_line_width(1.5); ctx.stroke()
-        for _ in range(16):
+        ctx.set_source_rgba(0, 0, 0, 0.28); ctx.set_line_width(1.5); ctx.stroke()
+        for _ in range(8):
             ellipse(ctx, rng.uniform(30, AW - 30), rng.uniform(30, AH - 30), rng.uniform(14, 26), rng.uniform(6, 12))
             ctx.set_source_rgba(0.05, 0.04, 0.06, 0.5); ctx.fill()
     if aid == 'biblioteca':
@@ -299,13 +308,13 @@ def floor(ctx, aid, seed=5):
             else:
                 ctx.move_to(gx, gy); ctx.line_to(gx + 4, gy + 4); ctx.move_to(gx, gy); ctx.line_to(gx - 4, gy + 4)
         ctx.stroke()
-    for _ in range(26 if aid == 'cienaga' else 10):
+    for _ in range(10 if aid == 'cienaga' else 5):
         x, y = rng.uniform(20, AW - 20), rng.uniform(20, AH - 20)
-        ellipse(ctx, x, y, rng.uniform(16, 30), rng.uniform(7, 12)); ctx.set_source_rgba(0, 0, 0, 0.22); ctx.fill()
-    for _ in range(160):
+        ellipse(ctx, x, y, rng.uniform(16, 30), rng.uniform(7, 12)); ctx.set_source_rgba(0, 0, 0, 0.14); ctx.fill()
+    for _ in range(CALM_DETAILS):
         x, y = rng.uniform(8, AW - 8), rng.uniform(8, AH - 8)
         if aid == 'cienaga':
-            ctx.set_source_rgba(*wa(hexc('#2C3B29'), 0.8)); ctx.set_line_width(1.6); ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+            ctx.set_source_rgba(*wa(hexc('#2C3B29'), 0.5)); ctx.set_line_width(1.6); ctx.set_line_cap(cairo.LINE_CAP_ROUND)
             for k in (-1, 0, 1):
                 ctx.move_to(x + k * 2.5, y); ctx.line_to(x + k * 4.5, y - 6)
             ctx.stroke()
@@ -317,6 +326,11 @@ def floor(ctx, aid, seed=5):
         elif aid == 'biblioteca' and rng.random() < 0.12:
             ctx.save(); ctx.translate(x, y); ctx.rotate(rng.uniform(0, 3))
             ctx.rectangle(-5, -3.5, 10, 7); ctx.set_source_rgba(*wa(hexc('#E8DCC4'), 0.25)); ctx.fill(); ctx.restore()
+    # Viñeta suave: el centro un poco más claro y los bordes más oscuros, la vista va al juego.
+    vignette = cairo.RadialGradient(AW / 2, AH / 2, AH * 0.25, AW / 2, AH / 2, AW * 0.62)
+    vignette.add_color_stop_rgba(0, 0, 0, 0, 0.0)
+    vignette.add_color_stop_rgba(1, 0, 0, 0, CALM_VIGNETTE)
+    ctx.rectangle(0, 0, AW, AH); ctx.set_source(vignette); ctx.fill()
     ctx.restore()
     rrect(ctx, 0, 0, AW, AH, 18); ctx.set_source_rgba(*hexc('#0E0817')); ctx.set_line_width(6); ctx.stroke()
     rrect(ctx, -6, -6, AW + 12, AH + 12, 22); ctx.set_dash([14, 10]); ctx.set_line_width(3.5)
