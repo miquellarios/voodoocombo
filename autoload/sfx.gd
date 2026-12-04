@@ -1,6 +1,11 @@
 extends Node
 
 var player: AudioStreamPlayer
+# Fase 16: varias voces a la vez. Antes había un solo reproductor y cada sonido cortaba al anterior.
+var voices: Array[AudioStreamPlayer] = []
+var next_voice := 0
+var cache: Dictionary = {}
+const MIX_RATE := 22050
 var layers: Array[AudioStreamPlayer] = []
 var targets := [0.0,0.0,0.0]
 var levels := [0.0,0.0,0.0]
@@ -10,6 +15,10 @@ func _ready() -> void:
 	if "--server" in OS.get_cmdline_user_args() or OS.has_feature("dedicated_server") or DisplayServer.get_name() == "headless": return
 	player = AudioStreamPlayer.new()
 	add_child(player)
+	for _index in GameConfig.SFX_VOICES:
+		var voice := AudioStreamPlayer.new()
+		add_child(voice)
+		voices.append(voice)
 	for index in 3:
 		var layer := AudioStreamPlayer.new()
 		layer.stream = _music_loop(index)
@@ -25,6 +34,10 @@ func _exit_tree() -> void:
 	if is_instance_valid(player):
 		player.stop()
 		player.stream = null
+	for voice in voices:
+		voice.stop()
+		voice.stream = null
+	cache.clear()
 
 func _music_loop(layer: int) -> AudioStreamWAV:
 	var stream := AudioStreamWAV.new()
@@ -71,18 +84,95 @@ func _process(delta: float) -> void:
 		layers[index].volume_db = linear_to_db(maxf(0.0001,float(levels[index]) * Settings.music_volume))
 
 func play_tone(frequency: float = 660.0, duration: float = 0.08, loudness: float = 0.14) -> void:
-	if not is_instance_valid(player): return
+	if voices.is_empty(): return
+	var key := "tone_%d_%d_%d" % [roundi(frequency), roundi(duration * 1000.0), roundi(loudness * 100.0)]
+	if not cache.has(key):
+		# Seno con un poco de segundo armónico: menos "pitido" que antes.
+		cache[key] = _render(duration, func(t: float, i: int, count: int) -> float:
+			var env := minf(1.0, float(i) / 180.0) * pow(1.0 - float(i) / count, 1.4)
+			return (sin(TAU * frequency * t) + 0.25 * sin(TAU * frequency * 2.0 * t)) * 0.8 * loudness * env)
+		if cache.size() > GameConfig.SFX_CACHE_MAX: cache.clear()
+	_play_stream(cache[key], 1.0, 1.0)
+
+# Sonidos con nombre (fase 16). pitch sube o baja el tono (1 = normal); volume 0-1.
+func play(sound: String, pitch: float = 1.0, volume: float = 1.0) -> void:
+	if voices.is_empty(): return
+	if not cache.has(sound): cache[sound] = _make(sound)
+	_play_stream(cache[sound], pitch, volume)
+
+func _play_stream(stream: AudioStreamWAV, pitch: float, volume: float) -> void:
+	var voice := voices[next_voice]
+	next_voice = (next_voice + 1) % voices.size()
+	voice.stream = stream
+	voice.pitch_scale = clampf(pitch, 0.25, 4.0)
+	voice.volume_db = linear_to_db(maxf(0.0001, Settings.sfx_volume * volume))
+	voice.play()
+
+func _make(sound: String) -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(sound)
+	match sound:
+		"coin":
+			# "cling": dos notas brillantes que se apagan rápido.
+			return _render(0.16, func(t: float, i: int, count: int) -> float:
+				var env := exp(-t * 26.0) * minf(1.0, float(i) / 40.0)
+				return (sin(TAU * 1318.5 * t) * 0.6 + sin(TAU * 1975.5 * t) * 0.35 + sin(TAU * 2637.0 * t) * 0.12) * env * 0.32)
+		"coin_spawn":
+			return _render(0.07, func(t: float, i: int, count: int) -> float:
+				var freq := lerpf(900.0, 1500.0, float(i) / count)
+				return sin(TAU * freq * t) * exp(-t * 40.0) * 0.16)
+		"whoosh":
+			# Ruido que barre: el aire del dash.
+			var last := [0.0]
+			return _render(0.2, func(t: float, i: int, count: int) -> float:
+				var p := float(i) / count
+				var cutoff := lerpf(0.08, 0.35, sin(p * PI))
+				last[0] = lerpf(last[0], rng.randf_range(-1.0, 1.0), cutoff)
+				return last[0] * sin(p * PI) * 0.55)
+		"bump":
+			# "boing" corto: tono que baja.
+			return _render(0.16, func(t: float, i: int, count: int) -> float:
+				var p := float(i) / count
+				var freq := lerpf(330.0, 150.0, p) * (1.0 + 0.04 * sin(TAU * 18.0 * t))
+				return sin(TAU * freq * t) * (1.0 - p) * minf(1.0, float(i) / 60.0) * 0.42)
+		"thud":
+			# Golpe seco contra una pared.
+			var low := [0.0]
+			return _render(0.14, func(t: float, i: int, count: int) -> float:
+				low[0] = lerpf(low[0], rng.randf_range(-1.0, 1.0), 0.12)
+				return (sin(TAU * 85.0 * t) * 0.7 + low[0] * 0.6) * exp(-t * 30.0) * 0.6)
+		"clang":
+			return _render(0.3, func(t: float, i: int, count: int) -> float:
+				return (sin(TAU * 523.0 * t) + 0.6 * sin(TAU * 784.0 * t) + 0.4 * sin(TAU * 1187.0 * t)) * exp(-t * 11.0) * minf(1.0, float(i) / 30.0) * 0.22)
+		"hit":
+			var crunch := [0.0]
+			return _render(0.22, func(t: float, i: int, count: int) -> float:
+				crunch[0] = lerpf(crunch[0], rng.randf_range(-1.0, 1.0), 0.4)
+				var freq := lerpf(260.0, 90.0, float(i) / count)
+				return (sin(TAU * freq * t) * 0.6 + crunch[0] * 0.5 * exp(-t * 25.0)) * exp(-t * 9.0) * 0.5)
+		"tick":
+			return _render(0.09, func(t: float, i: int, count: int) -> float:
+				return (sin(TAU * 660.0 * t) + 0.3 * sin(TAU * 1320.0 * t)) * exp(-t * 30.0) * minf(1.0, float(i) / 30.0) * 0.35)
+		"go":
+			return _render(0.45, func(t: float, i: int, count: int) -> float:
+				var env := exp(-t * 5.0) * minf(1.0, float(i) / 60.0)
+				return (sin(TAU * 523.3 * t) + sin(TAU * 659.3 * t) + sin(TAU * 784.0 * t) + 0.5 * sin(TAU * 1046.5 * t)) * env * 0.14)
+		"step":
+			var soft := [0.0]
+			return _render(0.05, func(t: float, i: int, count: int) -> float:
+				soft[0] = lerpf(soft[0], rng.randf_range(-1.0, 1.0), 0.2)
+				return soft[0] * exp(-t * 70.0) * 0.12)
+	return _render(0.05, func(_t: float, _i: int, _count: int) -> float: return 0.0)
+
+func _render(duration: float, generator: Callable) -> AudioStreamWAV:
 	var stream := AudioStreamWAV.new()
 	stream.format = AudioStreamWAV.FORMAT_16_BITS
-	stream.mix_rate = 22050
+	stream.mix_rate = MIX_RATE
+	var count := maxi(1, int(MIX_RATE * duration))
 	var samples := PackedByteArray()
-	var count := int(22050.0 * duration)
 	samples.resize(count * 2)
 	for i in range(count):
-		var env := minf(1.0, float(i) / 180.0) * (1.0 - float(i) / count)
-		var sample := int(sin(TAU * frequency * float(i) / 22050.0) * loudness * env * 32767.0)
-		samples.encode_s16(i * 2, sample)
+		var value := clampf(float(generator.call(float(i) / MIX_RATE, i, count)), -1.0, 1.0)
+		samples.encode_s16(i * 2, int(value * 32767.0))
 	stream.data = samples
-	player.stream = stream
-	player.volume_db = linear_to_db(Settings.sfx_volume)
-	player.play()
+	return stream
