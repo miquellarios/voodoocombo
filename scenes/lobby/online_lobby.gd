@@ -55,6 +55,7 @@ var online_code := ""
 var online_room := false # la sala actual está en el servidor online
 var status_label: Label
 var status_dot: Panel
+var status_pill: Panel
 var link_field: LineEdit
 var invite_feedback: Label
 var invite_feedback_left := 0.0
@@ -126,8 +127,16 @@ func _entry() -> void:
 	status_dot.size = Vector2(12, 12)
 	status_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	view.add_child(status_dot)
+	status_pill = Panel.new()
+	status_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pill_style := StyleBoxFlat.new()
+	pill_style.bg_color = Color(0.04, 0.02, 0.07, 0.88)
+	pill_style.set_corner_radius_all(16)
+	status_pill.add_theme_stylebox_override("panel", pill_style)
+	view.add_child(status_pill)
+	view.move_child(status_pill, status_dot.get_index())
 	status_label = _label("", Vector2(0, 80), Vector2(1280, 30), 18)
-	status_label.add_theme_color_override("font_color", GameConfig.LOADING_MUTED_TEXT)
+	status_label.add_theme_color_override("font_color", GameConfig.BONE_TEXT)
 	# Izquierda: jugar con amigos.
 	_entry_panel(Rect2(106, 132, 522, 376)).add_theme_stylebox_override("panel", _network_panel_style())
 	var friends := _label(I18n.t("play_friends_title"), Vector2(126, 160), Vector2(482, 50), 30)
@@ -137,32 +146,27 @@ func _entry() -> void:
 	_label(I18n.t("play_friends_hint"), Vector2(126, 286), Vector2(482, 28), 15).add_theme_color_override("font_color", GameConfig.LOADING_MUTED_TEXT)
 	var create := _solid_button("create_room", Vector2(200, 352), Vector2(334, 64), func(): _mode_select("online"))
 	create.grab_focus()
-	# Derecha arriba: partida rápida.
-	_entry_panel(Rect2(652, 132, 522, 174))
-	var quick := _label(I18n.t("quick_title"), Vector2(672, 156), Vector2(482, 40), 24)
-	quick.add_theme_font_override("font", ThemeBuilder.title_font(24))
-	_label(I18n.t("quick_text"), Vector2(672, 196), Vector2(482, 26), 15).add_theme_color_override("font_color", GameConfig.LOADING_MUTED_TEXT)
-	_solid_button("quick_button", Vector2(780, 234), Vector2(266, 50), func(): _quick_select(), false)
-	# Derecha abajo: enlace o código.
-	_entry_panel(Rect2(652, 332, 522, 176))
-	var join_title := _label(I18n.t("join_link_title"), Vector2(672, 356), Vector2(482, 36), 17)
-	join_title.add_theme_font_override("font", ThemeBuilder.title_font(17))
+	# Derecha: enlace o código (fase 16: se quitó la partida rápida, con amigos no se usaba).
+	_entry_panel(Rect2(652, 132, 522, 376))
+	var join_title := _label(I18n.t("join_link_title"), Vector2(662, 166), Vector2(502, 40), 18)
+	join_title.add_theme_font_override("font", ThemeBuilder.title_font(18))
+	var join_hint := _label(I18n.t("join_link_hint"), Vector2(672, 214), Vector2(482, 30), 18)
+	join_hint.add_theme_color_override("font_color", GameConfig.LOADING_MUTED_TEXT)
 	link_field = LineEdit.new()
 	link_field.max_length = 200
 	link_field.placeholder_text = I18n.t("join_link_placeholder")
-	link_field.position = Vector2(692, 406)
-	link_field.size = Vector2(300 if not OS.has_feature("web") else 300, 52)
-	link_field.add_theme_font_size_override("font_size", 22)
+	link_field.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	link_field.position = Vector2(712, 280)
+	link_field.size = Vector2(402, 60)
+	link_field.add_theme_font_size_override("font_size", 26)
 	link_field.text_submitted.connect(func(_text: String): _join_link())
 	view.add_child(link_field)
 	code_field = link_field
-	_solid_button("join_enter", Vector2(1006, 406), Vector2(128, 52), _join_link)
-	var join_hint := _label(I18n.t("join_link_hint"), Vector2(672, 468), Vector2(482, 26), 15)
-	join_hint.add_theme_color_override("font_color", GameConfig.LOADING_MUTED_TEXT)
+	_solid_button("join_enter", Vector2(746, 352), Vector2(334, 64), _join_link)
 	if not OS.has_feature("web"):
-		var paste := _button("online_paste", Vector2(1006, 464), Vector2(128, 34), func(): link_field.text = DisplayServer.clipboard_get().strip_edges(); link_field.grab_focus())
-		paste.add_theme_font_size_override("font_size", 15)
-		join_hint.size.x = 320
+		var paste := _button("online_paste", Vector2(813, 428), Vector2(200, 40), func(): link_field.text = DisplayServer.clipboard_get().strip_edges(); link_field.grab_focus())
+		paste.add_theme_font_size_override("font_size", 16)
+		paste.add_theme_color_override("font_color", GameConfig.LOADING_MUTED_TEXT)
 	# Abajo: contra bots, sin internet (no en la web: el navegador no abre servidores ni UDP) y menú.
 	var web := OS.has_feature("web")
 	_button("bots", Vector2(130 if not web else 300, 640), Vector2(320, 50), func(): _mode_select("bots"))
@@ -213,6 +217,9 @@ func _update_status() -> void:
 	status_dot.add_theme_stylebox_override("panel", dot_style)
 	var text_width := ThemeBuilder.font("Oswald-Medium.woff2").get_string_size(status_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x if ThemeBuilder.font("Oswald-Medium.woff2") != null else 300.0
 	status_dot.position = Vector2(640.0 - text_width * 0.5 - 22.0, 89)
+	if is_instance_valid(status_pill):
+		status_pill.position = Vector2(640.0 - text_width * 0.5 - 38.0, 78)
+		status_pill.size = Vector2(text_width + 60.0, 34)
 
 # Se conecta al servidor online para saber si está y medir el ping. La conexión se queda abierta
 # y CREAR SALA / ENTRAR / BUSCAR PARTIDA la usan al momento.
@@ -681,7 +688,8 @@ func _build_room() -> void:
 	mode_right.pressed.connect(func(): _cycle_room_mode(1))
 	mode_right.disabled = int(room.host) != local_id
 	view.add_child(mode_right)
-	var duration := _button(str(room.duration) + " s",Vector2(870,40),Vector2(180,55),func(): _action("duration",{"seconds":GameConfig.MATCH_DURATIONS[(GameConfig.MATCH_DURATIONS.find(int(room.duration))+1)%3]}))
+	# Duración como una pastilla junto al modo (antes flotaba sobre el estandarte).
+	var duration := _solid_button(str(room.duration) + " s",Vector2(852,64),Vector2(112,46),func(): _action("duration",{"seconds":GameConfig.MATCH_DURATIONS[(GameConfig.MATCH_DURATIONS.find(int(room.duration))+1)%3]}), false)
 	duration.disabled = local_id != int(room.host) or room.mode == "survival"
 	var order := _display_order()
 	for slot in GameConfig.ROOM_CAPACITY:
@@ -715,7 +723,8 @@ func _build_room() -> void:
 	_button("lobby_ready", Vector2(320, 625), Vector2(350, 70), func(): _action("ready")).grab_focus()
 	_button("dances", Vector2(700, 635), Vector2(240, 55), _open_wheel)
 	_button("exit", Vector2(990, 635), Vector2(240, 55), _leave)
-	_label(I18n.t("wheel"), Vector2(300, 590), Vector2(680, 35), 18)
+	var wheel_hint := _label(I18n.t("wheel"), Vector2(300, 694), Vector2(680, 24), 15)
+	wheel_hint.add_theme_color_override("font_color", GameConfig.LOADING_MUTED_TEXT)
 
 # Arriba a la izquierda del lobby online: SALA KWET7 en grande y el botón INVITAR.
 func _build_invite_panel() -> void:

@@ -60,14 +60,25 @@ func _ready() -> void:
 		shade.size = Vector2(card.size.x,125)
 		shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(shade)
+		# Nombre en Cinzel y la premisa debajo, más pequeña; con margen para que el marco no tape la primera letra.
 		var label := Label.new()
-		label.text = I18n.t("arena_" + arena_id) + "\n" + I18n.t("premise_" + arena_id)
-		label.position = shade.position + Vector2(20,8)
-		label.size = shade.size - Vector2(40,16)
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.add_theme_font_size_override("font_size",21)
+		label.text = I18n.t("arena_" + arena_id)
+		label.position = shade.position + Vector2(36, 10)
+		label.size = Vector2(shade.size.x - 72, 34)
+		label.add_theme_font_override("font", ThemeBuilder.title_font(22))
+		label.add_theme_font_size_override("font_size", 22)
+		label.add_theme_color_override("font_color", GameConfig.BONE_TEXT)
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(label)
+		var premise := Label.new()
+		premise.text = I18n.t("premise_" + arena_id)
+		premise.position = shade.position + Vector2(36, 46)
+		premise.size = Vector2(shade.size.x - 72, 56)
+		premise.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		premise.add_theme_font_size_override("font_size", 17)
+		premise.add_theme_color_override("font_color", GameConfig.LOADING_MUTED_TEXT)
+		premise.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_child(premise)
 		var trap_frames: Array = ARENA_TRAP_FRAMES.get(arena_id, [])
 		for trap_index in trap_frames.size():
 			var trap_icon := TextureRect.new()
