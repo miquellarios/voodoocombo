@@ -54,6 +54,15 @@ var spell_effects: Array[Dictionary] = []
 var spell_screen_flash_time := 0.0
 var spell_screen_flash_color := GameConfig.EMBER
 var dash_trails: Array[Dictionary] = []
+# Fase 16: polvo y estrellas en la arena (debajo y encima de los muñecos) y monedas que aparecen con rebote.
+var world_dust: Array[Dictionary] = []
+var world_stars: Array[Dictionary] = []
+var world_rings: Array[Dictionary] = []
+var dust_emit: Dictionary = {}
+var coin_spawn_fx: Dictionary = {}
+var countdown_shown := -1
+var countdown_go_left := 0.0
+const CROWN_TEXTURE := preload("res://assets/characters/crown.png")
 var dash_trail_emit := 0.0
 var roll_time := 0.0
 var roll_player := -1
@@ -382,15 +391,22 @@ func _process(delta: float) -> void:
 		_start_dash(0)
 	if state == "playing" and Input.is_action_just_pressed("use_spell"):
 		_use_spell(0)
+	if state in ["playing", "countdown"]: _update_world_fx(delta)
 	if state == "playing":
 		_update_dash_trails(delta)
 		_update_spell_effects(delta)
 		spell_notice_time = maxf(0.0, spell_notice_time - delta)
 	if state == "countdown":
 		countdown -= delta
+		if ceili(countdown) != countdown_shown and countdown > 0.0:
+			countdown_shown = ceili(countdown)
+			Sfx.play("tick", 1.0 + (3 - countdown_shown) * 0.12)
 		if countdown <= 0.0:
 			state = "playing"
-			Sfx.play_tone(880.0, 0.24)
+			countdown_shown = 0
+			countdown_go_left = GameConfig.COUNTDOWN_GO_SECONDS
+			Sfx.play("go")
+			Fx.shake.emit(3.0)
 		_update_hud()
 		queue_redraw()
 		return
@@ -556,7 +572,9 @@ func _handle_events(events: Array) -> void:
 		if event.type == "coin_taken" and int(event.player) < score_number_labels.size():
 			var label := score_number_labels[int(event.player)]
 			Fx.fly_coin(event.pos + OFFSET, label.global_position + label.size * 0.5)
-			Sfx.play_tone(600.0 * pow(2.0, mini(int(event.combo), GameConfig.JUICE_COMBO_PITCH_STEPS) / 12.0), 0.09)
+			# Anillo dorado que se abre donde estaba la moneda: el "¡ding!" visual.
+			world_rings.append({"pos": event.pos, "time": GameConfig.PICKUP_RING_SECONDS, "color": GameConfig.EMBER if int(event.combo) >= 12 else GameConfig.GOLD})
+			Sfx.play("coin", pow(2.0, mini(int(event.combo), GameConfig.JUICE_COMBO_PITCH_STEPS) / 12.0), 1.0 if int(event.player) == local_player else 0.45)
 			if int(event.player) == local_player:
 				pickup_streak_value += int(event.value)
 				pickup_streak_count += 1
@@ -571,6 +589,34 @@ func _handle_events(events: Array) -> void:
 				Fx.pop(I18n.t("steal"), players[int(event.attacker)].pos + OFFSET, GameConfig.EMBER)
 		if event.type == "player_hit" and int(event.dropped) >= GameConfig.JUICE_HEAVY_COINS: _camera_punch()
 		match str(event.type):
+			"coin_spawned":
+				coin_spawn_fx[_coin_key(event.pos)] = -float(event.get("order", 0)) * GameConfig.COIN_SPAWN_STAGGER
+				if int(event.get("order", 0)) == 0: Sfx.play("coin_spawn", randf_range(0.95, 1.1), 0.55)
+			"dash_started":
+				var dash_dir: Vector2 = event.get("dir", Vector2.RIGHT)
+				_emit_dust(Vector2(event.pos) + Vector2(0, 20), -dash_dir, 6, 70.0)
+				Sfx.play("whoosh", randf_range(0.92, 1.1), 1.0 if int(event.player) == local_player else 0.4)
+			"player_bump":
+				_emit_stars(event.pos, 6, 1.0)
+				for key in ["a", "b"]: Fx.squash[int(event[key])] = GameConfig.JUICE_SQUASH_SECONDS * 1.6
+				var bump_mine := int(event.a) == local_player or int(event.b) == local_player
+				Sfx.play("bump", randf_range(0.9, 1.12), 0.85 if bump_mine else 0.3)
+				if bump_mine:
+					Fx.shake.emit(GameConfig.BUMP_SHAKE)
+					Fx.vibrate(0.25)
+			"dash_clash":
+				_emit_stars(event.pos, 10, 1.5)
+				Sfx.play("clang")
+				Fx.shake.emit(GameConfig.CLASH_SHAKE)
+			"dash_wall":
+				var wall_dir: Vector2 = event.get("dir", Vector2.RIGHT)
+				_emit_dust(Vector2(event.pos) + wall_dir * 18.0, -wall_dir, 7, 90.0)
+				_emit_stars(Vector2(event.pos) + wall_dir * 22.0 + Vector2(0, -16), 3, 0.8)
+				Fx.squash[int(event.player)] = GameConfig.JUICE_SQUASH_SECONDS * 1.6
+				Sfx.play("thud", randf_range(0.9, 1.1), 1.0 if int(event.player) == local_player else 0.4)
+				if int(event.player) == local_player: Fx.shake.emit(GameConfig.WALL_SHAKE)
+			"player_hit":
+				Sfx.play("hit", randf_range(0.92, 1.08), 1.0 if int(event.victim) == local_player or int(event.attacker) == local_player else 0.5)
 			"deposit":
 				if int(event.team) >= 0 and int(event.team) < team_scores.size(): team_scores[int(event.team)] += int(event.value)
 				Fx.fly_coin(event.pos + OFFSET, event.base + OFFSET)
@@ -651,6 +697,9 @@ func _handle_events(events: Array) -> void:
 
 func _build_loading() -> void:
 	state = "loading"
+	for fx_list in [world_dust, world_stars, world_rings]: fx_list.clear()
+	coin_spawn_fx.clear()
+	dust_emit.clear()
 	loading_elapsed = 0.0
 	loading_tip_index = -1
 	_clear_hud()
@@ -726,7 +775,8 @@ func _build_loading() -> void:
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	root.add_child(portrait)
 	var player_text := _hud_label(root, GameConfig.LOADING_CHARACTER_POSITION + GameConfig.LOADING_PLAYER_TEXT_OFFSET, GameConfig.LOADING_PLAYER_TEXT_SIZE, GameConfig.LOADING_PLAYER_TEXT_FONT_SIZE, HORIZONTAL_ALIGNMENT_CENTER)
-	player_text.text = "%s\n%s" % [String(players[local_player].name), String(players[local_player].character).capitalize()]
+	var character_info: Dictionary = character_metadata.get("characters", {}).get(String(players[local_player].character), {})
+	player_text.text = "%s\n%s" % [String(players[local_player].name), str(character_info.get("name", String(players[local_player].character))).capitalize()]
 	player_text.clip_text = true
 	player_text.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_loading_section(root, I18n.t("loading_tip_title"), Vector2(GameConfig.LOADING_TIP_POSITION.x, GameConfig.LOADING_TIP_TITLE_Y))
@@ -815,7 +865,7 @@ func _fade_covered_score_cards() -> void:
 			if card_rect.intersects(Rect2(screen_pos + GameConfig.HUD_FADE_DOLL_RECT.position, GameConfig.HUD_FADE_DOLL_RECT.size)):
 				covered = true
 				break
-		card.modulate.a = move_toward(card.modulate.a, GameConfig.HUD_FADE_ALPHA if covered else 1.0, GameConfig.HUD_FADE_STEP)
+		card.modulate.a = move_toward(card.modulate.a, GameConfig.HUD_FADE_ALPHA_TARGET if covered else 1.0, GameConfig.HUD_FADE_STEP)
 
 func _update_hud() -> void:
 	if not is_instance_valid(hud_root): return
@@ -831,7 +881,7 @@ func _update_hud() -> void:
 	if state == "playing" and remaining <= 5 and ceili(remaining) != tension_second:
 		tension_second = ceili(remaining)
 		Fx.pop(str(tension_second), Vector2(640,330), GameConfig.EMBER)
-		Sfx.play_tone(50,0.2,0.22)
+		Sfx.play("tick", 0.75, 0.9)
 	if network_match:
 		var ping := hud_root.get_node_or_null("Ping") as Label
 		if ping == null:
@@ -857,8 +907,11 @@ func _update_hud() -> void:
 	for slot in range(score_name_labels.size()):
 		var player_index := int(card_order[slot]) if slot < card_order.size() else slot
 		var active := player_index < players.size() and not bool(players[player_index].get("disconnected",false))
-		for control in [score_name_labels[player_index], score_tag_labels[player_index], score_portraits[player_index], score_frames[player_index], score_frame_skulls[player_index]]:
+		for control in [score_name_labels[player_index], score_portraits[player_index], score_frames[player_index], score_frame_skulls[player_index]]:
 			control.visible = active
+		score_tag_labels[player_index].visible = false
+		var own_ring := score_cards[player_index].get_node_or_null("OwnRing") if player_index < score_cards.size() else null
+		if own_ring: own_ring.visible = active and player_index == local_player
 		score_number_labels[player_index].visible = active and mode not in ["survival", "greed"]
 		for stitch in GameConfig.SURVIVAL_LIVES:
 			score_life_icons[player_index][stitch].visible = active and mode == "survival"
@@ -1586,8 +1639,25 @@ func _build_hud() -> void:
 		crown.texture = load("res://assets/characters/crown.png")
 		crown.visible = false
 		card.add_child(crown)
-		var name_label := _hud_label(card, Vector2(58, 1), Vector2(154, 25), 18, HORIZONTAL_ALIGNMENT_LEFT)
+		# Fase 16: ficha más limpia, solo retrato, nombre y puntos. La tuya lleva un borde en brasa.
+		var own_ring := Panel.new()
+		own_ring.name = "OwnRing"
+		own_ring.position = Vector2(-2, -2)
+		own_ring.size = Vector2(284, 58)
+		own_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var own_style := StyleBoxFlat.new()
+		own_style.draw_center = false
+		own_style.border_color = GameConfig.EMBER
+		own_style.set_border_width_all(2)
+		own_style.set_corner_radius_all(12)
+		own_ring.add_theme_stylebox_override("panel", own_style)
+		own_ring.visible = false
+		card.add_child(own_ring)
+		var name_label := _hud_label(card, Vector2(58, 12), Vector2(154, 30), 20, HORIZONTAL_ALIGNMENT_LEFT)
+		name_label.clip_text = true
+		name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		var tag_label := _hud_label(card, Vector2(58, 23), Vector2(158, 22), 13, HORIZONTAL_ALIGNMENT_LEFT)
+		tag_label.visible = false
 		tag_label.add_theme_color_override("font_color", Color("b8a9d1"))
 		var number := _hud_label(card, Vector2(216, -2), Vector2(58, 48), 32, HORIZONTAL_ALIGNMENT_RIGHT)
 		var life_icons: Array[TextureRect] = []
@@ -1781,6 +1851,7 @@ func _finish_match(server_ranking: Array = [], server_awards: Dictionary = {}) -
 	if file: file.store_string(JSON.stringify(record, "\t"))
 	HttpEndpoint.add_result(record)
 	_clear_hud()
+	Fx.clear_text()
 	state = "match_end"
 	end_wait = 0.5
 	if not results_ranking.is_empty():
@@ -2112,6 +2183,86 @@ func _add_dash_trail(position: Vector2, player_color: Color) -> void:
 	elif trail_id == "almas": trail_color = Color("b06bff")
 	dash_trails.append({"pos": position, "color": trail_color, "time": GameConfig.DASH_TRAIL_LIFETIME})
 
+# Dónde acaba por arriba el muñeco (el gnomo es bajito, el mago lleva sombrero): ahí van corona, nombre y flecha.
+func _head_top(player: Dictionary) -> float:
+	var top := float(GameConfig.PLAYER_HEAD_TOPS.get(String(player.get("character", "")), GameConfig.PLAYER_HEAD_TOP_Y))
+	if mode == "greed": top *= TeamRules.scale_for(int(player.get("coins", 0)))
+	return top
+
+func _coin_key(position: Vector2) -> String:
+	return "%d:%d" % [roundi(position.x), roundi(position.y)]
+
+func _emit_dust(at: Vector2, direction: Vector2, count: int, speed: float) -> void:
+	if Settings.reduce_motion: return
+	for index in count:
+		var spread := Vector2.from_angle(direction.angle() + randf_range(-0.9, 0.9)) if direction != Vector2.ZERO else Vector2.from_angle(randf() * TAU)
+		world_dust.append({"pos": at + Vector2(randf_range(-6, 6), randf_range(-3, 3)), "vel": spread * speed * randf_range(0.4, 1.0) + Vector2(0, -12), "time": GameConfig.DUST_LIFETIME, "radius": randf_range(3.0, 5.0)})
+
+func _emit_stars(at: Vector2, count: int, size: float) -> void:
+	for index in count:
+		var direction := Vector2.from_angle(TAU * index / count + randf_range(-0.3, 0.3))
+		world_stars.append({"pos": at, "vel": direction * randf_range(90.0, 160.0) * (0.0 if Settings.reduce_motion else 1.0), "time": GameConfig.STAR_LIFETIME, "size": size * randf_range(4.0, 6.5), "spin": randf_range(-8.0, 8.0)})
+
+# Polvo al andar, estrellas de los choques y la animación de aparición de las monedas.
+func _update_world_fx(delta: float) -> void:
+	for index in range(world_rings.size() - 1, -1, -1):
+		world_rings[index].time = float(world_rings[index].time) - delta
+		if float(world_rings[index].time) <= 0.0: world_rings.remove_at(index)
+	for list: Array[Dictionary] in [world_dust, world_stars]:
+		for index in range(list.size() - 1, -1, -1):
+			var particle: Dictionary = list[index]
+			particle.time = float(particle.time) - delta
+			particle.pos = Vector2(particle.pos) + Vector2(particle.vel) * delta
+			particle.vel = Vector2(particle.vel) * (1.0 - minf(1.0, 5.0 * delta))
+			if float(particle.time) <= 0.0: list.remove_at(index)
+	for key: String in coin_spawn_fx.keys():
+		coin_spawn_fx[key] = float(coin_spawn_fx[key]) + delta
+		if float(coin_spawn_fx[key]) > GameConfig.COIN_SPAWN_SECONDS: coin_spawn_fx.erase(key)
+	countdown_go_left = maxf(0.0, countdown_go_left - delta)
+	if state != "playing": return
+	for index in players.size():
+		var player: Dictionary = players[index]
+		if bool(player.get("disconnected", false)) or bool(player.get("ghost", false)): continue
+		var velocity: Vector2 = player.get("vel", Vector2.ZERO)
+		if velocity.length() < GameConfig.DUST_MIN_SPEED or float(player.get("dash_left", 0.0)) > 0.0: continue
+		dust_emit[index] = float(dust_emit.get(index, 0.0)) - delta
+		if float(dust_emit[index]) <= 0.0:
+			dust_emit[index] = GameConfig.DUST_STEP_SECONDS
+			_emit_dust(Vector2(player.pos) + Vector2(0, 22), -velocity.normalized(), 1, 30.0)
+
+func _draw_world_dust() -> void:
+	for particle in world_dust:
+		var life := clampf(float(particle.time) / GameConfig.DUST_LIFETIME, 0.0, 1.0)
+		draw_circle(particle.pos, float(particle.radius) * (1.6 - life * 0.6), Color(GameConfig.DUST_COLOR, GameConfig.DUST_COLOR.a * life))
+
+func _draw_world_rings() -> void:
+	for ring in world_rings:
+		var t := 1.0 - clampf(float(ring.time) / GameConfig.PICKUP_RING_SECONDS, 0.0, 1.0)
+		var radius := lerpf(8.0, GameConfig.PICKUP_RING_RADIUS, 1.0 - pow(1.0 - t, 3.0))
+		draw_arc(ring.pos, radius, 0.0, TAU, 28, Color(ring.color, 1.0 - t), lerpf(4.0, 1.0, t), true)
+
+func _draw_world_stars() -> void:
+	_draw_world_rings()
+	for star in world_stars:
+		var life := clampf(float(star.time) / GameConfig.STAR_LIFETIME, 0.0, 1.0)
+		var radius := float(star.size) * (0.5 + life * 0.5)
+		var angle := float(star.spin) * (1.0 - life)
+		var points := PackedVector2Array()
+		for corner in 8:
+			points.append(Vector2(star.pos) + Vector2.from_angle(angle + corner * TAU / 8.0) * (radius if corner % 2 == 0 else radius * 0.38))
+		draw_colored_polygon(points, Color(GameConfig.STAR_COLOR, life))
+
+# Escala y salto de una moneda que acaba de aparecer (0 = todavía no ha salido; 1 = normal).
+func _coin_spawn_offset(position: Vector2) -> Vector2:
+	var key := _coin_key(position)
+	if not coin_spawn_fx.has(key) or Settings.reduce_motion: return Vector2(1.0, 0.0)
+	var t := clampf(float(coin_spawn_fx[key]) / GameConfig.COIN_SPAWN_SECONDS, 0.0, 1.0)
+	if float(coin_spawn_fx[key]) < 0.0: return Vector2(0.0, 0.0)
+	var c1 := 1.70158
+	var back := 1.0 + (c1 + 1.0) * pow(t - 1.0, 3) + c1 * pow(t - 1.0, 2)
+	var drop := GameConfig.COIN_SPAWN_DROP * (1.0 - t) * (1.0 - t)
+	return Vector2(maxf(0.0, back), drop)
+
 func _update_dash_trails(delta: float) -> void:
 	dash_trail_emit = maxf(0.0, dash_trail_emit - delta)
 	for index in range(dash_trails.size() - 1, -1, -1):
@@ -2146,6 +2297,13 @@ func _draw() -> void:
 			for player in players:
 				if int(player.team) == team and player.coins > 0 and player.pos.distance_to(base) <= GameConfig.TEAM_DEPOSIT_RADIUS: depositing = true
 			draw_texture_rect_region(chest,Rect2(base - Vector2(44,54),Vector2(88,88)),Rect2(Vector2(frame_size.x if depositing else 0,0),frame_size))
+	_draw_world_dust()
+	# Sombras de los muñecos: los asientan en el suelo.
+	for shadow_player in players:
+		if bool(shadow_player.get("disconnected", false)): continue
+		var shadow_alpha := GameConfig.PLAYER_SHADOW_ALPHA * (0.35 if bool(shadow_player.get("ghost", false)) else 1.0)
+		var shadow_rect := Rect2(Vector2(shadow_player.pos) + GameConfig.PLAYER_SHADOW_RECT.position, GameConfig.PLAYER_SHADOW_RECT.size)
+		draw_texture_rect(COIN_SHADOW_TEXTURE, shadow_rect, false, Color(1, 1, 1, shadow_alpha))
 	for trail in dash_trails:
 		var alpha := clampf(float(trail.time) / GameConfig.DASH_TRAIL_LIFETIME, 0.0, 1.0)
 		var color: Color = trail.color
@@ -2154,11 +2312,13 @@ func _draw() -> void:
 	for coin in coins:
 		var pos: Vector2 = coin.pos
 		var phase := float(coin.get("phase", 0.0))
-		draw_texture_rect(COIN_SHADOW_TEXTURE, Rect2(pos + Vector2(-16.0, 5.0), Vector2(32.0, 12.0)), false)
-		var coin_bounce := GameConfig.COIN_BOB_PIXELS * absf(sin(elapsed * GameConfig.COIN_BOB_SPEED + phase))
+		var spawn := _coin_spawn_offset(pos)
+		if spawn.x <= 0.0: continue
+		draw_texture_rect(COIN_SHADOW_TEXTURE, Rect2(pos + Vector2(-16.0, 5.0) * minf(1.0, spawn.x), Vector2(32.0, 12.0) * minf(1.0, spawn.x)), false)
+		var coin_bounce := GameConfig.COIN_BOB_PIXELS * absf(sin(elapsed * GameConfig.COIN_BOB_SPEED + phase)) + spawn.y
 		var coin_meta: Dictionary = item_metadata.get("doblon", {})
 		var coin_size := Vector2(int(coin_meta.get("frame_w", 64)), int(coin_meta.get("frame_h", 64)))
-		_draw_strip_frame(COIN_TEXTURE, coin_size, floori(elapsed * float(coin_meta.get("fps", 10.0)) + phase), pos - Vector2(0.0, coin_bounce), float(coin_meta.get("scale", 0.5)), int(coin_meta.get("frames", 8)), Color(1.0, 1.0, 1.0, float(coin.get("fade_alpha", 1.0))))
+		_draw_strip_frame(COIN_TEXTURE, coin_size, floori(elapsed * float(coin_meta.get("fps", 10.0)) + phase), pos - Vector2(0.0, coin_bounce), float(coin_meta.get("scale", 0.5)) * spawn.x, int(coin_meta.get("frames", 8)), Color(1.0, 1.0, 1.0, float(coin.get("fade_alpha", 1.0))))
 		for magnet_player in players:
 			if not SpellRules.is_active(magnet_player, "magnet") or magnet_player.pos.distance_to(pos) > GameConfig.SPELL_MAGNET_RADIUS: continue
 			for trail_point in 3:
@@ -2193,7 +2353,7 @@ func _draw() -> void:
 		if mode == "survival":
 			for stitch in GameConfig.SURVIVAL_LIVES:
 				var texture: Texture2D = STITCHES_TEXTURE
-				draw_texture_rect_region(texture,Rect2(pos + Vector2(-27 + stitch * GameConfig.SURVIVAL_HEAD_STITCH_SIZE,-75),Vector2.ONE * GameConfig.SURVIVAL_HEAD_STITCH_SIZE),Rect2(0 if stitch < int(player.lives) else 128,0,128,128))
+				draw_texture_rect_region(texture,Rect2(pos + Vector2(-27 + stitch * GameConfig.SURVIVAL_HEAD_STITCH_SIZE,_head_top(player) - GameConfig.PLAYER_STITCH_GAP),Vector2.ONE * GameConfig.SURVIVAL_HEAD_STITCH_SIZE),Rect2(0 if stitch < int(player.lives) else 128,0,128,128))
 		if int(player.combo) > 0:
 			var combo_left := clampf(1.0 - (elapsed - float(player.last_pickup)) / GameConfig.COMBO_WINDOW, 0, 1)
 			var multiplier := Scoring.multiplier(int(player.combo))
@@ -2212,17 +2372,23 @@ func _draw() -> void:
 			var sheep_frame := "oveja_a" if player.vel.length() <= 10.0 or floori(elapsed * GameConfig.SPELL_EFFECT_FRAMES_PER_SECOND) % 2 == 0 else "oveja_b"
 			_draw_spell_sprite(sheep_frame, pos, 1.0, GameConfig.SPELL_EFFECT_SCALE, 0.0)
 		elif sheet != null:
-			var sprite_scale := 0.37
+			var sprite_scale := GameConfig.PLAYER_SPRITE_SCALE
 			if mode == "greed": sprite_scale *= TeamRules.scale_for(int(player.coins))
 			var face_left: bool = player.dash_dir.x < -0.1 if player.dash_left > 0.0 else player.vel.x < -0.1
+			# Al andar se inclina hacia donde va y da saltitos; parado, respira.
+			var speed_ratio := clampf(Vector2(player.vel).length() / GameConfig.PLAYER_SPEED, 0.0, 1.0)
+			var lean := 0.0 if Settings.reduce_motion else clampf(float(player.vel.x) / GameConfig.PLAYER_SPEED, -1.0, 1.0) * GameConfig.PLAYER_LEAN_RADIANS
+			var bob := 0.0 if Settings.reduce_motion else absf(sin(elapsed * GameConfig.PLAYER_BOB_SPEED + i * 1.3)) * GameConfig.PLAYER_BOB_PIXELS * speed_ratio
+			var breathe := Vector2.ONE if Settings.reduce_motion or speed_ratio > 0.1 else Vector2(1.0 - 0.015 * sin(elapsed * 3.0 + i), 1.0 + 0.02 * sin(elapsed * 3.0 + i))
+			var anchor := GameConfig.PLAYER_SPRITE_ANCHOR
 			if SpellRules.is_active(player, "boots") and player.vel.length() > 10.0:
 				for ghost_index in GameConfig.SPELL_TRAIL_COUNT:
 					var ghost_alpha := 0.22 - ghost_index * 0.05
 					var ghost_pos: Vector2 = OFFSET + pos - player.vel.normalized() * (ghost_index + 1) * 13.0
 					draw_set_transform(ghost_pos, 0.0, Vector2(-sprite_scale if face_left else sprite_scale, sprite_scale))
-					draw_texture_rect_region(sheet, Rect2(-112.0, -168.0, frame_width, frame_height), Rect2(frame * frame_width, int(animation.get("row", 0)) * frame_height, frame_width, frame_height), Color(1.0,1.0,1.0,ghost_alpha))
-			draw_set_transform(OFFSET + pos, 0.0, Vector2(-sprite_scale if face_left else sprite_scale, sprite_scale) * Fx.squash_scale(i))
-			draw_texture_rect_region(sheet, Rect2(-112.0, -168.0, frame_width, frame_height), Rect2(frame * frame_width, int(animation.get("row", 0)) * frame_height, frame_width, frame_height), Color(1,1,1,0.35) if bool(player.get("ghost",false)) else Color.WHITE)
+					draw_texture_rect_region(sheet, Rect2(-anchor.x, -anchor.y, frame_width, frame_height), Rect2(frame * frame_width, int(animation.get("row", 0)) * frame_height, frame_width, frame_height), Color(1.0,1.0,1.0,ghost_alpha))
+			draw_set_transform(OFFSET + pos + Vector2(0, -bob), lean, Vector2(-sprite_scale if face_left else sprite_scale, sprite_scale) * Fx.squash_scale(i) * breathe)
+			draw_texture_rect_region(sheet, Rect2(-anchor.x, -anchor.y, frame_width, frame_height), Rect2(frame * frame_width, int(animation.get("row", 0)) * frame_height, frame_width, frame_height), Color(1,1,1,0.35) if bool(player.get("ghost",false)) else Color.WHITE)
 			draw_set_transform(OFFSET)
 		if SpellRules.is_active(player, "cloak"):
 			_draw_spell_sprite("capa", pos, GameConfig.SPELL_EFFECT_SOFT_VISIBILITY_ALPHA, GameConfig.SPELL_EFFECT_SCALE * GameConfig.SPELL_EFFECT_SOFT_VISIBILITY_SCALE, 0.0)
@@ -2235,13 +2401,13 @@ func _draw() -> void:
 			# El nombre no se sale de la pantalla ni se mete debajo del marcador.
 			var name_text_width := name_font.get_string_size(String(player.name), HORIZONTAL_ALIGNMENT_LEFT, -1, GameConfig.PLAYER_NAME_FONT_SIZE).x
 			var name_center_x := clampf(pos.x, GameConfig.PLAYER_NAME_SCREEN_MARGIN + name_text_width * 0.5 - OFFSET.x, 1280.0 - GameConfig.PLAYER_NAME_SCREEN_MARGIN - name_text_width * 0.5 - OFFSET.x)
-			var name_y := pos.y + GameConfig.PLAYER_NAME_Y
+			var name_y := pos.y + _head_top(player) - GameConfig.PLAYER_NAME_HEAD_GAP - (GameConfig.PLAYER_CROWN_SIZE.y if i == _leader_index() and mode == "voodoo" else 0.0)
 			if OFFSET.y + name_y < GameConfig.PLAYER_NAME_MIN_SCREEN_Y: name_y = pos.y + GameConfig.PLAYER_NAME_BELOW_Y
 			var name_position := Vector2(name_center_x - GameConfig.PLAYER_NAME_WIDTH * 0.5, name_y)
 			draw_string_outline(name_font, name_position, String(player.name), HORIZONTAL_ALIGNMENT_CENTER, GameConfig.PLAYER_NAME_WIDTH, GameConfig.PLAYER_NAME_FONT_SIZE, GameConfig.PLAYER_NAME_OUTLINE_SIZE, GameConfig.PLAYER_NAME_OUTLINE_COLOR)
 			draw_string(name_font, name_position, String(player.name), HORIZONTAL_ALIGNMENT_CENTER, GameConfig.PLAYER_NAME_WIDTH, GameConfig.PLAYER_NAME_FONT_SIZE, name_color)
 		if i == local_player:
-			var arrow_center: Vector2 = pos + Vector2(0.0, GameConfig.PLAYER_NAME_Y - GameConfig.PLAYER_ARROW_NAME_GAP)
+			var arrow_center: Vector2 = pos + Vector2(0.0, _head_top(player) - GameConfig.PLAYER_ARROW_NAME_GAP - (GameConfig.PLAYER_CROWN_SIZE.y if i == _leader_index() and mode == "voodoo" else 0.0))
 			draw_colored_polygon(PackedVector2Array([arrow_center + Vector2(-GameConfig.PLAYER_ARROW_HALF_WIDTH, -GameConfig.PLAYER_ARROW_HEAD_HEIGHT), arrow_center + Vector2(GameConfig.PLAYER_ARROW_HALF_WIDTH, -GameConfig.PLAYER_ARROW_HEAD_HEIGHT), arrow_center + Vector2(0.0, GameConfig.PLAYER_ARROW_TIP_LENGTH)]), name_color)
 			var aura_center: Vector2 = pos + Vector2(0.0, GameConfig.PLAYER_AURA_CENTER_Y)
 			var aura_alpha := GameConfig.PLAYER_AURA_REDUCED_ALPHA if Settings.reduce_motion else (GameConfig.PLAYER_AURA_MIN_ALPHA + GameConfig.PLAYER_AURA_ALPHA_RANGE * (sin(elapsed * GameConfig.PLAYER_AURA_PULSE_SPEED) * 0.5 + 0.5))
@@ -2255,7 +2421,10 @@ func _draw() -> void:
 			var badge_text_width := GameConfig.COMBO_BADGE_RADIUS * GameConfig.COMBO_BADGE_DIAMETER_FACTOR
 			draw_string(floating_coin_font if floating_coin_font != null else ThemeDB.fallback_font, badge_text_position, "x%d" % Scoring.multiplier(player.combo), HORIZONTAL_ALIGNMENT_CENTER, badge_text_width, GameConfig.COMBO_BADGE_TEXT_SIZE, GameConfig.BONE_TEXT)
 		if i == _leader_index() and mode == "voodoo":
-			draw_string(ThemeDB.fallback_font, pos + Vector2(-8, -30), "👑", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, GameConfig.GOLD)
+			var crown_bob := 0.0 if Settings.reduce_motion else sin(elapsed * 4.0) * GameConfig.PLAYER_CROWN_BOB
+			var crown_rect := Rect2(pos + Vector2(-GameConfig.PLAYER_CROWN_SIZE.x * 0.5, _head_top(player) - GameConfig.PLAYER_CROWN_SIZE.y + GameConfig.PLAYER_CROWN_SINK + crown_bob), GameConfig.PLAYER_CROWN_SIZE)
+			draw_texture_rect(CROWN_TEXTURE, crown_rect, false)
+	_draw_world_stars()
 	for projectile in pin_projectiles:
 		_draw_spell_sprite("alfiler", projectile.pos, 1.0, GameConfig.SPELL_EFFECT_SCALE, projectile.direction.angle())
 	for effect in spell_effects:
@@ -2308,7 +2477,7 @@ func _draw() -> void:
 		var spell_meta: Dictionary = item_metadata.get("hechizos", {})
 		var spell_size := Vector2(int(spell_meta.get("frame_w", 128)), int(spell_meta.get("frame_h", 128)))
 		var roll_frame := posmod(floori(elapsed * 20.0), ITEMS.size())
-		_draw_strip_frame(SPELL_TEXTURE, spell_size, roll_frame, players[roll_player].pos + Vector2(0.0, -94.0), 0.5, ITEMS.size())
+		_draw_strip_frame(SPELL_TEXTURE, spell_size, roll_frame, players[roll_player].pos + Vector2(0.0, _head_top(players[roll_player]) - GameConfig.PLAYER_ROLL_ICON_GAP), 0.5, ITEMS.size())
 	if mode == "voodoo" and remaining <= 15.0:
 		draw_rect(Rect2(Vector2.ZERO, GameConfig.ARENA_SIZE), Color(1.0, 0.72, 0.12, 0.035 + 0.025 * sin(elapsed * 8.0)), false, 7.0)
 	draw_set_transform(Vector2.ZERO)
@@ -2331,11 +2500,26 @@ func _draw() -> void:
 			var text_position: Vector2 = effect.pos - Vector2(GameConfig.FLOAT_NOTICE_TEXT_WIDTH * 0.5, 0.0)
 			draw_string_outline(font, text_position, effect.text, HORIZONTAL_ALIGNMENT_CENTER, GameConfig.FLOAT_NOTICE_TEXT_WIDTH, roundi(notice_font_size * pop), GameConfig.FLOAT_NOTICE_OUTLINE_SIZE, Color(GameConfig.PLAYER_NAME_OUTLINE_COLOR, alpha))
 			draw_string(font, text_position, effect.text, HORIZONTAL_ALIGNMENT_CENTER, GameConfig.FLOAT_NOTICE_TEXT_WIDTH, roundi(notice_font_size * pop), color)
-	if state == "countdown":
-		var count_text := I18n.t("ready") if countdown < 1.0 else str(ceili(countdown))
-		draw_string(ThemeDB.fallback_font, Vector2(570, 370), count_text, HORIZONTAL_ALIGNMENT_CENTER, 160, 68, Color.WHITE)
+	if state == "countdown" or countdown_go_left > 0.0:
+		_draw_countdown()
 	else:
 		draw_set_transform(Vector2.ZERO)
+
+# 3 · 2 · 1 · ¡YA! en grande: cada número entra con un golpe y se encoge; ¡YA! en brasa se desvanece.
+func _draw_countdown() -> void:
+	var font := ThemeBuilder.font("Cinzel-Bold.woff2")
+	var go := state != "countdown"
+	var text := I18n.t("ready") if go else str(maxi(1, ceili(countdown)))
+	var phase := (1.0 - countdown_go_left / GameConfig.COUNTDOWN_GO_SECONDS) if go else (1.0 - (countdown - floorf(countdown)))
+	if not go and is_equal_approx(countdown, floorf(countdown)): phase = 0.0
+	var pop := 1.0 if Settings.reduce_motion else 1.0 + GameConfig.COUNTDOWN_POP * pow(1.0 - clampf(phase * 3.0, 0.0, 1.0), 2.0)
+	var size := roundi(GameConfig.COUNTDOWN_FONT_SIZE * pop * (0.8 if go else 1.0))
+	var alpha := clampf(1.0 - maxf(0.0, phase - 0.6) / 0.4, 0.0, 1.0) if go else 1.0
+	var color := Color(GameConfig.EMBER if go else GameConfig.BONE_TEXT, alpha)
+	var width := 900.0
+	var baseline := Vector2(640.0 - width * 0.5, 360.0 + size * 0.35)
+	draw_string_outline(font, baseline, text, HORIZONTAL_ALIGNMENT_CENTER, width, size, 14, Color(GameConfig.PLAYER_NAME_OUTLINE_COLOR, alpha))
+	draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_CENTER, width, size, color)
 
 func _draw_strip_frame(texture: Texture2D, frame_size: Vector2, frame_index: int, center: Vector2, scale_factor: float, frame_count: int, modulate: Color = Color.WHITE) -> void:
 	if texture == null or frame_count <= 0:
