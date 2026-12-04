@@ -47,7 +47,7 @@ func setup(config: Dictionary) -> void:
 	seed_value = int(config.get("seed", 1))
 	rng.seed = seed_value
 	mode = str(config.get("mode", "voodoo"))
-	arena = ArenaGen.generate(seed_value, str(config.get("previous_arena", "")), str(config.get("arena_id", "")), GameConfig.TEAM_STARTING_COINS if mode == "greed" else GameConfig.STARTING_COINS)
+	arena = ArenaGen.generate(seed_value, str(config.get("previous_arena", "")), str(config.get("arena_id", "")), GameConfig.TEAM_STARTING_COINS if mode == "greed" else GameConfig.STARTING_COINS, 1 if mode == "greed" else GameConfig.COIN_CLUSTER_SIZE)
 	team_scores = [0,0]
 	obstacle_rects = _get_obstacle_rects(arena.get("obstacles", []))
 	player_hitbox_rects = _get_obstacle_hitboxes(arena.get("obstacles", []))
@@ -82,7 +82,7 @@ func setup(config: Dictionary) -> void:
 		var entry: Dictionary = roster[i]
 		names[i] = str(entry.get("name", names[i]))
 		characters[i] = str(entry.get("character", characters[i]))
-		players.append({"name": names[i], "character": characters[i], "sprite_color": sprite_colors[i], "pos": arena.spawns[i], "vel": Vector2.ZERO, "color": GameConfig.COLORS[i], "shape": GameConfig.SHAPES[i], "coins": 0, "score": 0, "collected": 0, "combo": 0, "max_combo": 0, "last_pickup": -10.0, "dash_left": 0.0, "dash_cd": 0.0, "dash_dir": Vector2.RIGHT, "look_dir": Vector2.RIGHT, "stun": 0.0, "frozen_left": 0.0, "invuln": 0.0, "item": "", "item_time": 0.0, "stolen": 0, "dashes": 0, "sheep": 0, "hits": 0, "is_bot": i > 0, "dash_lock": 0.0, "recoil_left": 0.0, "recoil_dir": Vector2.ZERO, "rooted_left": 0.0, "hazard_cooldowns": {}, "bot_repath_left": 0.0, "bot_path": [], "bot_path_index": 0, "bot_goal": Vector2.ZERO, "bot_stuck_left": 0.0, "bot_stuck_position": arena.spawns[i], "bot_escape_left": 0.0, "bot_escape_direction": Vector2.ZERO, "bot_action_left": 0.5, "bot_dash_target": -1, "bot_recent_hit": 0.0, "bot_ignored_peer": -1, "zone_drain_left": GameConfig.ZONE_DRAIN_INTERVAL})
+		players.append({"name": names[i], "character": characters[i], "sprite_color": sprite_colors[i], "pos": arena.spawns[i], "vel": Vector2.ZERO, "color": GameConfig.COLORS[i], "shape": GameConfig.SHAPES[i], "coins": 0, "score": 0, "collected": 0, "combo": 0, "max_combo": 0, "last_pickup": -10.0, "dash_left": 0.0, "dash_cd": 0.0, "dash_dir": Vector2.RIGHT, "look_dir": Vector2.RIGHT, "stun": 0.0, "frozen_left": 0.0, "invuln": 0.0, "item": "", "item_time": 0.0, "stolen": 0, "dashes": 0, "sheep": 0, "hits": 0, "is_bot": i > 0, "dash_lock": 0.0, "recoil_left": 0.0, "recoil_dir": Vector2.ZERO, "bump_cd": 0.0, "rooted_left": 0.0, "hazard_cooldowns": {}, "bot_repath_left": 0.0, "bot_path": [], "bot_path_index": 0, "bot_goal": Vector2.ZERO, "bot_stuck_left": 0.0, "bot_stuck_position": arena.spawns[i], "bot_escape_left": 0.0, "bot_escape_direction": Vector2.ZERO, "bot_action_left": 0.5, "bot_dash_target": -1, "bot_recent_hit": 0.0, "bot_ignored_peer": -1, "zone_drain_left": GameConfig.ZONE_DRAIN_INTERVAL})
 		players[i].is_bot = bool(entry.get("is_bot", i > 0))
 		players[i]["peer_id"] = int(entry.get("peer_id", i + 1))
 		players[i]["cosmetics"] = entry.get("cosmetics", {}).duplicate(true)
@@ -138,7 +138,7 @@ func step(delta: float, inputs: Array[Dictionary]) -> void:
 		_pop(_message("frenzy"), Vector2(640, 150), GameConfig.GOLD)
 		_tone(520.0, 0.35)
 	var target := GameConfig.FRENZY_COIN_TARGET if remaining <= GameConfig.FRENZY_SECONDS else GameConfig.COIN_RESPAWN_THRESHOLD
-	if mode == "voodoo" and int(elapsed / GameConfig.COIN_RESPAWN_INTERVAL) != int((elapsed - delta) / GameConfig.COIN_RESPAWN_INTERVAL) and coins.size() < target: _spawn_coin()
+	if mode == "voodoo" and int(elapsed / GameConfig.COIN_RESPAWN_INTERVAL) != int((elapsed - delta) / GameConfig.COIN_RESPAWN_INTERVAL) and coins.size() < target: _spawn_coin_cluster(GameConfig.COIN_CLUSTER_SIZE)
 	if mode == "greed" and coins.size() < GameConfig.TEAM_RESPAWN_THRESHOLD and int(elapsed / GameConfig.TEAM_RESPAWN_SECONDS) != int((elapsed - delta) / GameConfig.TEAM_RESPAWN_SECONDS): _spawn_coin()
 	for coin in coins: coin.lock = maxf(0.0, coin.lock - delta)
 	_update_opened_chests(delta)
@@ -263,8 +263,9 @@ func _update_player(index: int, delta: float) -> void:
 	if player.rooted_left > 0.0:
 		player.vel = Vector2.ZERO
 		return
+	player.bump_cd = maxf(0.0, float(player.get("bump_cd", 0.0)) - delta)
 	if player.recoil_left > 0.0:
-		var recoil_motion: Vector2 = player.recoil_dir * GameConfig.DASH_CLASH_RECOIL_DISTANCE * delta / GameConfig.DASH_CLASH_RECOIL_SECONDS
+		var recoil_motion: Vector2 = player.recoil_dir * float(player.get("recoil_speed", GameConfig.DASH_CLASH_RECOIL_DISTANCE / GameConfig.DASH_CLASH_RECOIL_SECONDS)) * delta
 		player.pos = _move_player(player.pos, recoil_motion)
 		player.recoil_left = maxf(0.0, player.recoil_left - delta)
 		player.vel = Vector2.ZERO
@@ -294,6 +295,7 @@ func _update_player(index: int, delta: float) -> void:
 	player.pos = _move_player(player.pos, motion)
 	if player.dash_left > 0.0 and player.pos.distance_to(previous_position) + 0.1 < motion.length():
 		player.dash_left = 0.0
+		events.append({"type": "dash_wall", "player": index, "pos": player.pos, "dir": player.dash_dir})
 	if SpellRules.is_active(player, "magnet"):
 		for coin in coins:
 			if player.pos.distance_to(coin.pos) < GameConfig.SPELL_MAGNET_RADIUS:
@@ -311,8 +313,9 @@ func _update_bot(index: int, delta: float) -> void:
 	if player.rooted_left > 0.0:
 		player.vel = Vector2.ZERO
 		return
+	player.bump_cd = maxf(0.0, float(player.get("bump_cd", 0.0)) - delta)
 	if player.recoil_left > 0.0:
-		var recoil_motion: Vector2 = player.recoil_dir * GameConfig.DASH_CLASH_RECOIL_DISTANCE * delta / GameConfig.DASH_CLASH_RECOIL_SECONDS
+		var recoil_motion: Vector2 = player.recoil_dir * float(player.get("recoil_speed", GameConfig.DASH_CLASH_RECOIL_DISTANCE / GameConfig.DASH_CLASH_RECOIL_SECONDS)) * delta
 		player.pos = _move_player(player.pos, recoil_motion)
 		player.recoil_left = maxf(0.0, player.recoil_left - delta)
 		player.vel = Vector2.ZERO
@@ -386,6 +389,7 @@ func _update_bot(index: int, delta: float) -> void:
 			player.dash_left = GameConfig.DASH_DURATION
 			player.dash_cd = GameConfig.SPELL_BOOTS_DASH_COOLDOWN if SpellRules.is_active(player, "boots") else GameConfig.DASH_COOLDOWN
 			bots_dash_global_left = GameConfig.BOT_TEAM_DASH_INTERVAL
+			events.append({"type": "dash_started", "player": index, "pos": player.pos, "dir": direction})
 		player.bot_dash_target = -1
 	if direction.length() > 0.1: player.look_dir = direction.normalized()
 	var zone_speed := GameConfig.ZONE_SPEED_MULTIPLIER if not ZoneRules.is_inside(player.pos, safe_zone_step) else 1.0
@@ -400,6 +404,7 @@ func _update_bot(index: int, delta: float) -> void:
 	player.pos = _move_player(player.pos, motion)
 	if player.dash_left > 0.0 and player.pos.distance_to(previous_position) + 0.1 < motion.length():
 		player.dash_left = 0.0
+		events.append({"type": "dash_wall", "player": index, "pos": player.pos, "dir": player.dash_dir})
 	if player.dash_left > 0.0: player.dash_left = maxf(0.0, player.dash_left - delta)
 	if SpellRules.is_active(player, "magnet"):
 		for coin in coins:
@@ -414,7 +419,8 @@ func _start_dash(index: int) -> void:
 	player.dash_left = GameConfig.DASH_DURATION
 	player.dash_cd = GameConfig.SPELL_BOOTS_DASH_COOLDOWN if SpellRules.is_active(player, "boots") else GameConfig.DASH_COOLDOWN
 	if player.vel.length() > 0.1: player.dash_dir = player.vel.normalized()
-	_tone(180.0, 0.12)
+	# El sonido y el polvo los pone la vista con este evento (antes era un pitido).
+	events.append({"type": "dash_started", "player": index, "pos": player.pos, "dir": player.dash_dir})
 
 
 func _update_pickups() -> void:
@@ -436,7 +442,6 @@ func _update_pickups() -> void:
 			if player.combo == 12:
 				_pop(_message("voodoo_combo"), GameConfig.COMBO_NOTICE_POSITION, GameConfig.EMBER, i)
 				_tone(500.0 + player.combo * 14.0, 0.18)
-			_tone(600.0 + player.combo * 18.0, 0.09)
 			events.append({"type": "coin_taken", "player": i, "value": value, "combo": player.combo, "pos": coin.pos})
 			coins.remove_at(c)
 			break
@@ -470,12 +475,14 @@ func _update_dash_hits() -> void:
 				players[j].recoil_dir = -away
 				players[i].recoil_left = GameConfig.DASH_CLASH_RECOIL_SECONDS
 				players[j].recoil_left = GameConfig.DASH_CLASH_RECOIL_SECONDS
+				players[i].recoil_speed = GameConfig.DASH_CLASH_RECOIL_DISTANCE / GameConfig.DASH_CLASH_RECOIL_SECONDS
+				players[j].recoil_speed = GameConfig.DASH_CLASH_RECOIL_DISTANCE / GameConfig.DASH_CLASH_RECOIL_SECONDS
+				events.append({"type": "dash_clash", "a": i, "b": j, "pos": (players[i].pos + players[j].pos) * 0.5})
 				players[i].dash_lock = GameConfig.DASH_CLASH_LOCK_SECONDS
 				players[j].dash_lock = GameConfig.DASH_CLASH_LOCK_SECONDS
 				players[i].dash_left = 0.0
 				players[j].dash_left = 0.0
 				_hit_feedback()
-				_tone(210.0, 0.12)
 				break
 			var fraction := GameConfig.RING_HIT_DROP_FRACTION if SpellRules.is_active(players[j], "ring") else (GameConfig.CROWN_HIT_DROP_FRACTION if j == _leader_index() else GameConfig.HIT_DROP_FRACTION)
 			var result := _apply_hit(j, i, fraction, GameConfig.HIT_DROP_MIN, GameConfig.HIT_DROP_MAX, GameConfig.HIT_STUN_SECONDS, "trap_zap")
@@ -595,7 +602,6 @@ func _apply_hit(victim_index: int, attacker_index: int, fraction: float, minimum
 	if dropped > 0:
 		text += " -%d" % dropped
 	_pop(text, players[victim_index].pos + OFFSET, GameConfig.LOSS_TEXT, victim_index)
-	_tone(140.0, 0.16)
 	return result
 
 
@@ -1109,10 +1115,54 @@ func _separate_players() -> void:
 		if bool(players[first_index].get("disconnected", false)) or bool(players[first_index].get("ghost", false)): continue
 		for second_index in range(first_index + 1, players.size()):
 			if bool(players[second_index].get("disconnected", false)) or bool(players[second_index].get("ghost", false)): continue
+			_check_bump(first_index, second_index)
 			var separated := ArenaPhysics.separate_pair(players[first_index].pos, players[second_index].pos, GameConfig.PLAYER_RADIUS, obstacle_rects)
 			players[first_index].pos = separated[0]
 			players[second_index].pos = separated[1]
 
+
+# Dos muñecos que se chocan andando rebotan un poco (sin perder doblones): se nota el golpe y suena.
+func _check_bump(first_index: int, second_index: int) -> void:
+	var a := players[first_index]
+	var b := players[second_index]
+	var offset: Vector2 = Vector2(b.pos) - Vector2(a.pos)
+	if offset.length() > GameConfig.PLAYER_RADIUS * 2.0: return
+	if a.dash_left > 0.0 or b.dash_left > 0.0 or a.recoil_left > 0.0 or b.recoil_left > 0.0: return
+	if float(a.get("bump_cd", 0.0)) > 0.0 or float(b.get("bump_cd", 0.0)) > 0.0: return
+	if mode == "greed" and a.get("team") == b.get("team"): return
+	var normal := offset.normalized() if offset.length() > 0.01 else Vector2.RIGHT
+	var closing: float = (Vector2(a.vel) - Vector2(b.vel)).dot(normal)
+	if closing < GameConfig.PLAYER_BUMP_MIN_SPEED: return
+	for pair: Array in [[a, -normal], [b, normal]]:
+		var player: Dictionary = pair[0]
+		player.recoil_dir = pair[1]
+		player.recoil_left = GameConfig.PLAYER_BUMP_SECONDS
+		player.recoil_speed = GameConfig.PLAYER_BUMP_DISTANCE / GameConfig.PLAYER_BUMP_SECONDS
+		player.bump_cd = GameConfig.PLAYER_BUMP_COOLDOWN
+	events.append({"type": "player_bump", "a": first_index, "b": second_index, "pos": (Vector2(a.pos) + Vector2(b.pos)) * 0.5})
+
+# Los doblones nuevos salen en racimo dentro de la zona segura; si no cabe ninguno, sueltos.
+func _spawn_coin_cluster(count: int) -> void:
+	var safe_rect := ZoneRules.safe_rect(safe_zone_step).grow(-GameConfig.ZONE_PICKUP_MARGIN)
+	for _attempt in range(GameConfig.COIN_CLUSTER_ATTEMPTS):
+		var center := Vector2(rng.randf_range(safe_rect.position.x, safe_rect.end.x), rng.randf_range(safe_rect.position.y, safe_rect.end.y))
+		var group: Array[Vector2] = []
+		for offset in ArenaGen.cluster_offsets(rng.randf_range(0.0, TAU), count):
+			var candidate := center + offset
+			if not safe_rect.has_point(candidate) or not _coin_position_is_clear(candidate): break
+			var near := false
+			for coin in coins:
+				if candidate.distance_to(coin.pos) < GameConfig.ZONE_COIN_SEPARATION: near = true
+			for other in group:
+				if candidate.distance_to(other) < GameConfig.ZONE_COIN_SEPARATION: near = true
+			if near: break
+			group.append(candidate)
+		if group.size() == count:
+			for order in group.size():
+				coins.append({"pos": group[order], "owner": -1, "lock": 0.0, "phase": rng.randf_range(0.0, TAU)})
+				events.append({"type": "coin_spawned", "pos": group[order], "order": order})
+			return
+	for _index in count: _spawn_coin()
 
 func _spawn_coin() -> void:
 	coins.append({"pos": _random_position_in_safe_zone(), "owner": -1, "lock": 0.0, "phase": rng.randf_range(0.0, TAU)})

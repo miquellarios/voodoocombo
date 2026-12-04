@@ -6,7 +6,7 @@ const H := 15
 const SIZE := 40.0
 const DATA_PATH := "res://assets/arenas/arenas.json"
 
-static func generate(seed_value: int, previous_arena_id: String = "", arena_id: String = "", coin_count: int = GameConfig.STARTING_COINS) -> Dictionary:
+static func generate(seed_value: int, previous_arena_id: String = "", arena_id: String = "", coin_count: int = GameConfig.STARTING_COINS, cluster_size: int = 1) -> Dictionary:
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(DATA_PATH))
 	if not data is Dictionary or not data.has("arenas"):
 		push_error("No se pudo cargar %s" % DATA_PATH)
@@ -39,7 +39,7 @@ static func generate(seed_value: int, previous_arena_id: String = "", arena_id: 
 	for point in spawn_set:
 		spawns.append(Vector2(float(point[0]), float(point[1])))
 	_shuffle_points(spawns, rng)
-	var coins := coin_positions(rng, map_data, coin_count)
+	var coins := cluster_positions(rng, map_data, coin_count, cluster_size) if cluster_size > 1 else coin_positions(rng, map_data, coin_count)
 	return {
 		"seed": seed_value,
 		"biome": posmod(seed_value, 4),
@@ -54,7 +54,48 @@ static func generate(seed_value: int, previous_arena_id: String = "", arena_id: 
 		"coins": coins
 	}
 
-static func coin_positions(rng: RandomNumberGenerator, map_data: Dictionary, target_count: int = GameConfig.STARTING_COINS) -> Array[Vector2]:
+# Desplazamientos de un racimo de doblones: en fila, con el centro un poco abombado (arco).
+static func cluster_offsets(angle: float, count: int) -> Array[Vector2]:
+	var offsets: Array[Vector2] = []
+	var along := Vector2.from_angle(angle)
+	var side := along.orthogonal()
+	var half := maxf(1.0, (count - 1) * 0.5)
+	for index in count:
+		var t := (index - (count - 1) * 0.5) / half
+		offsets.append(along * (index - (count - 1) * 0.5) * GameConfig.COIN_CLUSTER_SPACING + side * GameConfig.COIN_CLUSTER_ARC * (1.0 - t * t))
+	return offsets
+
+# Doblones del principio de la partida en racimos; si no caben, sueltos.
+static func cluster_positions(rng: RandomNumberGenerator, map_data: Dictionary, target_count: int, cluster_size: int) -> Array[Vector2]:
+	var coins: Array[Vector2] = []
+	var attempts := 0
+	while coins.size() + cluster_size <= target_count and attempts < 4000:
+		attempts += 1
+		var center := Vector2(rng.randf_range(80.0, 1120.0), rng.randf_range(70.0, 530.0))
+		var group: Array[Vector2] = []
+		for offset in cluster_offsets(rng.randf_range(0.0, TAU), cluster_size):
+			var position := center + offset
+			if _coin_spot_clear(position, map_data, coins + group): group.append(position)
+			else: break
+		if group.size() == cluster_size: coins.append_array(group)
+	if coins.size() < target_count:
+		var extra := coin_positions(rng, map_data, target_count - coins.size(), coins)
+		coins.append_array(extra)
+	return coins
+
+static func _coin_spot_clear(position: Vector2, map_data: Dictionary, taken: Array[Vector2]) -> bool:
+	if position.x < 35.0 or position.x > 1165.0 or position.y < 35.0 or position.y > 565.0: return false
+	for obstacle in map_data.get("obstacles", []):
+		var values: Array = obstacle.rect
+		var rect := Rect2(Vector2(float(values[0]), float(values[1])), Vector2(float(values[2]), float(values[3])))
+		var nearest := Vector2(clampf(position.x, rect.position.x, rect.end.x), clampf(position.y, rect.position.y, rect.end.y))
+		if nearest.distance_to(position) < 35.0: return false
+	if _near_fixed_hazard(position, map_data.get("hazards", [])): return false
+	for other in taken:
+		if position.distance_squared_to(other) < 35.0 * 35.0: return false
+	return true
+
+static func coin_positions(rng: RandomNumberGenerator, map_data: Dictionary, target_count: int = GameConfig.STARTING_COINS, taken: Array[Vector2] = []) -> Array[Vector2]:
 	var coins: Array[Vector2] = []
 	var obstacles: Array = map_data.get("obstacles", [])
 	var hazards: Array = map_data.get("hazards", [])
@@ -72,7 +113,7 @@ static func coin_positions(rng: RandomNumberGenerator, map_data: Dictionary, tar
 				break
 		if not clear or _near_fixed_hazard(position, hazards):
 			continue
-		for other in coins:
+		for other in coins + taken:
 			if position.distance_squared_to(other) < 35.0 * 35.0:
 				clear = false
 				break

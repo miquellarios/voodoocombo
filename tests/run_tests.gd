@@ -123,7 +123,7 @@ func _test_arena() -> void:
 		var arena := ArenaGen.generate(seed_value)
 		_check(arena.biome == posmod(seed_value, 4), "biome from seed")
 		_check(ArenaGen.is_arena_connected(arena.blocked), "arena connectivity")
-		_check(arena.coins.size() == GameConfig.STARTING_COINS, "Voodoo starts with 30 coins")
+		_check(arena.coins.size() == GameConfig.STARTING_COINS, "Voodoo starts with STARTING_COINS coins (in clusters)")
 		_check(ArenaGen.generate(seed_value, arena.map_id).map_id != arena.map_id, "random arena avoids the previous map")
 		for cell in arena.blocked:
 			_check(arena.blocked.has(Vector2i(29 - cell.x, cell.y)), "horizontal obstacle symmetry")
