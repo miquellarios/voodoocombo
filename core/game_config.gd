@@ -385,6 +385,11 @@ const ZONE_FOG_TEXTURE_PATH := "res://assets/ui/zona_niebla.png"
 const ZONE_FOG_SCROLL_Y_RATIO := 0.58
 const ZONE_FOG_TILE_SIZE := 256.0
 const ZONE_FOG_ALPHA := 0.86
+# Luz de la partida (fase 17): viñeta y halo cálido alrededor de cada muñeco.
+const MATCH_LIGHT_AMBIENT := 0.84
+const MATCH_LIGHT_VIGNETTE := 0.5
+const MATCH_LIGHT_PLAYER_RADIUS := 170.0
+const MATCH_LIGHT_PLAYER_POWER := 0.3
 const ZONE_WARNING_COLOR := Color("b06bff")
 const ZONE_WARNING_FLASH_SPEED := 8.0
 const ZONE_WARNING_LINE_WIDTH := 5.0
@@ -459,11 +464,11 @@ const COIN_RESPAWN_INTERVAL := 1.6
 const COIN_CLUSTER_SIZE := 4
 const SFX_VOICES := 12
 # Fase 16: muñecos un 20 % más grandes. Crecen hacia arriba: los pies se quedan donde estaban (choques iguales).
-const PLAYER_SPRITE_SCALE := 0.44
+const PLAYER_SPRITE_SCALE := 0.54
 const PLAYER_SPRITE_ANCHOR := Vector2(112.0, 177.0)
 const PLAYER_HEAD_TOP_Y := -50.0 # por si llega un personaje sin medir
 # Altura de la parte de arriba de cada muñeco (sombrero, orejas…) sobre su posición, ya a escala.
-const PLAYER_HEAD_TOPS := {"mago": -66.0, "trol": -39.0, "gnomo": -37.0, "nigro": -47.0}
+const PLAYER_HEAD_TOPS := {"mago": -75.0, "trol": -60.0, "gnomo": -62.0, "nigro": -68.0}
 const PLAYER_NAME_HEAD_GAP := 9.0
 const PLAYER_CROWN_SINK := 2.0
 const PLAYER_SHADOW_RECT := Rect2(-25.0, 14.0, 50.0, 16.0)
@@ -506,7 +511,7 @@ const FRENZY_SECONDS := 15.0
 const COMBO_WINDOW := 1.5
 const COLORS := [Color("d8484f"), Color("3c7fd0"), Color("63a83a"), Color("d9d0be")]
 const SHAPES := ["●", "▲", "■", "◆"]
-const BACKGROUND := Color("160e22")
+const BACKGROUND := Color("09060d")
 const GOLD := Color("ffd23f")
 const BOT_REPATH_SECONDS := 0.3
 const BOT_WAYPOINT_RADIUS := 12.0

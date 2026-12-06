@@ -18,6 +18,7 @@ const SPELL_KEY_B_TEXTURE := preload("res://assets/ui/tecla_b.png")
 const TRAP_ICONS_TEXTURE := preload("res://assets/ui/trampas_iconos.png")
 const SAFE_ZONE_FOG_TEXTURE := preload("res://assets/ui/zona_niebla.png")
 const SAFE_ZONE_FOG_SHADER := preload("res://assets/ui/safe_zone_fog.gdshader")
+const MATCH_LIGHT_SHADER := preload("res://assets/ui/luz_partida.gdshader")
 const BIOME_COLORS := [[Color("2b3a2a"), Color("243223")], [Color("33402a"), Color("2b3723")], [Color("2a3a4a"), Color("233241")], [Color("3a2a2a"), Color("322323")]]
 const SETTINGS_VIEW := preload("res://scenes/settings/settings_view.gd")
 
@@ -37,6 +38,7 @@ var selected_arena_id := ""
 var safe_zone_step := 0
 var safe_zone_warning_step := 0
 var fog_material: ShaderMaterial
+var light_material: ShaderMaterial
 var chest_fade_alpha: Array[float] = []
 var obstacle_rects: Array[Rect2] = []
 var player_hitbox_rects: Array[Rect2] = []
@@ -870,6 +872,7 @@ func _fade_covered_score_cards() -> void:
 func _update_hud() -> void:
 	if not is_instance_valid(hud_root): return
 	_fade_covered_score_cards()
+	_update_match_light()
 	if fog_material != null and mode != "greed":
 		var bounds := ZoneRules.safe_rect(safe_zone_step)
 		fog_material.set_shader_parameter("safe_bounds", Vector4(OFFSET.x + bounds.position.x, OFFSET.y + bounds.position.y, OFFSET.x + bounds.end.x, OFFSET.y + bounds.end.y))
@@ -982,6 +985,17 @@ func _update_hud() -> void:
 		if notice_text: notice_text.text = I18n.t("spell_desc_" + spell_notice_item)
 		if notice_key: notice_key.texture = SPELL_KEY_B_TEXTURE if last_input_controller else SPELL_KEY_E_TEXTURE
 		if notice_press: notice_press.text = I18n.t("press_spell")
+
+func _update_match_light() -> void:
+	if light_material == null: return
+	var lights: Array[Vector4] = []
+	for player in players:
+		if bool(player.get("disconnected", false)) or not player.get("pos") is Vector2: continue
+		lights.append(Vector4(OFFSET.x + player.pos.x, OFFSET.y + player.pos.y - 14.0, GameConfig.MATCH_LIGHT_PLAYER_RADIUS, GameConfig.MATCH_LIGHT_PLAYER_POWER))
+	var count := mini(lights.size(), 8)
+	while lights.size() < 8: lights.append(Vector4.ZERO)
+	light_material.set_shader_parameter("lights", lights.slice(0, 8))
+	light_material.set_shader_parameter("light_count", count)
 
 func _layout_score_cards(order: Array[int]) -> void:
 	var positions := [8.0, 294.0, 706.0, 992.0]
@@ -1570,6 +1584,20 @@ func _build_hud() -> void:
 	_clear_hud()
 	var root := _new_overlay()
 	if state == "menu": return
+	if state in ["playing", "countdown"]:
+		# Luz de la partida: viñeta y halo alrededor de cada muñeco (se multiplica sobre el mundo).
+		var light_rect := ColorRect.new()
+		light_rect.position = Vector2.ZERO
+		light_rect.size = Vector2(1280.0, 720.0)
+		light_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		light_rect.z_index = -2
+		light_material = ShaderMaterial.new()
+		light_material.shader = MATCH_LIGHT_SHADER
+		light_material.set_shader_parameter("ambient", GameConfig.MATCH_LIGHT_AMBIENT)
+		light_material.set_shader_parameter("vignette", GameConfig.MATCH_LIGHT_VIGNETTE)
+		light_rect.material = light_material
+		root.add_child(light_rect)
+		_update_match_light()
 	if state in ["playing", "countdown"] and mode != "greed":
 		var fog_rect := ColorRect.new()
 		fog_rect.position = Vector2.ZERO
@@ -1583,6 +1611,7 @@ func _build_hud() -> void:
 		fog_material.set_shader_parameter("tile_size", GameConfig.ZONE_FOG_TILE_SIZE)
 		fog_material.set_shader_parameter("fog_alpha", GameConfig.ZONE_FOG_ALPHA)
 		fog_material.set_shader_parameter("scroll_y_ratio", GameConfig.ZONE_FOG_SCROLL_Y_RATIO)
+		fog_material.set_shader_parameter("arena_bounds", Vector4(OFFSET.x, OFFSET.y, OFFSET.x + GameConfig.ARENA_SIZE.x, OFFSET.y + GameConfig.ARENA_SIZE.y))
 		fog_rect.material = fog_material
 		root.add_child(fog_rect)
 	score_name_labels.clear()
@@ -2161,6 +2190,7 @@ func _end_match_cleanup() -> void:
 	safe_zone_step = 0
 	safe_zone_warning_step = 0
 	fog_material = null
+	light_material = null
 	end_wait = 0.0
 	bots_dash_global_left = 0.0
 	score_name_labels.clear()
@@ -2247,10 +2277,15 @@ func _draw_world_stars() -> void:
 		var life := clampf(float(star.time) / GameConfig.STAR_LIFETIME, 0.0, 1.0)
 		var radius := float(star.size) * (0.5 + life * 0.5)
 		var angle := float(star.spin) * (1.0 - life)
-		var points := PackedVector2Array()
-		for corner in 8:
-			points.append(Vector2(star.pos) + Vector2.from_angle(angle + corner * TAU / 8.0) * (radius if corner % 2 == 0 else radius * 0.38))
-		draw_colored_polygon(points, Color(GameConfig.STAR_COLOR, life))
+		# Fase 17: en vez de estrellas genéricas, sale relleno de algodón y un hilo suelto (guía "Efigies de ritual").
+		var center := Vector2(star.pos)
+		var ink := Color(0.07, 0.04, 0.06, life)
+		var cotton := Color(0.93, 0.9, 0.84, life)
+		for tuft in 3:
+			draw_circle(center + Vector2.from_angle(angle + tuft * TAU / 3.0) * radius * 0.42, radius * 0.55 + 1.2, ink)
+		for tuft in 3:
+			draw_circle(center + Vector2.from_angle(angle + tuft * TAU / 3.0) * radius * 0.42, radius * 0.55, cotton)
+		draw_arc(center + Vector2.from_angle(angle) * radius, radius * 0.6, angle, angle + PI, 8, Color(0.78, 0.72, 0.6, life), 1.5)
 
 # Escala y salto de una moneda que acaba de aparecer (0 = todavía no ha salido; 1 = normal).
 func _coin_spawn_offset(position: Vector2) -> Vector2:

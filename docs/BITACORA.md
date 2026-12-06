@@ -497,3 +497,29 @@ Miquel pidió "más nítido, más pulido, más fluido, menos monedas y más dopa
 **Pruebas:** `run_tests.gd`, las 5 pruebas de escena de interfaz y `tools/test-network.sh` (voodoo ws, greed enet, survival ws) en verde; capturas a 1280×720 y 1920×1080.
 
 **Qué tienen que probar los humanos:** que el ritmo con menos monedas os guste (los números están en `GameConfig`: `STARTING_COINS`, `COIN_RESPAWN_*`, `COIN_CLUSTER_*`); que el "boing" de los choques no canse; y cómo suena todo con altavoces de verdad.
+
+
+### Fase 17: dirección visual "Efigies de ritual" (06/12/2026, Claude)
+
+Miquel pidió un acabado mucho más trabajado, en la línea de Hades y de los ARPG oscuros. La dirección elegida y su guía visual están en el documento "VoodooCombo: dirección visual". Todo el arte sigue saliendo de código.
+
+- **Arenas:** `tools/arte/relieve.py` construye cada arena como un mapa de alturas iluminado:
+  - luz de luna con sombras, braseros y antorchas, tinta en las juntas y greca;
+  - abismo alrededor, con muro al norte.
+  - Arenas: cripta, biblioteca (tarima y alfombra), ciénaga (barro, charcos y árboles secos) y taller (chapas remachadas y franjas de aviso).
+- **Personajes:** `heroes5.py` y `sprites5.py`:
+  - EMBER (vela derretida), TUSK (mandíbula de hueso y raíces), SPROCKET (lata con llave de cuerda) y HEX (velo de encaje y máscara rota);
+  - 2,5 cabezas de alto, y el color del jugador solo en una prenda;
+  - animaciones idle, walk, dash, hurt (sale relleno) y win;
+  - mismo formato de hoja que antes, a escala 0,54 (antes 0,44).
+- **Objetos y efectos:** `export_fase17.py`:
+  - pinchos de hierro, fantasma espectral, doblón con calavera, cofre relicario y tinaja de barro con mecha;
+  - cintas de cuero cosidas y rejillas de vapor;
+  - corona de alfileres;
+  - retratos del marcador, fondo del menú y miniaturas de arena.
+  - Al chocar sale relleno de algodón en vez de estrellas.
+- **En partida:** `assets/ui/luz_partida.gdshader` añade una viñeta y un halo cálido alrededor de cada muñeco. La niebla de la zona es ahora humo oscuro con un borde de brasa, y es más tenue fuera de la arena. El fondo pasa a ser casi negro.
+
+**Pruebas:** `run_tests.gd` y las pruebas de escena del marcador, el podio, la ayuda de red y el lobby, todas en verde, con capturas de las 4 arenas, el menú, la carga y el podio.
+
+**Pendiente:** menús y lobby con el estilo nuevo, el tráiler para la presentación del 18/12 y la prueba de Ember en 3D con Meshy. Desde el entorno de Claude no hay red hacia meshy.ai, así que esa prueba la tiene que hacer Miquel en la web.

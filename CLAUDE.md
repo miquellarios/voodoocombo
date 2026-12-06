@@ -34,6 +34,7 @@ Antes de empezar, Codex lee el "Registro de Claude" de `docs/BITACORA.md`.
 | Arreglos | Hechos por Claude: movimiento suave (interpolación), escala de interfaz quitada, carga, podio, marcador, taquilla e historial. |
 | **15** | Hecha por Claude salvo la **reconexión automática (15f)**. Ver "Registro de Claude" en la bitácora. |
 | **16 (pulido)** | Hecha por Claude el 04/12/2026: muñecos más grandes y animados, choques, polvo, menos monedas en racimos, sonido con varias voces, marcador simple, suelo limpio y nitidez. Partida rápida quitada de la pantalla. |
+| **17 (arte)** | Claude, 06/12/2026, rama `fase-17-efigies`: dirección "Efigies de ritual". Arenas en relieve, personajes EMBER/TUSK/SPROCKET/HEX, objetos y efectos nuevos, luz en partida. Falta el visto bueno de Miquel para pasarla a `main`. |
 
 **Cómo probar el online sin Oracle** (lo que hace Claude):
 - `tools/test-network.sh voodoo ws`: servidor WebSocket + 5 clientes headless.
@@ -179,6 +180,9 @@ python3 instalar_fuentes.py            # copia las fuentes de assets/fonts a ~/.
 | `export_fase15.py` | Referencias de la pantalla JUGAR (online) y de INVITAR |
 | `modular.py` | Muñecos por piezas (cabeza, ojos, cara, mano, espalda, ropa): propuesta de 8 personajes nuevos y cosméticos mezclables |
 | `trailer.py` | Tráiler, que necesita `ffmpeg` |
+| `relieve.py` | Fase 17: fondos de las 4 arenas en relieve (mapa de alturas + luz) |
+| `heroes5.py` y `sprites5.py` | Fase 17: efigies (EMBER, TUSK, SPROCKET, HEX) y sus hojas de sprites |
+| `export_fase17.py` | Fase 17: trampas, doblón, cofre, tinaja, corona, cintas, vapor, retratos, menú y miniaturas |
 
 **Cómo se trabaja el arte**
 1. Generar en `out/`, que git ignora.
