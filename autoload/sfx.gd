@@ -162,6 +162,67 @@ func _make(sound: String) -> AudioStreamWAV:
 			return _render(0.05, func(t: float, i: int, count: int) -> float:
 				soft[0] = lerpf(soft[0], rng.randf_range(-1.0, 1.0), 0.2)
 				return soft[0] * exp(-t * 70.0) * 0.12)
+		# Fase 17: sonidos de las habilidades.
+		"fire":
+			# Bola de brasa: soplido que sube y chisporroteo.
+			var air := [0.0]
+			return _render(0.28, func(t: float, i: int, count: int) -> float:
+				var p := float(i) / count
+				air[0] = lerpf(air[0], rng.randf_range(-1.0, 1.0), lerpf(0.15, 0.45, p))
+				var crackle := (rng.randf_range(-1.0, 1.0) if rng.randf() < 0.02 else 0.0) * 0.8
+				return (air[0] * 0.6 + crackle + sin(TAU * lerpf(180.0, 420.0, p) * t) * 0.18) * sin(p * PI) * minf(1.0, float(i) / 80.0) * 0.6)
+		"swing":
+			# Hachazo: barrido de aire muy rápido.
+			var swish := [0.0]
+			return _render(0.16, func(t: float, i: int, count: int) -> float:
+				var p := float(i) / count
+				swish[0] = lerpf(swish[0], rng.randf_range(-1.0, 1.0), lerpf(0.5, 0.1, p))
+				return swish[0] * pow(sin(p * PI), 0.6) * 0.7)
+		"roar":
+			# Rugido: graves con vibrato y ruido.
+			var growl := [0.0]
+			return _render(0.55, func(t: float, i: int, count: int) -> float:
+				var p := float(i) / count
+				growl[0] = lerpf(growl[0], rng.randf_range(-1.0, 1.0), 0.08)
+				var freq := lerpf(120.0, 70.0, p) * (1.0 + 0.08 * sin(TAU * 26.0 * t))
+				var tone := sin(TAU * freq * t) + 0.5 * sin(TAU * freq * 2.03 * t) + 0.3 * signf(sin(TAU * freq * 0.5 * t))
+				return (tone * 0.32 + growl[0] * 0.5) * minf(1.0, float(i) / 400.0) * pow(1.0 - p, 1.2) * 0.65)
+		"throw":
+			# Llave o calavera saliendo: silbido corto que sube.
+			return _render(0.18, func(t: float, i: int, count: int) -> float:
+				var p := float(i) / count
+				return sin(TAU * lerpf(500.0, 1100.0, p) * t) * sin(p * PI) * 0.18 + rng.randf_range(-1.0, 1.0) * sin(p * PI) * 0.12)
+		"click":
+			# Mina colocada / armada: clic metálico.
+			return _render(0.08, func(t: float, i: int, count: int) -> float:
+				return (sin(TAU * 2400.0 * t) * 0.5 + sin(TAU * 3700.0 * t) * 0.3) * exp(-t * 80.0) * 0.4)
+		"boom":
+			# Explosión: golpe grave y ruido que se apaga.
+			var rumble := [0.0]
+			return _render(0.6, func(t: float, i: int, count: int) -> float:
+				rumble[0] = lerpf(rumble[0], rng.randf_range(-1.0, 1.0), lerpf(0.5, 0.05, float(i) / count))
+				return (sin(TAU * lerpf(90.0, 40.0, float(i) / count) * t) * 0.8 * exp(-t * 7.0) + rumble[0] * exp(-t * 5.0)) * minf(1.0, float(i) / 30.0) * 0.7)
+		"hiss":
+			# Calavera: soplo hueco con un tono fantasmal.
+			var breath := [0.0]
+			return _render(0.3, func(t: float, i: int, count: int) -> float:
+				var p := float(i) / count
+				breath[0] = lerpf(breath[0], rng.randf_range(-1.0, 1.0), 0.25)
+				return (breath[0] * 0.35 + sin(TAU * (330.0 + 40.0 * sin(TAU * 7.0 * t)) * t) * 0.22) * sin(p * PI) * 0.7)
+		"rumble":
+			# Fosa de almas: temblor grave que crece.
+			var deep := [0.0]
+			return _render(0.5, func(t: float, i: int, count: int) -> float:
+				var p := float(i) / count
+				deep[0] = lerpf(deep[0], rng.randf_range(-1.0, 1.0), 0.05)
+				return (deep[0] * 0.9 + sin(TAU * 55.0 * t) * 0.4) * p * (1.0 - p) * 3.2 * 0.5)
+		"poof":
+			# Salto de llama: "fuuf" corto.
+			var puff := [0.0]
+			return _render(0.2, func(t: float, i: int, count: int) -> float:
+				var p := float(i) / count
+				puff[0] = lerpf(puff[0], rng.randf_range(-1.0, 1.0), 0.3)
+				return (puff[0] * 0.7 + sin(TAU * lerpf(900.0, 300.0, p) * t) * 0.2) * exp(-t * 14.0) * minf(1.0, float(i) / 40.0) * 0.7)
 	return _render(0.05, func(_t: float, _i: int, _count: int) -> float: return 0.0)
 
 func _render(duration: float, generator: Callable) -> AudioStreamWAV:

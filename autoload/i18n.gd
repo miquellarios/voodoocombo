@@ -254,6 +254,73 @@ func _init() -> void:
 	strings.es.merge({"connection_unstable": "Conexión inestable"}, true)
 	strings.ca.merge({"connection_unstable": "Connexió inestable"}, true)
 	strings.en.merge({"connection_unstable": "Unstable connection"}, true)
+	# Fase 17: habilidades de personaje, hechizos nuevos y controles con ratón.
+	strings.es.merge({
+		"how": "Recoge doblones · Encadena combos · Roba con tus habilidades",
+		"key_skill_1": "CLIC IZQ", "key_skill_2": "CLIC DER", "key_skill_1_pad": "RB", "key_skill_2_pad": "LB",
+		"skills_title": "TUS HABILIDADES",
+		"skill_ember": "Bola de brasa", "skill_blink": "Salto de llama", "skill_cleave": "Hachazo", "skill_roar": "Rugido",
+		"skill_wrench": "Llave bumerán", "skill_mine": "Mina de muelle", "skill_skull": "Calavera errante", "skill_pit": "Fosa de almas",
+		"skill_desc_ember": "Bola de fuego en línea recta: tira doblones al que toca.",
+		"skill_desc_blink": "Saltas a donde apuntas y quemas al que esté al lado.",
+		"skill_desc_cleave": "Golpe en abanico delante de ti: tira muchos doblones.",
+		"skill_desc_roar": "Empuja y frena a los de alrededor y deshace sus proyectiles.",
+		"skill_desc_wrench": "Va y vuelve: golpea a todos los que cruza y te trae los doblones que toca.",
+		"skill_desc_mine": "Mina en el suelo que explota al pasar un rival (máximo 2).",
+		"skill_desc_skull": "Persigue un poco al rival, le tira doblones y lo frena.",
+		"skill_desc_pit": "Abre una fosa: atrapa a los de dentro y te llevas 2 doblones de cada uno.",
+		"spell_bomb": "Bomba de Brea", "spell_gold_rain": "Lluvia de Oro",
+		"spell_desc_bomb": "Lánzala a donde apuntes: explota al caer",
+		"spell_desc_gold_rain": "Caen 5 doblones a tu alrededor",
+		"spell_desc_pin": "Dispara un alfiler hacia donde apuntas",
+		"loading_controls": "WASD mover · Clic izq. / der. habilidades · Espacio esquivar · E hechizo",
+		"loading_tip_7": "El dash ya no golpea: úsalo para esquivar, mientras dura no te dan.",
+		"loading_tip_10": "Apunta con el ratón: las habilidades salen hacia la mira.",
+	}, true)
+	strings.ca.merge({
+		"how": "Recull doblons · Encadena combos · Roba amb les teves habilitats",
+		"key_skill_1": "CLIC ESQ", "key_skill_2": "CLIC DRT", "key_skill_1_pad": "RB", "key_skill_2_pad": "LB",
+		"skills_title": "LES TEVES HABILITATS",
+		"skill_ember": "Bola de brasa", "skill_blink": "Salt de flama", "skill_cleave": "Destralada", "skill_roar": "Rugit",
+		"skill_wrench": "Clau bumerang", "skill_mine": "Mina de molla", "skill_skull": "Calavera errant", "skill_pit": "Fossa d'ànimes",
+		"skill_desc_ember": "Bola de foc en línia recta: fa caure doblons a qui toca.",
+		"skill_desc_blink": "Saltes on apuntes i cremes qui tinguis al costat.",
+		"skill_desc_cleave": "Cop en ventall davant teu: fa caure molts doblons.",
+		"skill_desc_roar": "Empeny i frena els del voltant i desfà els seus projectils.",
+		"skill_desc_wrench": "Va i torna: colpeja tothom que creua i et porta els doblons que toca.",
+		"skill_desc_mine": "Mina a terra que esclata quan passa un rival (màxim 2).",
+		"skill_desc_skull": "Persegueix una mica el rival, li fa caure doblons i el frena.",
+		"skill_desc_pit": "Obre una fossa: atrapa els de dins i t'emportes 2 doblons de cadascú.",
+		"spell_bomb": "Bomba de Brea", "spell_gold_rain": "Pluja d'Or",
+		"spell_desc_bomb": "Llança-la on apuntes: esclata en caure",
+		"spell_desc_gold_rain": "Cauen 5 doblons al teu voltant",
+		"spell_desc_pin": "Dispara una agulla cap on apuntes",
+		"loading_controls": "WASD moure · Clic esq. / dret habilitats · Espai esquivar · E encanteri",
+		"loading_tip_7": "El dash ja no colpeja: fes-lo servir per esquivar, mentre dura no et toquen.",
+		"loading_tip_10": "Apunta amb el ratolí: les habilitats surten cap a la mira.",
+	}, true)
+	strings.en.merge({
+		"how": "Collect coins · Chain combos · Steal with your skills",
+		"key_skill_1": "L-CLICK", "key_skill_2": "R-CLICK", "key_skill_1_pad": "RB", "key_skill_2_pad": "LB",
+		"skills_title": "YOUR SKILLS",
+		"skill_ember": "Ember Bolt", "skill_blink": "Flame Leap", "skill_cleave": "Cleave", "skill_roar": "Roar",
+		"skill_wrench": "Boomerang Wrench", "skill_mine": "Spring Mine", "skill_skull": "Wandering Skull", "skill_pit": "Soul Pit",
+		"skill_desc_ember": "A straight fireball: knocks coins off whoever it hits.",
+		"skill_desc_blink": "Leap to where you aim and burn anyone next to you.",
+		"skill_desc_cleave": "A wide swing in front of you: knocks off lots of coins.",
+		"skill_desc_roar": "Pushes and slows nearby rivals and cancels their projectiles.",
+		"skill_desc_wrench": "Goes and comes back: hits everyone it crosses and brings back the coins it touches.",
+		"skill_desc_mine": "A ground mine that blows up when a rival steps on it (2 max).",
+		"skill_desc_skull": "Slightly chases a rival, knocks off coins and slows them.",
+		"skill_desc_pit": "Opens a pit: traps those inside and you take 2 coins from each.",
+		"spell_bomb": "Tar Bomb", "spell_gold_rain": "Gold Rain",
+		"spell_desc_bomb": "Throw it where you aim: it blows up on landing",
+		"spell_desc_gold_rain": "5 coins rain down around you",
+		"spell_desc_pin": "Shoots a pin where you aim",
+		"loading_controls": "WASD move · L / R click skills · Space dodge · E spell",
+		"loading_tip_7": "The dash no longer hits: use it to dodge, you can't be hit while dashing.",
+		"loading_tip_10": "Aim with the mouse: skills fly towards the reticle.",
+	}, true)
 
 func t(key: String) -> String:
 	return str(strings.get(language, strings.es).get(key, key))

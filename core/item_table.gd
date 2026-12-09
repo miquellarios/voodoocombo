@@ -2,9 +2,9 @@ class_name ItemTable
 extends RefCounted
 
 const TABLE := {
-	"first": {"magnet": 30, "boots": 25, "cloak": 30, "pin": 10, "frost": 5, "sheep": 0, "ring": 0},
-	"middle": {"magnet": 20, "boots": 20, "cloak": 15, "pin": 20, "frost": 15, "sheep": 7, "ring": 3},
-	"last": {"magnet": 15, "boots": 15, "cloak": 5, "pin": 20, "frost": 15, "sheep": 20, "ring": 10}
+	"first": {"magnet": 25, "boots": 20, "cloak": 25, "pin": 10, "frost": 5, "sheep": 0, "ring": 0, "bomb": 10, "gold_rain": 5},
+	"middle": {"magnet": 15, "boots": 15, "cloak": 12, "pin": 15, "frost": 12, "sheep": 6, "ring": 3, "bomb": 12, "gold_rain": 10},
+	"last": {"magnet": 10, "boots": 10, "cloak": 5, "pin": 15, "frost": 12, "sheep": 15, "ring": 8, "bomb": 12, "gold_rain": 13}
 }
 
 static func display_key(item: String, mode: String) -> String:

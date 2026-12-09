@@ -34,7 +34,7 @@
       "file": "hechizos.png",
       "frame_w": 128,
       "frame_h": 128,
-      "frames": 7,
+      "frames": 9,
       "scale": 0.5,
       "order": [
         "magnet",
@@ -43,9 +43,45 @@
         "pin",
         "frost",
         "sheep",
-        "ring"
+        "ring",
+        "bomb",
+        "gold_rain"
       ],
-      "note": "Un icono por frame, en el orden de ITEMS (magnet, boots, cloak, pin, frost, sheep, ring). Para la ranura del HUD y la ruleta."
+      "note": "Un icono por frame, en el orden de ITEMS (magnet, boots, cloak, pin, frost, sheep, ring, bomb, gold_rain). Fase 17: bomba y lluvia de oro."
+    },
+    "proyectiles": {
+      "file": "proyectiles.png",
+      "frame_w": 96,
+      "frame_h": 96,
+      "frames": 6,
+      "scale": 0.5,
+      "order": [
+        "ember",
+        "skull",
+        "wrench",
+        "bomb",
+        "mine",
+        "mine_armed"
+      ],
+      "note": "Centro del frame = posición del proyectil. ember y skull miran a la derecha (+x): rotar con la dirección."
+    },
+    "habilidades": {
+      "file": "habilidades.png",
+      "frame_w": 128,
+      "frame_h": 128,
+      "frames": 8,
+      "scale": 0.5,
+      "order": [
+        "ember",
+        "blink",
+        "cleave",
+        "roar",
+        "wrench",
+        "mine",
+        "skull",
+        "pit"
+      ],
+      "note": "Iconos de las habilidades de personaje en el orden de SkillRules.KITS: mago (ember, blink), trol (cleave, roar), gnomo (wrench, mine), nigro (skull, pit)."
     }
   }
 }

@@ -1,7 +1,12 @@
 extends Node2D
 
 const OFFSET := Vector2(40, 60)
-const ITEMS := ["magnet", "boots", "cloak", "pin", "frost", "sheep", "ring"]
+const ITEMS := ["magnet", "boots", "cloak", "pin", "frost", "sheep", "ring", "bomb", "gold_rain"]
+const SKILL_ICONS := preload("res://assets/ui/habilidades.png")
+const SKILL_ORDER := ["ember", "blink", "cleave", "roar", "wrench", "mine", "skull", "pit"]
+const PROJECTILE_TEXTURE := preload("res://assets/items/proyectiles.png")
+const PROJECTILE_ORDER := ["ember", "skull", "wrench", "bomb", "mine", "mine_armed"]
+const SKILL_SLOT_SCRIPT := preload("res://ui/skill_slot.gd")
 const COIN_TEXTURE := preload("res://assets/items/doblon.png")
 const COIN_SHADOW_TEXTURE := preload("res://assets/items/doblon_sombra.png")
 const CHEST_TEXTURE := preload("res://assets/items/cofre.png")
@@ -25,6 +30,17 @@ var simulation: MatchSim
 var simulation_accumulator := 0.0
 var pending_dash := false
 var pending_spell := false
+var pending_skill1 := false
+var pending_skill2 := false
+# Fase 17: punto del suelo al que apunta el jugador (ratón o stick derecho), en coordenadas de la arena.
+var aim_world := Vector2.ZERO
+var skill_shots: Array[Dictionary] = []
+var skill_zones: Array[Dictionary] = []
+# Efectos que solo se dibujan (tajos, ondas, explosiones, almas): no afectan a la partida.
+var skill_fx: Array[Dictionary] = []
+var shots_age := 0.0
+var skill_icon_atlases: Dictionary = {}
+var cursor_in_match := false
 var state := "menu"
 var mode := "voodoo"
 var elapsed := 0.0
@@ -165,6 +181,9 @@ func _locker_back() -> void:
 func _begin_online_match(room: Dictionary) -> void:
 	if network_match and state in ["loading", "countdown", "playing", "paused"]: return
 	network_match = true
+	skill_fx.clear()
+	pending_skill1 = false
+	pending_skill2 = false
 	pickup_streak_value = 0
 	pickup_streak_count = 0
 	pickup_streak_time = 0.0
@@ -187,6 +206,7 @@ func _load_match_art() -> void:
 func _network_snapshot(snapshot: Dictionary) -> void:
 	if not network_match or client_match == null or state in ["results", "match_end"]: return
 	client_match.receive(snapshot)
+	shots_age = 0.0
 	if state in ["loading", "countdown"]:
 		state = "playing"
 		_build_hud()
@@ -207,10 +227,14 @@ func _network_process(delta: float) -> void:
 		simulation_accumulator -= GameConfig.NET_TICK
 		client_match.predict(move, GameConfig.NET_TICK, pending_dash)
 		Net.submit_input.rpc_id(1, client_match.seq, move, pending_dash, pending_spell)
-		if pending_dash: Net.intent.rpc_id(1, client_match.seq, "dash")
-		if pending_spell: Net.intent.rpc_id(1, client_match.seq, "spell")
+		if pending_dash: Net.intent.rpc_id(1, client_match.seq, "dash", aim_world)
+		if pending_spell: Net.intent.rpc_id(1, client_match.seq, "spell", aim_world)
+		if pending_skill1: Net.intent.rpc_id(1, client_match.seq, "skill1", aim_world)
+		if pending_skill2: Net.intent.rpc_id(1, client_match.seq, "skill2", aim_world)
 		pending_dash = false
 		pending_spell = false
+		pending_skill1 = false
+		pending_skill2 = false
 	_read_state(client_match.render(delta, simulation_accumulator / GameConfig.NET_TICK))
 	ping_clock += delta
 	if ping_clock >= 1.0:
@@ -391,6 +415,13 @@ func _process(delta: float) -> void:
 		_start_dash(0)
 	if state == "playing" and Input.is_action_just_pressed("use_spell"):
 		_use_spell(0)
+	if state == "playing":
+		if Input.is_action_just_pressed("skill_1"): pending_skill1 = true
+		if Input.is_action_just_pressed("skill_2"): pending_skill2 = true
+		aim_world = _current_aim()
+		shots_age += delta
+		_update_skill_fx(delta)
+	_update_cursor()
 	if state in ["playing", "countdown"]: _update_world_fx(delta)
 	if state == "playing":
 		_update_dash_trails(delta)
@@ -418,11 +449,14 @@ func _process(delta: float) -> void:
 		return
 	simulation_accumulator += minf(delta, 0.25)
 	while simulation_accumulator >= 1.0 / 30.0 and state == "playing":
-		var inputs: Array[Dictionary] = [{"move": Input.get_vector("move_left", "move_right", "move_up", "move_down"), "dash": pending_dash, "spell": pending_spell}]
+		var inputs: Array[Dictionary] = [{"move": Input.get_vector("move_left", "move_right", "move_up", "move_down"), "aim": aim_world, "dash": pending_dash, "spell": pending_spell, "skill1": pending_skill1, "skill2": pending_skill2}]
 		sim_prev_positions = _simulation_positions()
 		simulation.step(1.0 / 30.0, inputs)
+		shots_age = 0.0
 		pending_dash = false
 		pending_spell = false
+		pending_skill1 = false
+		pending_skill2 = false
 		simulation_accumulator -= 1.0 / 30.0
 		_read_simulation()
 		_show_simulation_events()
@@ -488,6 +522,11 @@ func _begin_match(arena_id: String = "", overrides: Dictionary = {}) -> void:
 	Fx.clear_text()
 	spell_effects.clear()
 	pin_projectiles.clear()
+	skill_shots.clear()
+	skill_zones.clear()
+	skill_fx.clear()
+	pending_skill1 = false
+	pending_skill2 = false
 	pickup_streak_value = 0
 	pickup_streak_count = 0
 	pickup_streak_time = 0.0
@@ -571,10 +610,12 @@ func _handle_events(events: Array) -> void:
 		Fx.feedback(event, local_player)
 		if event.type == "coin_taken" and int(event.player) < score_number_labels.size():
 			var label := score_number_labels[int(event.player)]
-			Fx.fly_coin(event.pos + OFFSET, label.global_position + label.size * 0.5)
-			# Anillo dorado que se abre donde estaba la moneda: el "¡ding!" visual.
-			world_rings.append({"pos": event.pos, "time": GameConfig.PICKUP_RING_SECONDS, "color": GameConfig.EMBER if int(event.combo) >= 12 else GameConfig.GOLD})
-			Sfx.play("coin", pow(2.0, mini(int(event.combo), GameConfig.JUICE_COMBO_PITCH_STEPS) / 12.0), 1.0 if int(event.player) == local_player else 0.45)
+			var mine_pickup := int(event.player) == local_player
+			# Fase 17: menos ruido visual. Las monedas que vuelan al marcador y el anillo grande son solo tuyos;
+			# las de los rivales hacen un destello pequeño.
+			if mine_pickup: Fx.fly_coin(event.pos + OFFSET, label.global_position + label.size * 0.5)
+			world_rings.append({"pos": event.pos, "time": GameConfig.PICKUP_RING_SECONDS * (1.0 if mine_pickup else 0.6), "color": GameConfig.EMBER if int(event.combo) >= 12 else GameConfig.GOLD})
+			Sfx.play("coin", pow(2.0, mini(int(event.combo), GameConfig.JUICE_COMBO_PITCH_STEPS) / 12.0), 1.0 if mine_pickup else 0.25)
 			if int(event.player) == local_player:
 				pickup_streak_value += int(event.value)
 				pickup_streak_count += 1
@@ -583,12 +624,15 @@ func _handle_events(events: Array) -> void:
 				if int(event.combo) == 5: Fx.shake.emit(1.5)
 			if int(event.player) < players.size() and SpellRules.is_active(players[int(event.player)], "ring"):
 				Fx.sparks(event.pos + OFFSET, GameConfig.GOLD, 3)
-		if event.type == "player_hit" and int(event.attacker) >= 0 and int(event.dropped) > 0 and score_number_labels.size() > int(event.victim):
+		if event.type == "player_hit" and int(event.attacker) >= 0 and int(event.dropped) > 0 and bool(event.get("direct", false)) and score_number_labels.size() > int(event.victim):
+			# Robo directo (fosa de almas): los doblones vuelan de un marcador al otro.
 			Fx.fly_coin(score_number_labels[int(event.victim)].global_position, score_number_labels[int(event.attacker)].global_position)
 			if int(event.attacker) == local_player or int(event.victim) == local_player:
 				Fx.pop(I18n.t("steal"), players[int(event.attacker)].pos + OFFSET, GameConfig.EMBER)
 		if event.type == "player_hit" and int(event.dropped) >= GameConfig.JUICE_HEAVY_COINS: _camera_punch()
 		match str(event.type):
+			"skill_cast", "skill_hit", "skill_end", "skill_bounce", "blink", "blast", "pit_open", "mine_armed", "coin_grabbed", "zone_end":
+				_skill_event(event)
 			"coin_spawned":
 				coin_spawn_fx[_coin_key(event.pos)] = -float(event.get("order", 0)) * GameConfig.COIN_SPAWN_STAGGER
 				if int(event.get("order", 0)) == 0: Sfx.play("coin_spawn", randf_range(0.95, 1.1), 0.55)
@@ -940,6 +984,17 @@ func _update_hud() -> void:
 				var atlas := score_life_icons[player_index][stitch].texture as AtlasTexture
 				atlas.region = Rect2(0.0 if stitch < int(player.lives) else 128.0, 0.0, 128.0, 128.0)
 			if score_number_labels[player_index].has_meta("score_tween"): (score_number_labels[player_index].get_meta("score_tween") as Tween).kill()
+	if not players.is_empty() and local_player < players.size():
+		var me: Dictionary = players[local_player]
+		for skill_slot in 2:
+			var slot_control := hud_root.get_node_or_null("Skill%d" % (skill_slot + 1))
+			if slot_control == null: continue
+			var skill := SkillRules.skill_for(str(me.character), skill_slot)
+			slot_control.set("icon", _skill_icon(skill))
+			slot_control.set("key_text", I18n.t("key_skill_%d_pad" % (skill_slot + 1)) if last_input_controller else I18n.t("key_skill_%d" % (skill_slot + 1)))
+			var blocked := bool(me.get("ghost", false)) or float(me.get("stun", 0.0)) > 0.0 or float(me.get("rooted_left", 0.0)) > 0.0 or SpellRules.is_active(me, "sheep")
+			slot_control.call("set_state", float(me.get(SkillRules.cooldown_key(skill_slot), 0.0)), SkillRules.cooldown(skill), blocked)
+			slot_control.visible = state in ["playing", "countdown"]
 	var spell_icon := hud_root.get_node_or_null("SpellIcon") as TextureRect
 	var spell_name := hud_root.get_node_or_null("SpellName") as Label
 	var spell_glow := hud_root.get_node_or_null("SpellGlow") as TextureRect
@@ -1715,11 +1770,18 @@ func _build_hud() -> void:
 	if clock_font != null: timer.add_theme_font_override("font", clock_font)
 	timer.add_theme_color_override("font_color", GameConfig.BONE_TEXT)
 	root.add_child(timer)
+	# Fase 17: las dos habilidades del personaje, a la izquierda del hueco del hechizo.
+	for skill_slot in 2:
+		var slot_control: Control = SKILL_SLOT_SCRIPT.new()
+		slot_control.name = "Skill%d" % (skill_slot + 1)
+		slot_control.position = Vector2(14 + skill_slot * 72, 630)
+		slot_control.size = Vector2(66, 84)
+		root.add_child(slot_control)
 	var slot_texture := TextureRect.new()
 	slot_texture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	slot_texture.name = "SpellSlot"
 	slot_texture.texture = SPELL_SLOT_TEXTURE
-	slot_texture.position = Vector2(12, 626)
+	slot_texture.position = Vector2(GameConfig.HUD_SPELL_X, 626)
 	slot_texture.size = Vector2(80, 80)
 	slot_texture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	slot_texture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -1728,7 +1790,7 @@ func _build_hud() -> void:
 	glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	glow.name = "SpellGlow"
 	glow.texture = SPELL_GLOW_TEXTURE
-	glow.position = Vector2(12, 626)
+	glow.position = Vector2(GameConfig.HUD_SPELL_X, 626)
 	glow.size = Vector2(80, 80)
 	glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	glow.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -1737,7 +1799,7 @@ func _build_hud() -> void:
 	root.add_child(glow)
 	var duration_ring: Control = preload("res://ui/spell_duration_ring.gd").new()
 	duration_ring.name = "SpellDurationRing"
-	duration_ring.position = Vector2(12, 626)
+	duration_ring.position = Vector2(GameConfig.HUD_SPELL_X, 626)
 	duration_ring.size = Vector2(80, 80)
 	duration_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	duration_ring.visible = false
@@ -1745,7 +1807,7 @@ func _build_hud() -> void:
 	var spell_icon := TextureRect.new()
 	spell_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	spell_icon.name = "SpellIcon"
-	spell_icon.position = Vector2(31, 638)
+	spell_icon.position = Vector2(GameConfig.HUD_SPELL_X + 19, 638)
 	spell_icon.size = Vector2(42, 42)
 	spell_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	spell_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -1755,13 +1817,13 @@ func _build_hud() -> void:
 	spell_key.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	spell_key.name = "SpellKey"
 	spell_key.texture = SPELL_KEY_E_TEXTURE
-	spell_key.position = Vector2(39, 690)
+	spell_key.position = Vector2(GameConfig.HUD_SPELL_X + 27, 690)
 	spell_key.size = Vector2(22, 22)
 	spell_key.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	spell_key.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	spell_key.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(spell_key)
-	var spell_name := _hud_label(root, Vector2(101, 651), Vector2(180, 34), 17, HORIZONTAL_ALIGNMENT_LEFT)
+	var spell_name := _hud_label(root, Vector2(GameConfig.HUD_SPELL_X + 89, 651), Vector2(180, 34), 17, HORIZONTAL_ALIGNMENT_LEFT)
 	spell_name.name = "SpellName"
 	var notice := Panel.new()
 	notice.name = "SpellNotice"
@@ -2337,6 +2399,7 @@ func _draw() -> void:
 		var progress: float = clampf(float(chest.elapsed) / GameConfig.CHEST_OPEN_SECONDS, 0.0, 0.999)
 		var opening_frame := 1 + mini(4, floori(progress * 5.0))
 		_draw_strip_frame(CHEST_TEXTURE, opened_size, opening_frame, chest.pos, float(opened_meta.get("scale", 0.5)), int(opened_meta.get("frames", 6)))
+	_draw_skill_zones()
 	for i in range(players.size()):
 		if bool(players[i].get("disconnected", false)): continue
 		var player: Dictionary = players[i]
@@ -2362,7 +2425,15 @@ func _draw() -> void:
 				for spark in 6:
 					var angle: float = spark * TAU / 6 + (0.0 if Settings.reduce_motion else elapsed * 2.0)
 					draw_circle(pos + Vector2.from_angle(angle) * 32, 3, Color("b06bff", 0.6))
-		var anim_name := "hurt" if player.stun > 0.0 else ("dash" if player.dash_left > 0.0 else ("walk" if player.vel.length() > 10.0 else "idle"))
+		var casting := float(player.get("cast_left", 0.0)) > 0.0
+		var anim_name := "hurt" if player.stun > 0.0 else ("dash" if player.dash_left > 0.0 or casting else ("walk" if player.vel.length() > 10.0 else "idle"))
+		if float(player.get("slow_left", 0.0)) > 0.0 or float(player.get("rooted_left", 0.0)) > 0.0:
+			# Ralentizado (calavera, rugido) o atrapado en la fosa: almas verdes girando a los pies.
+			var tint := GameConfig.SOUL_COLOR if float(player.get("rooted_left", 0.0)) > 0.0 or float(player.get("slow_mult", 1.0)) <= SkillRules.SKULL_SLOW else GameConfig.EMBER
+			draw_arc(pos + Vector2(0, 20), 24, 0.0, TAU, 28, Color(tint, 0.5), 2.0, true)
+			for wisp in 3:
+				var wisp_angle: float = elapsed * 5.0 + wisp * TAU / 3.0
+				draw_circle(pos + Vector2(0, 20) + Vector2(cos(wisp_angle) * 24.0, sin(wisp_angle) * 8.0), 3.5, Color(tint, 0.85))
 		var animation: Dictionary = character_metadata.get("animations", {}).get(anim_name, {"row": 0, "frames": 1, "fps": 1})
 		var frame_width := int(character_metadata.get("frame_w", 224))
 		var frame_height := int(character_metadata.get("frame_h", 256))
@@ -2374,7 +2445,9 @@ func _draw() -> void:
 		elif sheet != null:
 			var sprite_scale := GameConfig.PLAYER_SPRITE_SCALE
 			if mode == "greed": sprite_scale *= TeamRules.scale_for(int(player.coins))
-			var face_left: bool = player.dash_dir.x < -0.1 if player.dash_left > 0.0 else player.vel.x < -0.1
+			# Mira hacia donde se mueve; al lanzar una habilidad o parado, hacia donde apunta.
+			var face_left: bool = player.dash_dir.x < -0.1 if player.dash_left > 0.0 else (Vector2(player.look_dir).x < -0.1 if casting or Vector2(player.vel).length() <= 10.0 else player.vel.x < -0.1)
+			if i == local_player and state == "playing" and player.dash_left <= 0.0 and Vector2(player.vel).length() <= 10.0 and not casting: face_left = aim_world.x < pos.x - 4.0
 			# Al andar se inclina hacia donde va y da saltitos; parado, respira.
 			var speed_ratio := clampf(Vector2(player.vel).length() / GameConfig.PLAYER_SPEED, 0.0, 1.0)
 			var lean := 0.0 if Settings.reduce_motion else clampf(float(player.vel.x) / GameConfig.PLAYER_SPEED, -1.0, 1.0) * GameConfig.PLAYER_LEAN_RADIANS
@@ -2425,6 +2498,8 @@ func _draw() -> void:
 			var crown_rect := Rect2(pos + Vector2(-GameConfig.PLAYER_CROWN_SIZE.x * 0.5, _head_top(player) - GameConfig.PLAYER_CROWN_SIZE.y + GameConfig.PLAYER_CROWN_SINK + crown_bob), GameConfig.PLAYER_CROWN_SIZE)
 			draw_texture_rect(CROWN_TEXTURE, crown_rect, false)
 	_draw_world_stars()
+	_draw_skill_shots()
+	_draw_skill_fx()
 	for projectile in pin_projectiles:
 		_draw_spell_sprite("alfiler", projectile.pos, 1.0, GameConfig.SPELL_EFFECT_SCALE, projectile.direction.angle())
 	for effect in spell_effects:
@@ -2480,6 +2555,7 @@ func _draw() -> void:
 		_draw_strip_frame(SPELL_TEXTURE, spell_size, roll_frame, players[roll_player].pos + Vector2(0.0, _head_top(players[roll_player]) - GameConfig.PLAYER_ROLL_ICON_GAP), 0.5, ITEMS.size())
 	if mode == "voodoo" and remaining <= 15.0:
 		draw_rect(Rect2(Vector2.ZERO, GameConfig.ARENA_SIZE), Color(1.0, 0.72, 0.12, 0.035 + 0.025 * sin(elapsed * 8.0)), false, 7.0)
+	if state == "playing": _draw_aim()
 	draw_set_transform(Vector2.ZERO)
 	for effect in floating:
 		var duration := float(effect.duration)
@@ -2892,3 +2968,268 @@ func _animate_floating(delta: float) -> void:
 		if not Settings.reduce_motion:
 			floating[i].pos.y -= GameConfig.FLOAT_RISE_PIXELS / float(floating[i].duration) * delta
 		if floating[i].time <= 0.0: floating.remove_at(i)
+
+# ---------------------------------------------------------------------------------------------
+# Fase 17: habilidades apuntadas. Aquí solo se dibujan y suenan; las reglas están en MatchSim y SkillRules.
+# ---------------------------------------------------------------------------------------------
+
+func _current_aim() -> Vector2:
+	if players.is_empty() or local_player >= players.size(): return aim_world
+	var origin: Vector2 = players[local_player].pos
+	if not last_input_controller: return get_local_mouse_position() - OFFSET
+	var stick := Input.get_vector("aim_left", "aim_right", "aim_up", "aim_down")
+	if stick.length() > 0.3: return origin + stick.normalized() * GameConfig.AIM_STICK_DISTANCE
+	# Sin stick derecho: apunta hacia donde camina, y si hay un rival delante, a él (ayuda para mando).
+	var look: Vector2 = Vector2(players[local_player].get("look_dir", Vector2.RIGHT)).normalized()
+	var best := -1
+	var best_distance := GameConfig.AIM_ASSIST_DISTANCE
+	for index in players.size():
+		if index == local_player or bool(players[index].get("disconnected", false)) or bool(players[index].get("ghost", false)): continue
+		if mode == "greed" and players[index].team == players[local_player].team: continue
+		var offset: Vector2 = Vector2(players[index].pos) - origin
+		if offset.length() < best_distance and offset.normalized().dot(look) > 0.6:
+			best = index
+			best_distance = offset.length()
+	return Vector2(players[best].pos) if best >= 0 else origin + look * GameConfig.AIM_STICK_DISTANCE
+
+# Durante la partida, con ratón, el cursor del sistema se esconde y se dibuja una mira.
+func _update_cursor() -> void:
+	var want := state == "playing" and not last_input_controller
+	if want == cursor_in_match: return
+	cursor_in_match = want
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if want else Input.MOUSE_MODE_VISIBLE
+
+func _skill_color(skill: String) -> Color:
+	match skill:
+		"ember", "blink", "roar", "bomb": return GameConfig.EMBER
+		"skull", "pit": return GameConfig.SOUL_COLOR
+		"wrench", "mine": return GameConfig.STEEL_COLOR
+		"cleave": return GameConfig.BONE_TEXT
+	return GameConfig.BONE_TEXT
+
+func _skill_icon(skill: String) -> AtlasTexture:
+	if not skill_icon_atlases.has(skill):
+		var atlas := AtlasTexture.new()
+		atlas.atlas = SKILL_ICONS
+		atlas.region = Rect2(maxi(0, SKILL_ORDER.find(skill)) * 128, 0, 128, 128)
+		skill_icon_atlases[skill] = atlas
+	return skill_icon_atlases[skill]
+
+func _skill_event(event: Dictionary) -> void:
+	var mine_event := false
+	for key in ["player", "owner", "target"]:
+		var who: Variant = event.get(key, -1)
+		if who is int and int(who) == local_player: mine_event = true
+	var volume := 1.0 if mine_event else 0.4
+	match str(event.type):
+		"skill_cast":
+			var skill := str(event.skill)
+			var origin: Vector2 = event.pos
+			var direction: Vector2 = event.get("dir", Vector2.RIGHT)
+			var sounds := {"ember": "fire", "skull": "hiss", "wrench": "throw", "cleave": "swing", "roar": "roar", "blink": "poof", "mine": "click", "pit": "hiss"}
+			Sfx.play(str(sounds.get(skill, "throw")), randf_range(0.94, 1.06) * (0.7 if skill == "pit" else 1.0), volume)
+			Fx.squash[int(event.player)] = GameConfig.JUICE_SQUASH_SECONDS
+			if skill in ["ember", "skull", "wrench"]:
+				Fx.sparks(origin + OFFSET + direction * 28.0, _skill_color(skill), 5)
+			if skill == "cleave":
+				skill_fx.append({"kind": "cleave", "pos": origin, "dir": direction, "age": 0.0, "dur": 0.24, "player": int(event.player)})
+			if skill == "roar":
+				skill_fx.append({"kind": "roar", "pos": origin, "age": 0.0, "dur": 0.55})
+				if mine_event: Fx.shake.emit(3.0)
+			if int(event.player) == local_player and skill in ["ember", "skull", "cleave", "wrench"]: Fx.shake.emit(1.2)
+		"skill_hit":
+			var hit_pos: Vector2 = event.pos
+			var color := _skill_color(str(event.skill))
+			Fx.sparks(hit_pos + OFFSET, color, 10)
+			_emit_stars(hit_pos + Vector2(0, -18), 4, 0.8)
+			Fx.squash[int(event.target)] = GameConfig.JUICE_SQUASH_SECONDS * 1.6
+			skill_fx.append({"kind": "burst", "pos": hit_pos, "color": color, "age": 0.0, "dur": 0.28, "radius": 30.0})
+			if str(event.skill) == "roar": Sfx.play("bump", randf_range(0.8, 0.95), volume)
+			if str(event.skill) == "pit": Sfx.play("coin", 1.6, volume)
+		"skill_end":
+			var kind := str(event.kind)
+			if bool(event.get("caught", false)):
+				Sfx.play("click", 1.3, volume * 0.8)
+				return
+			skill_fx.append({"kind": "burst", "pos": event.pos, "color": _skill_color(kind), "age": 0.0, "dur": 0.22, "radius": 18.0})
+			if kind in ["ember", "skull"]: Fx.sparks(Vector2(event.pos) + OFFSET, _skill_color(kind), 4)
+		"skill_bounce":
+			Sfx.play("clang", 1.7, volume * 0.5)
+			Fx.sparks(Vector2(event.pos) + OFFSET, GameConfig.STEEL_COLOR, 6)
+		"blink":
+			skill_fx.append({"kind": "blink", "from": event.from, "to": event.to, "age": 0.0, "dur": 0.4})
+			_emit_dust(Vector2(event.from) + Vector2(0, 20), Vector2.ZERO, 8, 80.0)
+			_emit_dust(Vector2(event.to) + Vector2(0, 20), Vector2.ZERO, 8, 80.0)
+			Fx.sparks(Vector2(event.to) + OFFSET, GameConfig.EMBER, 10)
+		"blast":
+			var blast_pos: Vector2 = event.pos
+			skill_fx.append({"kind": "blast", "pos": blast_pos, "radius": float(event.radius), "age": 0.0, "dur": 0.5, "color": _skill_color(str(event.kind))})
+			_emit_dust(blast_pos + Vector2(0, 10), Vector2.ZERO, 14, 160.0)
+			_emit_stars(blast_pos, 8, 1.2)
+			var near := not players.is_empty() and Vector2(players[local_player].pos).distance_to(blast_pos) < 260.0
+			Sfx.play("boom", randf_range(0.92, 1.05), 1.0 if near or mine_event else 0.45)
+			Fx.shake.emit(GameConfig.BLAST_SHAKE if near else GameConfig.BLAST_SHAKE * 0.35)
+		"pit_open":
+			skill_fx.append({"kind": "pit", "pos": event.pos, "radius": float(event.radius), "age": 0.0, "dur": 0.8})
+			Sfx.play("rumble", 1.0, volume)
+			Fx.sparks(Vector2(event.pos) + OFFSET, GameConfig.SOUL_COLOR, 12)
+		"mine_armed":
+			Sfx.play("click", 1.0, 0.5 if mine_event else 0.15)
+		"coin_grabbed":
+			Sfx.play("coin", 1.5, 0.35 if mine_event else 0.15)
+		"zone_end":
+			_emit_dust(Vector2(event.pos) + Vector2(0, 6), Vector2.ZERO, 5, 50.0)
+
+func _update_skill_fx(delta: float) -> void:
+	for index in range(skill_fx.size() - 1, -1, -1):
+		skill_fx[index].age = float(skill_fx[index].age) + delta
+		if float(skill_fx[index].age) >= float(skill_fx[index].dur): skill_fx.remove_at(index)
+
+func _draw_projectile(kind: String, center: Vector2, angle: float, scale_factor: float, flip: bool = false, alpha: float = 1.0) -> void:
+	var frame := PROJECTILE_ORDER.find(kind)
+	if frame < 0: return
+	var frame_size := Vector2(96, 96)
+	draw_set_transform(OFFSET + center, angle, Vector2(-scale_factor if flip else scale_factor, scale_factor))
+	draw_texture_rect_region(PROJECTILE_TEXTURE, Rect2(-frame_size * 0.5, frame_size), Rect2(Vector2(frame * frame_size.x, 0), frame_size), Color(1, 1, 1, alpha))
+	draw_set_transform(OFFSET)
+
+func _soft_glow(center: Vector2, radius: float, color: Color, strength: float = 1.0) -> void:
+	draw_circle(center, radius, Color(color, 0.10 * strength))
+	draw_circle(center, radius * 0.66, Color(color, 0.16 * strength))
+	draw_circle(center, radius * 0.36, Color(color, 0.22 * strength))
+
+# Minas, fosas y bombas en vuelo: van debajo de los muñecos.
+func _draw_skill_zones() -> void:
+	for zone in skill_zones:
+		var position: Vector2 = zone.pos
+		var owner := int(zone.owner)
+		var owner_color: Color = players[owner].color if owner >= 0 and owner < players.size() else GameConfig.BONE_TEXT
+		match str(zone.kind):
+			"mine":
+				var armed := str(zone.state) == "armed"
+				draw_arc(position + Vector2(0, 6), SkillRules.MINE_TRIGGER_RADIUS, 0.0, TAU, 32, Color(owner_color, 0.22 if armed else 0.1), 2.0, true)
+				var blink := armed and floori(elapsed * 4.0 + float(zone.id)) % 2 == 0
+				if armed: _soft_glow(position + Vector2(0, -8), 16.0, Color("ff3b3b"), 0.8 if blink else 0.25)
+				_draw_projectile("mine_armed" if blink else "mine", position, 0.0, 0.62)
+			"pit":
+				if str(zone.state) != "warn": continue
+				var progress := 1.0 - clampf(float(zone.timer) / SkillRules.PIT_WARN_SECONDS, 0.0, 1.0)
+				var radius := SkillRules.PIT_RADIUS * lerpf(0.35, 1.0, sqrt(progress))
+				draw_circle(position, radius, Color(0.03, 0.01, 0.06, 0.25 + 0.3 * progress))
+				var pulse := 0.6 + 0.4 * sin(elapsed * 22.0)
+				draw_arc(position, radius, 0.0, TAU, 40, Color(GameConfig.SOUL_COLOR, 0.5 + 0.4 * pulse * progress), 3.0, true)
+				draw_arc(position, SkillRules.PIT_RADIUS, 0.0, TAU, 40, Color(GameConfig.SOUL_COLOR, 0.18), 1.5, true)
+			"bomb":
+				var target: Vector2 = zone.pos
+				var origin: Vector2 = zone.get("from", target)
+				var progress := 1.0 - clampf(float(zone.timer) / SkillRules.BOMB_FLIGHT_SECONDS, 0.0, 1.0)
+				draw_circle(target, SkillRules.BOMB_RADIUS, Color(GameConfig.EMBER, 0.06 + 0.12 * progress))
+				draw_arc(target, SkillRules.BOMB_RADIUS, 0.0, TAU, 48, Color(GameConfig.EMBER, 0.35 + 0.45 * progress), 2.5, true)
+				var ground := origin.lerp(target, progress)
+				draw_texture_rect(COIN_SHADOW_TEXTURE, Rect2(ground + Vector2(-14, 4), Vector2(28, 10)), false, Color(1, 1, 1, 0.6))
+				var height := sin(progress * PI) * GameConfig.BOMB_ARC_HEIGHT
+				_draw_projectile("bomb", ground - Vector2(0, height), progress * TAU * 1.5, 0.7)
+
+func _draw_skill_shots() -> void:
+	var extrapolate := minf(shots_age, GameConfig.SHOT_EXTRAPOLATE_MAX)
+	for shot in skill_shots:
+		var direction: Vector2 = shot.get("dir", Vector2.RIGHT)
+		var position: Vector2 = Vector2(shot.pos) + direction * float(shot.get("speed", 0.0)) * extrapolate
+		var kind := str(shot.kind)
+		match kind:
+			"ember":
+				for trail in 4:
+					var back := position - direction * (10.0 + trail * 9.0)
+					draw_circle(back, 7.0 - trail * 1.4, Color(GameConfig.EMBER, 0.35 - trail * 0.07))
+				_soft_glow(position, 30.0, GameConfig.EMBER, 1.2)
+				_draw_projectile("ember", position, direction.angle(), 0.8)
+			"skull":
+				for trail in 4:
+					var wobble := direction.orthogonal() * sin(elapsed * 18.0 + trail) * 4.0
+					draw_circle(position - direction * (12.0 + trail * 9.0) + wobble, 6.0 - trail, Color(GameConfig.SOUL_COLOR, 0.3 - trail * 0.06))
+				_soft_glow(position, 28.0, GameConfig.SOUL_COLOR, 1.0)
+				var flip := direction.x < 0.0
+				_draw_projectile("skull", position + Vector2(0, sin(elapsed * 12.0) * 2.0), direction.angle() + (PI if flip else 0.0), 0.75, flip)
+			"wrench":
+				_soft_glow(position, 22.0, GameConfig.STEEL_COLOR, 0.6)
+				_draw_projectile("wrench", position, elapsed * 20.0, 0.7)
+
+func _draw_skill_fx() -> void:
+	for effect in skill_fx:
+		var t := clampf(float(effect.age) / float(effect.dur), 0.0, 1.0)
+		var fade := 1.0 - t
+		match str(effect.kind):
+			"cleave":
+				var player_index := int(effect.player)
+				var center: Vector2 = players[player_index].pos if player_index < players.size() else Vector2(effect.pos)
+				var direction: Vector2 = effect.dir
+				var reach := SkillRules.range_of("cleave") + 8.0
+				var half := SkillRules.CLEAVE_HALF_ANGLE
+				var sweep := lerpf(-half, half, 1.0 - pow(1.0 - t, 3.0))
+				var points := PackedVector2Array()
+				var steps := 14
+				for step in range(steps + 1):
+					var a := direction.angle() - half + (sweep + half) * float(step) / steps
+					points.append(center + Vector2.from_angle(a) * reach)
+				for step in range(steps, -1, -1):
+					var a := direction.angle() - half + (sweep + half) * float(step) / steps
+					points.append(center + Vector2.from_angle(a) * reach * 0.55)
+				if points.size() >= 3: draw_colored_polygon(points, Color(GameConfig.BONE_TEXT, 0.45 * fade))
+				draw_arc(center, reach, direction.angle() - half, direction.angle() + sweep, 20, Color(1, 1, 1, 0.9 * fade), 4.0, true)
+			"roar":
+				for ring in 3:
+					var rt := clampf(t * 1.3 - ring * 0.15, 0.0, 1.0)
+					if rt <= 0.0: continue
+					draw_arc(effect.pos, lerpf(20.0, SkillRules.range_of("roar"), 1.0 - pow(1.0 - rt, 2.0)), 0.0, TAU, 48, Color(GameConfig.EMBER, (1.0 - rt) * 0.8), lerpf(8.0, 2.0, rt), true)
+			"burst":
+				var radius := float(effect.radius) * lerpf(0.4, 1.3, 1.0 - pow(1.0 - t, 2.0))
+				draw_circle(effect.pos, radius, Color(effect.color, 0.28 * fade))
+				draw_arc(effect.pos, radius, 0.0, TAU, 24, Color(effect.color, 0.8 * fade), 3.0, true)
+			"blink":
+				var start: Vector2 = effect.from
+				var finish: Vector2 = effect.to
+				for dot in 8:
+					var u := float(dot) / 7.0
+					draw_circle(start.lerp(finish, u) + Vector2(0, -16), lerpf(3.0, 8.0, u) * fade, Color(GameConfig.EMBER, (0.3 + 0.6 * u) * fade))
+				draw_circle(finish, 34.0 * (0.5 + t), Color(GameConfig.EMBER, 0.3 * fade))
+				draw_arc(start, 26.0 * (0.4 + t), 0.0, TAU, 24, Color(GameConfig.EMBER, 0.7 * fade), 3.0, true)
+			"blast":
+				var blast_radius := float(effect.radius)
+				var grow := 1.0 - pow(1.0 - minf(1.0, t * 2.2), 3.0)
+				draw_circle(effect.pos, blast_radius * grow, Color(1.0, 0.85, 0.5, 0.55 * fade * fade))
+				draw_circle(effect.pos, blast_radius * grow * 0.6, Color(1, 1, 0.9, 0.7 * maxf(0.0, 1.0 - t * 3.0)))
+				draw_arc(effect.pos, blast_radius * grow, 0.0, TAU, 48, Color(effect.color, 0.9 * fade), 5.0 * fade + 1.0, true)
+			"pit":
+				var pit_radius := float(effect.radius)
+				draw_circle(effect.pos, pit_radius, Color(0.03, 0.01, 0.06, 0.55 * fade))
+				draw_arc(effect.pos, pit_radius, 0.0, TAU, 40, Color(GameConfig.SOUL_COLOR, 0.8 * fade), 3.0, true)
+				for soul in 7:
+					var angle := soul * TAU / 7.0 + float(effect.pos.x) * 0.01
+					var base: Vector2 = Vector2(effect.pos) + Vector2.from_angle(angle) * pit_radius * 0.6
+					var rise := t * 70.0
+					draw_circle(base + Vector2(sin(t * 12.0 + soul) * 5.0, -rise), 6.0 * fade + 1.0, Color(GameConfig.SOUL_COLOR, 0.75 * fade))
+
+# Mira del ratón y puntos hacia donde saldrá la habilidad principal.
+func _draw_aim() -> void:
+	if players.is_empty() or local_player >= players.size(): return
+	var player: Dictionary = players[local_player]
+	if bool(player.get("ghost", false)) or bool(player.get("disconnected", false)): return
+	var origin: Vector2 = player.pos
+	var offset := aim_world - origin
+	if offset.length() < 1.0: return
+	var direction := offset.normalized()
+	var primary := SkillRules.skill_for(str(player.character), 0)
+	var reach := minf(offset.length(), SkillRules.range_of(primary))
+	var dots := clampi(int(reach / 26.0), 2, 9)
+	for dot in dots:
+		var u := float(dot + 1) / float(dots + 1)
+		draw_circle(origin + direction * (36.0 + (reach - 36.0) * u), 2.4, Color(GameConfig.BONE_TEXT, 0.18 + 0.22 * u))
+	var ready := SkillRules.can_cast(player, 0)
+	var reticle_color := Color(GameConfig.EMBER if ready else GameConfig.BONE_TEXT, 0.95 if ready else 0.6)
+	var r := 11.0
+	draw_arc(aim_world, r, 0.0, TAU, 24, Color(0.04, 0.02, 0.08, 0.6), 5.0, true)
+	draw_arc(aim_world, r, 0.0, TAU, 24, reticle_color, 2.2, true)
+	for tick in 4:
+		var a := tick * PI * 0.5
+		draw_line(aim_world + Vector2.from_angle(a) * (r - 4.0), aim_world + Vector2.from_angle(a) * (r + 5.0), reticle_color, 2.2, true)
+	draw_circle(aim_world, 1.8, reticle_color)
