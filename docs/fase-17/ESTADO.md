@@ -59,13 +59,15 @@ Clic izquierdo = principal, clic derecho = secundaria. Se apuntan con el ratón 
 
 ## Lo que falta (por orden)
 
-1. **Personajes 3D**: renderizar todas las hojas y copiarlas a `assets/characters/` (y los retratos a `assets/ui/retrato_*`). Revisar `PLAYER_HEAD_TOPS`, `PLAYER_SPRITE_SCALE` y `PLAYER_SPRITE_ANCHOR` en `core/game_config.gd` con una captura. Miquel aún no ha dado el visto bueno a la vista previa.
+> Actualizado el 09/12/2026 (segundo chat): los puntos marcados con ✅ ya están hechos y probados.
+
+1. ⏳ **Personajes 3D** (a medias: el mago ya está renderizado en `tools/arte/out/sheets3d`, que git no guarda; faltan trol, gnomo y nigro. Relanzar con `--only trol,gnomo,nigro`, copiar a `assets/characters/` y sacar los retratos con `python3 tools/arte/retratos3d.py tools/arte/out/sheets3d assets/ui`): renderizar todas las hojas y copiarlas a `assets/characters/` (y los retratos a `assets/ui/retrato_*`). Revisar `PLAYER_HEAD_TOPS`, `PLAYER_SPRITE_SCALE` y `PLAYER_SPRITE_ANCHOR` en `core/game_config.gd` con una captura. Miquel aún no ha dado el visto bueno a la vista previa.
    - Comando: `/opt/bpyenv/bin/python tools/arte/personajes3d.py --sheets tools/arte/out/sheets3d --samples 32` (≈ 75 min en CPU). `--preview` saca solo la vista previa.
    - Entorno: Python 3.11 con `bpy` 5.0.1 instalado con `uv` en `/opt/bpyenv`.
-2. **Ajustar bots** (ahora pegan demasiado): bajar `SkillRules.SKULL_TURN` (2,4 → 1,6), subir `BOT_SKILL_MIN/MAX_SECONDS` (0,45-1,0 → 0,7-1,4) y `BOT_AIM_ERROR` (30 → 36). Jugarlo y comprobar que se disfruta.
-3. **Pantalla de carga**: añadir "TUS HABILIDADES" con los dos iconos y su descripción (las claves `skills_title`, `skill_*` y `skill_desc_*` ya están en `autoload/i18n.gd`). En la taquilla, enseñar las habilidades de cada personaje.
-4. **Tests** de habilidades en `tests/run_tests.gd`: que el dash no quita doblones, que la bola de brasa golpea, que la fosa roba 2 directos, que la llave devuelve las monedas y que las minas son 2 como máximo.
-5. **Online**: probar con `tools/test-network.sh voodoo ws` y dos clientes reales (habilidades, minas y fosas por red). La reconexión automática (15f) no está: o se deja fuera de la demo o se oculta lo que esté a medias.
-6. Revisar en captura que las fichas del marcador no se monten sobre el reloj cuando cambian de orden.
-7. **Documentación**: `AGENTS.md` §4 (el dash ya no golpea, habilidades, cofres), `CLAUDE.md` (estado y decisiones) y `docs/BITACORA.md` (registro de Claude).
+2. ✅ **Ajustar bots** (ahora pegan demasiado): bajar `SkillRules.SKULL_TURN` (2,4 → 1,6), subir `BOT_SKILL_MIN/MAX_SECONDS` (0,45-1,0 → 0,7-1,4) y `BOT_AIM_ERROR` (30 → 36). Jugarlo y comprobar que se disfruta.
+3. ✅ **Pantalla de carga**: añadir "TUS HABILIDADES" con los dos iconos y su descripción (las claves `skills_title`, `skill_*` y `skill_desc_*` ya están en `autoload/i18n.gd`). En la taquilla, enseñar las habilidades de cada personaje.
+4. ✅ **Tests** de habilidades en `tests/run_tests.gd`: que el dash no quita doblones, que la bola de brasa golpea, que la fosa roba 2 directos, que la llave devuelve las monedas y que las minas son 2 como máximo.
+5. ✅ **Online**: probar con `tools/test-network.sh voodoo ws` y dos clientes reales (habilidades, minas y fosas por red). La reconexión automática (15f) no está: o se deja fuera de la demo o se oculta lo que esté a medias.
+6. ✅ Revisar en captura que las fichas del marcador no se monten sobre el reloj cuando cambian de orden.
+7. ✅ **Documentación**: `AGENTS.md` §4 (el dash ya no golpea, habilidades, cofres), `CLAUDE.md` (estado y decisiones) y `docs/BITACORA.md` (registro de Claude).
 8. **Entrega**: exportar el .exe de Windows (preset "Windows" → `build/VoodooCombo.exe`) y la web si se usa el servidor, y fusionar a `main` solo cuando funcione.

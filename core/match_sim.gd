@@ -880,6 +880,8 @@ func _bot_skills(index: int, delta: float) -> void:
 	player.bot_skill_left = float(player.bot_skill_left) - delta
 	if float(player.bot_skill_left) > 0.0 or bots_skill_global_left > 0.0: return
 	player.bot_skill_left = rng.randf_range(GameConfig.BOT_SKILL_MIN_SECONDS, GameConfig.BOT_SKILL_MAX_SECONDS)
+	# Los primeros segundos los bots no disparan: el jugador tiene tiempo de situarse.
+	if elapsed < GameConfig.BOT_SKILL_GRACE_SECONDS: return
 	for slot in [1, 0]:
 		if not SkillRules.can_cast(player, slot): continue
 		var skill := SkillRules.skill_for(String(player.character), slot)
@@ -910,6 +912,10 @@ func _bot_skill_aim(index: int, skill: String) -> Variant:
 		return null
 	if best < 0: return null
 	var enemy: Dictionary = players[best]
+	# Contra personas, los bots fallan más y no disparan siempre que pueden (pegaban demasiado).
+	if not bool(enemy.get("is_bot", false)):
+		if skill != "roar" and rng.randf() > GameConfig.BOT_FIRE_CHANCE_VS_HUMAN: return null
+		error *= GameConfig.BOT_AIM_ERROR_VS_HUMAN_MULT
 	var enemy_pos: Vector2 = enemy.pos
 	var enemy_vel: Vector2 = enemy.get("vel", Vector2.ZERO)
 	match skill:

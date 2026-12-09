@@ -823,6 +823,7 @@ func _build_loading() -> void:
 	player_text.text = "%s\n%s" % [String(players[local_player].name), str(character_info.get("name", String(players[local_player].character))).capitalize()]
 	player_text.clip_text = true
 	player_text.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_loading_skills(root, String(players[local_player].character))
 	_loading_section(root, I18n.t("loading_tip_title"), Vector2(GameConfig.LOADING_TIP_POSITION.x, GameConfig.LOADING_TIP_TITLE_Y))
 	var tip := _hud_label(root, GameConfig.LOADING_TIP_POSITION, GameConfig.LOADING_TIP_SIZE, GameConfig.LOADING_TIP_FONT_SIZE, HORIZONTAL_ALIGNMENT_LEFT)
 	tip.name = "LoadingTip"
@@ -862,6 +863,28 @@ func _loading_panel_style() -> StyleBoxFlat:
 	style.set_border_width_all(GameConfig.LOADING_THUMB_BORDER)
 	style.set_corner_radius_all(6)
 	return style
+
+# Fase 17: "TUS HABILIDADES" con los dos iconos, la tecla y una frase de cada una.
+func _loading_skills(root: Control, character: String) -> void:
+	_loading_section(root, I18n.t("skills_title"), Vector2(GameConfig.LOADING_RIGHT_X, GameConfig.LOADING_SKILLS_TITLE_Y))
+	for slot in 2:
+		var skill := SkillRules.skill_for(character, slot)
+		var row := GameConfig.LOADING_SKILL_POSITION + Vector2(0.0, slot * GameConfig.LOADING_SKILL_ROW_GAP)
+		var icon := TextureRect.new()
+		icon.name = "LoadingSkillIcon%d" % (slot + 1)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.texture = _skill_icon(skill)
+		icon.position = row
+		icon.size = Vector2.ONE * GameConfig.LOADING_SKILL_ICON_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		root.add_child(icon)
+		var name_label := _hud_label(root, row + Vector2(GameConfig.LOADING_SKILL_TEXT_OFFSET, -1.0), GameConfig.LOADING_SKILL_TEXT_SIZE, GameConfig.LOADING_SKILL_NAME_FONT_SIZE, HORIZONTAL_ALIGNMENT_LEFT)
+		name_label.text = "%s  ·  %s" % [I18n.t("skill_" + skill), I18n.t("key_skill_%d" % (slot + 1))]
+		var desc_label := _hud_label(root, row + Vector2(GameConfig.LOADING_SKILL_TEXT_OFFSET, GameConfig.LOADING_SKILL_TEXT_SIZE.y), GameConfig.LOADING_SKILL_TEXT_SIZE, GameConfig.LOADING_SKILL_DESC_FONT_SIZE, HORIZONTAL_ALIGNMENT_LEFT)
+		desc_label.text = I18n.t("skill_desc_" + skill)
+		desc_label.clip_text = true
+		desc_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		desc_label.add_theme_color_override("font_color", GameConfig.LOADING_MUTED_TEXT)
 
 func _loading_section(root: Control, text: String, position: Vector2) -> Label:
 	var label := _hud_label(root, position, Vector2(GameConfig.LOADING_RIGHT_WIDTH, GameConfig.LOADING_SECTION_HEIGHT), GameConfig.LOADING_SECTION_FONT_SIZE, HORIZONTAL_ALIGNMENT_LEFT)
@@ -1039,7 +1062,7 @@ func _update_hud() -> void:
 		if notice_press: notice_press.text = I18n.t("press_spell")
 
 func _layout_score_cards(order: Array[int]) -> void:
-	var positions := [8.0, 294.0, 706.0, 992.0]
+	var positions := [8.0, 288.0, 706.0, 992.0]   # la segunda acaba justo donde empieza el reloj (574)
 	for player_index in range(score_cards.size()):
 		var visual_slot := order.find(player_index)
 		var active := visual_slot >= 0
@@ -1057,9 +1080,18 @@ func _layout_score_cards(order: Array[int]) -> void:
 				if score_cards[player_index].has_meta("score_layout_tween"):
 					var previous := score_cards[player_index].get_meta("score_layout_tween") as Tween
 					if is_instance_valid(previous): previous.kill()
-				var slide := score_cards[player_index].create_tween()
-				slide.tween_property(score_cards[player_index], "position", target, GameConfig.SCORE_CARD_SLIDE_SECONDS).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-				score_cards[player_index].set_meta("score_layout_tween", slide)
+				var card := score_cards[player_index]
+				var slide := card.create_tween()
+				var crosses_timer := (card.position.x < 640.0) != (target.x < 640.0)
+				if crosses_timer:
+					# Si cambia de lado, no pasa por encima del reloj: sube fuera de la pantalla y baja en su sitio.
+					var half := GameConfig.SCORE_CARD_SLIDE_SECONDS * 0.5
+					slide.tween_property(card, "position:y", -card.size.y - 12.0, half).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+					slide.tween_callback(func(): card.position.x = target.x)
+					slide.tween_property(card, "position:y", target.y, half).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+				else:
+					slide.tween_property(card, "position", target, GameConfig.SCORE_CARD_SLIDE_SECONDS).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+				card.set_meta("score_layout_tween", slide)
 		score_number_labels[player_index].add_theme_font_size_override("font_size", 32 if local else GameConfig.SCORE_CARD_RIVAL_NUMBER_SIZE)
 		for stitch in GameConfig.SURVIVAL_LIVES:
 			score_life_icons[player_index][stitch].position = Vector2(198.0 + stitch * GameConfig.SURVIVAL_HUD_STITCH_GAP, 5.0)
@@ -1197,6 +1229,14 @@ func _build_locker(tab: String) -> void:
 	next_button.position = GameConfig.LOCKER_PREVIEW_NEXT_POSITION
 	next_button.size = GameConfig.LOCKER_PREVIEW_ARROW_SIZE
 	_build_cosmetic_tab(root, tab)
+	if tab == "character":
+		var skills_box := Control.new()
+		skills_box.name = "LockerSkills"
+		skills_box.position = GameConfig.LOCKER_SKILLS_POSITION
+		skills_box.size = GameConfig.LOCKER_SKILLS_SIZE
+		skills_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		root.add_child(skills_box)
+		_update_locker_skills(character_preview_id)
 	_button(root, I18n.t("menu"), GameConfig.LOCKER_MENU_RECT.position, _locker_back).size = GameConfig.LOCKER_MENU_RECT.size
 	character_idle = 0.0
 
@@ -1423,6 +1463,36 @@ func _select_social_item(slot: int, item: String) -> void:
 	Profile.save()
 	_build_locker("emotes")
 
+# Fase 17: en la taquilla, las dos habilidades del personaje que estás mirando.
+func _update_locker_skills(character: String) -> void:
+	if not is_instance_valid(hud_root): return
+	var box := hud_root.find_child("LockerSkills", true, false) as Control
+	if box == null: return
+	for child in box.get_children(): child.queue_free()
+	var title := _hud_label(box, Vector2.ZERO, Vector2(box.size.x, GameConfig.LOADING_SECTION_HEIGHT), GameConfig.LOCKER_SKILLS_TITLE_FONT_SIZE, HORIZONTAL_ALIGNMENT_LEFT)
+	title.text = I18n.t("locker_skills_title")
+	var title_font := ThemeBuilder.font("Cinzel-Bold.woff2")
+	if title_font != null: title.add_theme_font_override("font", title_font)
+	title.add_theme_color_override("font_color", GameConfig.LOADING_MUTED_TEXT)
+	for slot in 2:
+		var skill := SkillRules.skill_for(character, slot)
+		var row := Vector2(0.0, GameConfig.LOCKER_SKILLS_FIRST_ROW_Y + slot * GameConfig.LOCKER_SKILLS_ROW_GAP)
+		var icon := TextureRect.new()
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.texture = _skill_icon(skill)
+		icon.position = row
+		icon.size = Vector2.ONE * GameConfig.LOCKER_SKILLS_ICON_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		box.add_child(icon)
+		var text_x := GameConfig.LOCKER_SKILLS_ICON_SIZE + 16.0
+		var name_label := _hud_label(box, row + Vector2(text_x, 0.0), Vector2(box.size.x - text_x, 30.0), GameConfig.LOCKER_SKILLS_NAME_FONT_SIZE, HORIZONTAL_ALIGNMENT_LEFT)
+		name_label.text = "%s   %s" % [I18n.t("skill_" + skill), I18n.t("key_skill_%d" % (slot + 1))]
+		var desc := _hud_label(box, row + Vector2(text_x, 30.0), Vector2(box.size.x - text_x, 44.0), GameConfig.LOCKER_SKILLS_DESC_FONT_SIZE, HORIZONTAL_ALIGNMENT_LEFT)
+		desc.text = I18n.t("skill_desc_" + skill)
+		desc.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		desc.add_theme_color_override("font_color", GameConfig.LOADING_MUTED_TEXT)
+
 func _preview_locker_item(tab: String, item_id: String) -> void:
 	locker_preview_item = item_id
 	if tab == "character":
@@ -1430,6 +1500,7 @@ func _preview_locker_item(tab: String, item_id: String) -> void:
 		_update_character_preview()
 		if is_instance_valid(locker_name_label): locker_name_label.text = I18n.t("character_" + item_id)
 		if is_instance_valid(locker_role_label): locker_role_label.text = I18n.t("character_role_" + item_id)
+		_update_locker_skills(item_id)
 	elif tab == "frame" and is_instance_valid(locker_frame_preview):
 		locker_frame_preview.texture = load("res://assets/ui/marco_%s.png" % ("hueso" if item_id == "calavera" else item_id))
 	elif tab == "trail" and is_instance_valid(locker_trail_preview):

@@ -22,6 +22,7 @@ func _initialize() -> void:
 	_test_history_i18n()
 	_test_invite_codes()
 	_test_quick_match()
+	_test_skills()
 	if failures == 0:
 		print("All VoodooCombo core tests passed")
 		quit(0)
@@ -315,3 +316,71 @@ func _run_match_sim(config: Dictionary) -> Dictionary:
 	var result: Dictionary = sim.snapshot()
 	result["events"] = sim.pop_events()
 	return result
+
+# Fase 17: habilidades por personaje.
+func _skill_sim(character_a: String, character_b: String) -> MatchSim:
+	var sim := MatchSim.new()
+	sim.setup({"seed": 77, "mode": "voodoo", "arena_id": "cripta", "players": [
+		{"name": "A", "character": character_a, "is_bot": false},
+		{"name": "B", "character": character_b, "is_bot": false}]})
+	sim.coins.clear()
+	sim.chests.clear()
+	sim.arena["hazards"] = []
+	sim.hazard_runtime.clear()
+	sim.player_hitbox_rects.clear()
+	for player in sim.players:
+		player.invuln = 0.0
+		player.coins = 10
+		player.score = 10
+	sim.players[0].pos = Vector2(200.0, 200.0)
+	sim.players[1].pos = Vector2(420.0, 200.0)
+	return sim
+
+func _test_skills() -> void:
+	# El dash ya no golpea: atravesar a un rival no le quita doblones a nadie.
+	var dash_sim := _skill_sim("mago", "trol")
+	dash_sim.players[1].pos = Vector2(250.0, 200.0)
+	dash_sim.players[0].look_dir = Vector2.RIGHT
+	dash_sim._start_dash(0)
+	var no_inputs: Array[Dictionary] = [{}, {}]
+	for _frame in 12: dash_sim.step(1.0 / 30.0, no_inputs)
+	_check(int(dash_sim.players[0].coins) == 10 and int(dash_sim.players[1].coins) == 10, "dash does not take coins from anyone")
+
+	# La bola de brasa del mago golpea y tira doblones.
+	var ember_sim := _skill_sim("mago", "trol")
+	ember_sim.players[0].aim = Vector2(420.0, 200.0)
+	ember_sim._use_skill(0, 0)
+	_check(ember_sim.skill_shots.size() == 1, "ember ball is a real projectile")
+	for _frame in 20: ember_sim._update_skill_shots(1.0 / 30.0)
+	_check(int(ember_sim.players[1].coins) < 10, "ember ball hits and drops coins")
+
+	# La fosa del nigromante roba 2 doblones directos.
+	var pit_sim := _skill_sim("nigro", "gnomo")
+	pit_sim.players[1].pos = Vector2(300.0, 200.0)
+	pit_sim.players[0].aim = Vector2(300.0, 200.0)
+	pit_sim._use_skill(0, 1)
+	pit_sim._update_skill_zones(SkillRules.PIT_WARN_SECONDS + 0.01)
+	_check(int(pit_sim.players[1].coins) == 10 - SkillRules.PIT_STEAL and int(pit_sim.players[0].coins) == 10 + SkillRules.PIT_STEAL, "soul pit steals 2 coins straight to the necromancer")
+
+	# La llave del gnomo vuelve y trae los doblones que ha tocado.
+	var wrench_sim := _skill_sim("gnomo", "trol")
+	wrench_sim.players[1].pos = Vector2(200.0, 500.0)
+	wrench_sim.coins.append({"pos": Vector2(330.0, 200.0), "owner": -1, "lock": 0.0, "phase": 0.0})
+	wrench_sim.players[0].aim = Vector2(600.0, 200.0)
+	wrench_sim._use_skill(0, 0)
+	for _frame in 120:
+		if wrench_sim.skill_shots.is_empty(): break
+		wrench_sim._update_skill_shots(1.0 / 30.0)
+	_check(wrench_sim.skill_shots.is_empty(), "wrench comes back to the gnome")
+	_check(not wrench_sim.coins.is_empty() and Vector2(wrench_sim.coins[0].pos).distance_to(wrench_sim.players[0].pos) < 1.0, "wrench brings the coin it touched back to the gnome")
+
+	# Como mucho 2 minas por gnomo: la tercera quita la más vieja.
+	var mine_sim := _skill_sim("gnomo", "trol")
+	for attempt in 3:
+		mine_sim.players[0].aim = Vector2(260.0 + attempt * 40.0, 300.0)
+		mine_sim.players[0].s2_cd = 0.0
+		mine_sim._use_skill(0, 1)
+	var mines := 0
+	for zone in mine_sim.skill_zones:
+		if String(zone.kind) == "mine" and int(zone.owner) == 0: mines += 1
+	_check(mines == SkillRules.MINE_MAX and SkillRules.MINE_MAX == 2, "a gnome has at most 2 mines")

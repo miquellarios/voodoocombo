@@ -10,22 +10,22 @@
   "files": "assets/characters/<personaje>_<color>.png",
   "characters": {
     "mago": {
-      "name": "BRASA",
+      "name": "EMBER",
       "role": "Mago del fuego",
       "portrait": "portrait_mago.png"
     },
     "trol": {
-      "name": "COLMILLO",
+      "name": "TUSK",
       "role": "Trol del pantano",
       "portrait": "portrait_trol.png"
     },
     "gnomo": {
-      "name": "TUERCA",
+      "name": "SPROCKET",
       "role": "Gnomo inventor",
       "portrait": "portrait_gnomo.png"
     },
     "nigro": {
-      "name": "CRIPTA",
+      "name": "HEX",
       "role": "Nigromante",
       "portrait": "portrait_nigro.png"
     }

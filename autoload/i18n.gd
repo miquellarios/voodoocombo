@@ -242,9 +242,9 @@ func _init() -> void:
 	strings.es.merge({"winner_named": "¡GANA %s!", "unlock_new": "¡Nuevo!", "characters": "TAQUILLA", "locker_character": "Personaje", "locker_frame": "Marco", "locker_trail": "Estela", "locker_emotes": "Emotes", "locker_select": "ELEGIR", "locker_equipped": "EQUIPADO", "unlock_level": "Nivel %d", "cosmetic_madera": "Marco de madera", "cosmetic_hueso": "Marco de hueso", "cosmetic_calavera": "Marco calavera", "cosmetic_plata": "Marco de plata", "cosmetic_oro": "Marco de oro", "cosmetic_almas": "Marco de almas", "cosmetic_color": "Estela de color", "cosmetic_escarcha": "Estela de escarcha", "cosmetic_llanto": "Llanto", "cosmetic_pulgar": "Pulgar arriba", "cosmetic_fuego": "Fuego", "cosmetic_risa": "Risa", "cosmetic_enfado": "Enfado", "cosmetic_gg": "GG", "cosmetic_corazon": "Corazón"}, true)
 	strings.ca.merge({"winner_named": "GUANYA %s!", "unlock_new": "Nou!", "characters": "ARMARI", "locker_character": "Personatge", "locker_frame": "Marc", "locker_trail": "Estela", "locker_emotes": "Emotes", "locker_select": "TRIA", "locker_equipped": "EQUIPAT", "unlock_level": "Nivell %d", "cosmetic_madera": "Marc de fusta", "cosmetic_hueso": "Marc d'os", "cosmetic_calavera": "Marc calavera", "cosmetic_plata": "Marc de plata", "cosmetic_oro": "Marc d'or", "cosmetic_almas": "Marc d'ànimes", "cosmetic_color": "Estela de color", "cosmetic_escarcha": "Estela de gebre", "cosmetic_llanto": "Plor", "cosmetic_pulgar": "Polze amunt", "cosmetic_fuego": "Foc", "cosmetic_risa": "Riure", "cosmetic_enfado": "Enuig", "cosmetic_gg": "GG", "cosmetic_corazon": "Cor"}, true)
 	strings.en.merge({"winner_named": "%s WINS!", "unlock_new": "NEW!", "characters": "LOCKER", "locker_character": "Character", "locker_frame": "Frame", "locker_trail": "Trail", "locker_emotes": "Emotes", "locker_select": "SELECT", "locker_equipped": "EQUIPPED", "unlock_level": "Level %d", "cosmetic_madera": "Wood frame", "cosmetic_hueso": "Bone frame", "cosmetic_calavera": "Skull frame", "cosmetic_plata": "Silver frame", "cosmetic_oro": "Gold frame", "cosmetic_almas": "Soul frame", "cosmetic_color": "Color trail", "cosmetic_escarcha": "Frost trail", "cosmetic_llanto": "Cry", "cosmetic_pulgar": "Thumbs up", "cosmetic_fuego": "Fire", "cosmetic_risa": "Laugh", "cosmetic_enfado": "Anger", "cosmetic_gg": "GG", "cosmetic_corazon": "Heart"}, true)
-	strings.es.merge({"character_mago": "Brasa", "character_trol": "Colmillo", "character_gnomo": "Tuerca", "character_nigro": "Cripta", "character_role_mago": "Mago del fuego", "character_role_trol": "Trol del pantano", "character_role_gnomo": "Gnomo inventor", "character_role_nigro": "Nigromante", "profile_name_empty": "Tu nombre"}, true)
-	strings.ca.merge({"character_mago": "Brasa", "character_trol": "Ullal", "character_gnomo": "Femella", "character_nigro": "Cripta", "character_role_mago": "Mag del foc", "character_role_trol": "Trol del pantà", "character_role_gnomo": "Gnom inventor", "character_role_nigro": "Nigromant", "profile_name_empty": "El teu nom"}, true)
-	strings.en.merge({"character_mago": "Ember", "character_trol": "Fang", "character_gnomo": "Cog", "character_nigro": "Crypt", "character_role_mago": "Fire mage", "character_role_trol": "Swamp troll", "character_role_gnomo": "Inventor gnome", "character_role_nigro": "Necromancer", "profile_name_empty": "Your name"}, true)
+	strings.es.merge({"character_mago": "Ember", "character_trol": "Tusk", "character_gnomo": "Sprocket", "character_nigro": "Hex", "character_role_mago": "Mago del fuego", "character_role_trol": "Trol del pantano", "character_role_gnomo": "Gnomo inventor", "character_role_nigro": "Nigromante", "profile_name_empty": "Tu nombre"}, true)
+	strings.ca.merge({"character_mago": "Ember", "character_trol": "Tusk", "character_gnomo": "Sprocket", "character_nigro": "Hex", "character_role_mago": "Mag del foc", "character_role_trol": "Trol del pantà", "character_role_gnomo": "Gnom inventor", "character_role_nigro": "Nigromant", "profile_name_empty": "El teu nom"}, true)
+	strings.en.merge({"character_mago": "Ember", "character_trol": "Tusk", "character_gnomo": "Sprocket", "character_nigro": "Hex", "character_role_mago": "Fire mage", "character_role_trol": "Swamp troll", "character_role_gnomo": "Inventor gnome", "character_role_nigro": "Necromancer", "profile_name_empty": "Your name"}, true)
 	strings.es.merge({"trail_color": "Estela de color", "trail_oro": "Estela dorada", "trail_escarcha": "Estela de escarcha", "trail_almas": "Estela de almas"}, true)
 	strings.ca.merge({"trail_color": "Estela de color", "trail_oro": "Estela daurada", "trail_escarcha": "Estela de gebre", "trail_almas": "Estela d'ànimes"}, true)
 	strings.en.merge({"trail_color": "Color trail", "trail_oro": "Golden trail", "trail_escarcha": "Frost trail", "trail_almas": "Soul trail"}, true)
@@ -258,7 +258,7 @@ func _init() -> void:
 	strings.es.merge({
 		"how": "Recoge doblones · Encadena combos · Roba con tus habilidades",
 		"key_skill_1": "CLIC IZQ", "key_skill_2": "CLIC DER", "key_skill_1_pad": "RB", "key_skill_2_pad": "LB",
-		"skills_title": "TUS HABILIDADES",
+		"skills_title": "TUS HABILIDADES", "locker_skills_title": "HABILIDADES",
 		"skill_ember": "Bola de brasa", "skill_blink": "Salto de llama", "skill_cleave": "Hachazo", "skill_roar": "Rugido",
 		"skill_wrench": "Llave bumerán", "skill_mine": "Mina de muelle", "skill_skull": "Calavera errante", "skill_pit": "Fosa de almas",
 		"skill_desc_ember": "Bola de fuego en línea recta: tira doblones al que toca.",
@@ -280,7 +280,7 @@ func _init() -> void:
 	strings.ca.merge({
 		"how": "Recull doblons · Encadena combos · Roba amb les teves habilitats",
 		"key_skill_1": "CLIC ESQ", "key_skill_2": "CLIC DRT", "key_skill_1_pad": "RB", "key_skill_2_pad": "LB",
-		"skills_title": "LES TEVES HABILITATS",
+		"skills_title": "LES TEVES HABILITATS", "locker_skills_title": "HABILITATS",
 		"skill_ember": "Bola de brasa", "skill_blink": "Salt de flama", "skill_cleave": "Destralada", "skill_roar": "Rugit",
 		"skill_wrench": "Clau bumerang", "skill_mine": "Mina de molla", "skill_skull": "Calavera errant", "skill_pit": "Fossa d'ànimes",
 		"skill_desc_ember": "Bola de foc en línia recta: fa caure doblons a qui toca.",
@@ -302,7 +302,7 @@ func _init() -> void:
 	strings.en.merge({
 		"how": "Collect coins · Chain combos · Steal with your skills",
 		"key_skill_1": "L-CLICK", "key_skill_2": "R-CLICK", "key_skill_1_pad": "RB", "key_skill_2_pad": "LB",
-		"skills_title": "YOUR SKILLS",
+		"skills_title": "YOUR SKILLS", "locker_skills_title": "SKILLS",
 		"skill_ember": "Ember Bolt", "skill_blink": "Flame Leap", "skill_cleave": "Cleave", "skill_roar": "Roar",
 		"skill_wrench": "Boomerang Wrench", "skill_mine": "Spring Mine", "skill_skull": "Wandering Skull", "skill_pit": "Soul Pit",
 		"skill_desc_ember": "A straight fireball: knocks coins off whoever it hits.",

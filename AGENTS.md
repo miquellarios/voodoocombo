@@ -15,7 +15,7 @@
 ## 1. Qué es
 
 Party game **multijugador en tiempo real** de 2 a 4 jugadores, con partidas cortas en una sola pantalla y en una arena votada por los jugadores.
-Cada jugador elige un personaje (muñecos vudú de fantasía: Brasa, Colmillo, Tuerca o Cripta) y recoge doblones en una de las 4 arenas con trampas, encadena combos y golpea con el dash para robar.
+Cada jugador elige un personaje (muñecos vudú de fantasía: Ember, Tusk, Sprocket o Hex) y recoge doblones en una de las 4 arenas con trampas, encadena combos y roba con las dos habilidades de su personaje, que se apuntan con el ratón (§4.2).
 
 Tiene tres modos (§4.6):
 - **VoodooCombo** (por defecto): gana quien tenga más doblones a los 90 s.
@@ -113,14 +113,20 @@ res://
   - bajo tus pies, un aro de tu color que late suavemente.
 - **Movimiento:** 275 px/s y radio de 22 px para recoger, golpear y separarse de otros jugadores. Choca con los obstáculos (§4.1) y con los bordes.
 - **Choques entre muñecos (fase 16):** si dos se chocan andando hacia el otro (a más de 180 px/s de acercamiento), rebotan 28 px en 0,12 s, sin perder doblones. Cada muñeco espera 0,7 s antes de poder rebotar otra vez.
-- **Dash:**
+- **Dash (fase 17):**
   - Dura 0,18 s a 3× la velocidad normal (unos 150 px) y tiene 1,2 s de espera.
-  - Si golpea a un rival, este:
-    - suelta el `25 %` de sus doblones (mínimo 3, máximo 12; con la corona, el `35 %`; con el Anillo activo, el `40 %`),
-    - queda aturdido 0,4 s,
-    - pierde su combo,
-    - queda invulnerable 1,5 s (parpadeando).
-  - **Choque de dashes:** si dos jugadores chocan los dos en dash, rebotan y nadie suelta nada.
+  - **Ya no golpea:** es solo para moverse y **esquivar**. Mientras dura, las habilidades no te dan (evento `near_miss`, medalla "Por los pelos").
+- **Habilidades (fase 17, `core/skill_rules.gd`):** cada personaje tiene dos, que se apuntan con el ratón (clic izquierdo = principal, clic derecho = secundaria; en el mando, RB/LB con el stick derecho).
+
+  | Personaje | Clic izquierdo | Clic derecho |
+  |---|---|---|
+  | Ember (mago) | **Bola de brasa:** proyectil recto, 640 px/s, alcance 560, espera 1,5 s | **Salto de llama:** salta hasta 210 px hacia la mira y quema a los de al lado, espera 6 s |
+  | Tusk (trol) | **Hachazo:** golpe en abanico delante (92 px, ±58°) que empuja, espera 1,15 s | **Rugido:** radio 150, empuja, frena y deshace proyectiles enemigos (no quita doblones), espera 7 s |
+  | Sprocket (gnomo) | **Llave bumerán:** va 380 px y vuelve; golpea a todos los que cruza y se trae los doblones que toca, espera 2,2 s | **Mina de muelle:** se arma en 0,6 s y explota al pasar un rival; máximo 2, espera 5,5 s |
+  | Hex (nigromante) | **Calavera errante:** proyectil que gira un poco hacia el rival y lo frena, espera 1,6 s | **Fosa de almas:** aviso de 0,6 s; atrapa 1 s y roba 2 doblones directos a cada uno, espera 7,5 s |
+
+  - Un golpe de habilidad quita una parte de los doblones (tabla `SkillRules.HITS`), más al líder (×1,4) y a quien lleva el Anillo (×1,6). Después hay 1,1 s de invulnerabilidad.
+  - Los proyectiles de brasa y calavera encienden los barriles.
 - **Doblones sueltos:** saltan en abanico a una distancia de 60-140 px. La víctima no puede recogerlos durante los primeros 0,6 s.
 
 ### 4.3 Doblones y combo
@@ -142,7 +148,7 @@ res://
 
 ### 4.4 Cofres y hechizos
 - **Cofres:**
-  - aparece uno cada 8 s en una casilla libre al azar, con un máximo de 2 a la vez;
+  - aparece uno cada 5 s en una casilla libre al azar, con un máximo de 3 a la vez (fase 17);
   - si no tienes hechizo, al tocarlo se tira una ruleta de 0,8 s y el hechizo resultante se guarda en tu única ranura **sin activarse**;
   - si ya tienes uno, o tienes uno de duración activo, pasas por encima del cofre sin abrirlo.
 - **Al guardarlo**, aparece 2 s una tarjeta encima de la ranura: icono, nombre, una frase y "Pulsa E".
@@ -156,23 +162,29 @@ res://
 | `magnet` | Imán de Mithril | Durante 5 s atrae los doblones en un radio de 220 px |
 | `boots` | Botas de Montaraz | Durante 4 s: velocidad x1,6 y espera del dash de 0,5 s |
 | `cloak` | Capa Élfica | Bloquea el siguiente golpe o hechizo. Dura 8 s como máximo |
-| `pin` | Alfiler Vudú | Proyectil a 700 px/s con 900 px de alcance hacia donde miras. Al impactar tiene el mismo efecto que un dash |
+| `pin` | Alfiler Vudú | Proyectil a 700 px/s con 900 px de alcance hacia la mira. Al impactar, el rival suelta el 25 % de sus doblones (mínimo 3, máximo 12) y queda aturdido 0,4 s |
 | `frost` | Nova de Escarcha | Congela 1,5 s a los rivales en un radio de 180 px |
 | `sheep` | Maldición Ovina | Va directa al líder (tarda 0,6 s en llegar). Durante 3 s el líder es una oveja: velocidad x0,6, no recoge y no hace dash |
 | `ring` | Anillo de Poder | Durante 6 s cada doblón vale +1. Si te golpean mientras lo llevas, sueltas el 40 % |
+| `bomb` | Bomba de Brea | Fase 17: se lanza a la mira en parábola y explota al caer (radio 110 px) |
+| `gold_rain` | Lluvia de Oro | Fase 17: caen 5 doblones a tu alrededor |
 
 - **Capa Élfica bloquea:** dash, alfiler, escarcha, oveja y trampas.
 - **Probabilidad de cada hechizo según tu posición** (%; con 2 jugadores solo existen las columnas "Primero" y "Último"):
 
 | Hechizo | Primero | En medio | Último |
 |---|---|---|---|
-| magnet | 30 | 20 | 15 |
-| boots | 25 | 20 | 15 |
-| cloak | 30 | 15 | 5 |
-| pin | 10 | 20 | 20 |
-| frost | 5 | 15 | 15 |
-| sheep | 0 | 7 | 20 |
-| ring | 0 | 3 | 10 |
+| magnet | 25 | 15 | 10 |
+| boots | 20 | 15 | 10 |
+| cloak | 25 | 12 | 5 |
+| pin | 10 | 15 | 15 |
+| frost | 5 | 12 | 12 |
+| sheep | 0 | 6 | 15 |
+| ring | 0 | 3 | 8 |
+| bomb | 10 | 12 | 12 |
+| gold_rain | 5 | 10 | 13 |
+
+(Tabla de la fase 17, la misma que `core/item_table.gd`. El alfiler sale hacia la mira.)
 
 ### 4.5 Partida (modo VoodooCombo; los otros modos, en §4.9 y §4.10)
 
@@ -237,6 +249,7 @@ Sin otros humanos, a partir de los 5 s se puede saltar con Espacio.
 - **Comportamiento:**
   - Van hacia el doblón o cofre más cercano, siempre dentro de la zona.
   - Si tienen un rival a menos de 120 px y el dash listo, hacen dash el 30 % de las veces.
+  - **Habilidades (fase 17):** piensan cada 0,7-1,4 s si les sirve alguna, con un error de puntería de 36 px. Los 4 primeros segundos no disparan. Contra personas solo disparan el 60 % de las veces y apuntan un 35 % peor (ajustado porque pegaban demasiado: una persona que no esquiva recibe unos 11 golpes por partida en vez de 18).
   - Guardan el hechizo y lo lanzan cuando les sirve.
   - Votan arena al azar en los primeros 3 s y lanzan algún emote en el lobby y el podio.
   - En Último en Pie y Codicia 2v2 siguen su propia lógica (§4.9 y §4.10).

@@ -497,3 +497,40 @@ Miquel pidió "más nítido, más pulido, más fluido, menos monedas y más dopa
 **Pruebas:** `run_tests.gd`, las 5 pruebas de escena de interfaz y `tools/test-network.sh` (voodoo ws, greed enet, survival ws) en verde; capturas a 1280×720 y 1920×1080.
 
 **Qué tienen que probar los humanos:** que el ritmo con menos monedas os guste (los números están en `GameConfig`: `STARTING_COINS`, `COIN_RESPAWN_*`, `COIN_CLUSTER_*`); que el "boing" de los choques no canse; y cómo suena todo con altavoces de verdad.
+
+## Registro de Claude (fase 17: habilidades, personajes 3D y entrega)
+
+Rama `fase-17-habilidades`. El detalle de lo que se hizo y por qué está en `docs/fase-17/ESTADO.md`. Aquí va el resumen para quien siga.
+
+**Jugabilidad (lo que pidió Miquel el 09/12: "no se disfruta, caos de monedas, que el dash no quite vida")**
+- Cada personaje tiene dos habilidades apuntadas con el ratón (`core/skill_rules.gd`). Los hechizos salen solo de los cofres.
+- El dash ya no golpea: sirve para moverse y esquivar.
+- Cofres cada 5 s (hasta 3) y dos hechizos nuevos: Bomba de Brea y Lluvia de Oro.
+- Monedas: un pequeño imán y los efectos grandes solo para las tuyas.
+
+**Personajes:**
+- En 3D con Blender por código (`tools/arte/personajes3d.py`, Cycles, 32 muestras), con las mismas hojas de 224×256 que antes.
+- Retratos del marcador sacados de las hojas con `tools/arte/retratos3d.py`.
+- Nombres en inglés: Ember, Tusk, Sprocket y Hex.
+
+**Bots:**
+- Pegaban demasiado. Ahora piensan cada 0,7-1,4 s y tienen 36 px de error. La calavera gira más despacio: 1,6 rad/s.
+- No disparan los 4 primeros segundos.
+- Contra personas solo disparan el 60 % de las veces y apuntan un 35 % peor.
+- Con `tests/fase17/human_probe.gd`, una persona que no esquiva pasa de 18,5 a 11 golpes por partida.
+
+**Pantallas:**
+- "TUS HABILIDADES" en la pantalla de carga y "HABILIDADES" en la taquilla, con icono, tecla y una frase.
+- Las fichas del marcador ya no pasan por encima del reloj al cambiar de lado: suben fuera de la pantalla y bajan en su sitio.
+
+**Pruebas:**
+- `run_tests.gd`, con las nuevas de habilidades:
+  - el dash no quita doblones;
+  - la bola de brasa golpea;
+  - la fosa roba 2;
+  - la llave trae la moneda;
+  - máximo 2 minas.
+- `tools/test-network.sh` (voodoo ws, greed enet, survival ws).
+- `tools/test-skills-network.sh` en ws y en enet: dos clientes reales se lanzan calavera, fosa, llave y minas por la red, y los proyectiles, minas, fosas y golpes llegan a los dos.
+
+**Sin hacer:** la reconexión automática (15f). No hay nada a medias en el código que haya que esconder: si se cae la conexión, se vuelve al menú como antes.
