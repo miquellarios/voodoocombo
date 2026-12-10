@@ -17,7 +17,11 @@ SIZE = 112
 FRAME = (224, 256)
 
 
-def head_crop(frame):
+# Encuadre por personaje: (centro vertical, lado del cuadrado), en fracciones de la altura del muñeco.
+CROPS = {"mago": (0.47, 0.62), "trol": (0.34, 0.66), "gnomo": (0.32, 0.72), "nigro": (0.5, 0.56)}
+
+
+def head_crop(frame, character="mago"):
     alpha = np.asarray(frame)[..., 3]
     ys, xs = np.where(alpha > 40)
     top, bottom = ys.min(), ys.max()
@@ -27,8 +31,9 @@ def head_crop(frame):
     band = alpha[top:head_bottom]
     cols = np.where(band.max(0) > 40)[0]
     cx = (cols.min() + cols.max()) / 2
-    side = height * 0.62
-    cy = top + height * 0.47
+    center, side_frac = CROPS.get(character, (0.47, 0.62))
+    side = height * side_frac
+    cy = top + height * center
     box = (int(cx - side / 2), int(cy - side / 2), int(cx + side / 2), int(cy + side / 2))
     return frame.crop(box)
 
@@ -69,7 +74,7 @@ def main():
                 print("falta", path)
                 continue
             frame = Image.open(path).convert("RGBA").crop((0, 0) + FRAME)
-            portrait(head_crop(frame), color).save(os.path.join(ui, f"retrato_{character}_{name}.png"))
+            portrait(head_crop(frame, character), color).save(os.path.join(ui, f"retrato_{character}_{name}.png"))
     print("retratos en", ui)
 
 

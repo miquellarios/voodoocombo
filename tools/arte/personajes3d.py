@@ -203,6 +203,10 @@ class Doll:
 
     def __init__(self, name):
         self.name = name
+        # Tamaño global y altura del salto de victoria (el mago es el más alto
+        # y con 1.0 / 0.32 el sombrero se salía del frame).
+        self.size = 1.0
+        self.win_jump = 0.32
         self.root = self.empty("raiz")
         self.body = self.empty("cuerpo", self.root)
         self.head = self.empty("cabeza", self.body, (0, 0, 1.05))
@@ -323,6 +327,8 @@ def build_mago(color):
     d.part("sphere", d.arm_l, (0.15, 0, 0.45), (0.1, 0.1, 0.1), (0, 0, 0), ember)
     d.part("torus", d.arm_l, (0.15, 0, 0.45), (0.13, 0.13, 0.13), (0, 0, 0), wood, minor=0.18)
     d.head_top = 2.38
+    d.size = 0.88
+    d.win_jump = 0.22
     return d
 
 
@@ -340,14 +346,17 @@ def build_trol(color):
     d.part("torus", d.body, (0, 0, 0.4), (0.47, 0.51, 0.5), (0, 0, 0), belt, minor=0.14)
     d.head.location = (0, 0, 0.98)
     d.part("sphere", d.head, (0.02, 0, 0.18), (0.48, 0.5, 0.42), (0, 0, 0), body)
-    d.button_eye(d.head, (0.42, 0.17, 0.28), 0.07, button, thread)
-    d.button_eye(d.head, (0.42, -0.17, 0.28), 0.07, button, thread)
+    d.button_eye(d.head, (0.44, 0.17, 0.27), 0.095, button, thread)
+    d.button_eye(d.head, (0.44, -0.17, 0.27), 0.095, button, thread)
     # Mandíbula ancha con colmillos hacia arriba y ceja marcada.
     d.part("sphere", d.head, (0.22, 0, -0.02), (0.34, 0.46, 0.2), (0, 0, 0), body)
+    # Boca oscura y colmillos que salen de la mandíbula hacia arriba (más abajo
+    # que los ojos para que no parezcan lágrimas).
+    mouth = mat_plain("boca", hexcol("2a1012"), rough=0.8)
+    d.part("sphere", d.head, (0.5, 0, -0.04), (0.06, 0.24, 0.035), (0, -10, 0), mouth)
     for y in (0.2, -0.2):
-        d.part("cone", d.head, (0.5, y, 0.12), (0.055, 0.055, 0.17), (0, -12, 0), bone, tip=0.0)
-    d.part("sphere", d.head, (0.38, 0, 0.4), (0.12, 0.38, 0.07), (0, 12, 0), body)
-    d.stitches_line(d.head, (0.52, -0.1, 0.02), (0.52, 0.1, 0.02), 4, thread, size=0.012)
+        d.part("cone", d.head, (0.53, y, 0.0), (0.06, 0.06, 0.12), (math.copysign(14, -y), -18, 0), bone, tip=0.0)
+    d.part("sphere", d.head, (0.36, 0, 0.45), (0.12, 0.38, 0.065), (0, 12, 0), body)
     # Orejas puntiagudas.
     for side in (1, -1):
         d.part("cone", d.head, (-0.02, side * 0.55, 0.28), (0.13, 0.1, 0.45), (side * 70, 0, 0), body, tip=0.0)
@@ -485,12 +494,16 @@ def pose(d, anim, frame, frames):
         d.arm_r.rotation_euler = Euler((math.radians(70), 0, 0))
     elif anim == "win":
         jump = max(0.0, math.sin(t * math.tau))
-        d.root.location = (0, 0, 0.32 * jump)
+        d.root.location = (0, 0, d.win_jump * jump)
         d.root.scale = (1.0, 1.0, 1.0 + 0.05 * jump - 0.06 * (1 - jump))
         d.root.rotation_euler = Euler((0, 0, math.radians(YAW + 18 * s)))
         d.arm_l.rotation_euler = Euler((math.radians(-150 - 15 * c), 0, 0))
         d.arm_r.rotation_euler = Euler((math.radians(150 + 15 * c), 0, 0))
         d.head.rotation_euler = Euler((0, math.radians(-10), 0))
+    k = d.size
+    if k != 1.0:
+        sx, sy, sz = d.root.scale
+        d.root.scale = (sx * k, sy * k, sz * k)
 
 
 # ---------------------------------------------------------------- render
@@ -581,6 +594,8 @@ def main():
     parser.add_argument("--sheets")
     parser.add_argument("--only", default="")
     parser.add_argument("--samples", type=int, default=48)
+    parser.add_argument("--skip-existing", action="store_true",
+                        help="no repite las hojas y retratos que ya existen")
     args = parser.parse_args(argv)
     global SAMPLES
     SAMPLES = args.samples
@@ -593,8 +608,13 @@ def main():
         characters = [c for c in CHARACTERS if not args.only or c in args.only.split(",")]
         for character in characters:
             for color_key in COLORS:
+                done = os.path.join(args.sheets, f"{character}_{color_key}.png")
+                if args.skip_existing and os.path.exists(done):
+                    continue
                 render_sheet(character, color_key, args.sheets, tmp_dir)
-            render_portrait(character, args.sheets, tmp_dir)
+            done = os.path.join(args.sheets, f"portrait_{character}.png")
+            if not (args.skip_existing and os.path.exists(done)):
+                render_portrait(character, args.sheets, tmp_dir)
         print("hojas en", args.sheets)
 
 
