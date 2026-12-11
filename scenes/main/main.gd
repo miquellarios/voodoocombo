@@ -2594,6 +2594,7 @@ func _draw() -> void:
 		_draw_strip_frame(CHEST_TEXTURE, opened_size, opening_frame, chest.pos, float(opened_meta.get("scale", 0.5)), int(opened_meta.get("frames", 6)))
 	_draw_skill_zones()
 	var name_rects: Array[Rect2] = []
+	var name_draws: Array[Dictionary] = []
 	for i in range(players.size()):
 		if bool(players[i].get("disconnected", false)): continue
 		var player: Dictionary = players[i]
@@ -2682,8 +2683,8 @@ func _draw() -> void:
 				name_rect.position.y -= GameConfig.PLAYER_NAME_FONT_SIZE + 3.0
 				name_position.y -= GameConfig.PLAYER_NAME_FONT_SIZE + 3.0
 			name_rects.append(name_rect)
-			draw_string_outline(name_font, name_position, String(player.name), HORIZONTAL_ALIGNMENT_CENTER, GameConfig.PLAYER_NAME_WIDTH, GameConfig.PLAYER_NAME_FONT_SIZE, GameConfig.PLAYER_NAME_OUTLINE_SIZE, GameConfig.PLAYER_NAME_OUTLINE_COLOR)
-			draw_string(name_font, name_position, String(player.name), HORIZONTAL_ALIGNMENT_CENTER, GameConfig.PLAYER_NAME_WIDTH, GameConfig.PLAYER_NAME_FONT_SIZE, name_color)
+			# Se dibujan al final, por encima de todos los muñecos (si no, el siguiente muñeco tapaba el nombre).
+			name_draws.append({"font": name_font, "pos": name_position, "text": String(player.name), "color": name_color})
 		if i == local_player:
 			var arrow_center: Vector2 = pos + Vector2(0.0, _head_top(player) - GameConfig.PLAYER_ARROW_NAME_GAP - (GameConfig.PLAYER_CROWN_SIZE.y if i == _leader_index() and mode == "voodoo" else 0.0))
 			draw_colored_polygon(PackedVector2Array([arrow_center + Vector2(-GameConfig.PLAYER_ARROW_HALF_WIDTH, -GameConfig.PLAYER_ARROW_HEAD_HEIGHT), arrow_center + Vector2(GameConfig.PLAYER_ARROW_HALF_WIDTH, -GameConfig.PLAYER_ARROW_HEAD_HEIGHT), arrow_center + Vector2(0.0, GameConfig.PLAYER_ARROW_TIP_LENGTH)]), name_color)
@@ -2704,6 +2705,9 @@ func _draw() -> void:
 			var crown_bob := 0.0 if Settings.reduce_motion else sin(elapsed * 4.0) * GameConfig.PLAYER_CROWN_BOB
 			var crown_rect := Rect2(pos + Vector2(-GameConfig.PLAYER_CROWN_SIZE.x * 0.5, _head_top(player) - GameConfig.PLAYER_CROWN_SIZE.y + GameConfig.PLAYER_CROWN_SINK + crown_bob), GameConfig.PLAYER_CROWN_SIZE)
 			draw_texture_rect(CROWN_TEXTURE, crown_rect, false)
+	for name_draw in name_draws:
+		draw_string_outline(name_draw.font, name_draw.pos, name_draw.text, HORIZONTAL_ALIGNMENT_CENTER, GameConfig.PLAYER_NAME_WIDTH, GameConfig.PLAYER_NAME_FONT_SIZE, GameConfig.PLAYER_NAME_OUTLINE_SIZE, GameConfig.PLAYER_NAME_OUTLINE_COLOR)
+		draw_string(name_draw.font, name_draw.pos, name_draw.text, HORIZONTAL_ALIGNMENT_CENTER, GameConfig.PLAYER_NAME_WIDTH, GameConfig.PLAYER_NAME_FONT_SIZE, name_draw.color)
 	_draw_world_stars()
 	_draw_skill_shots()
 	_draw_skill_fx()
