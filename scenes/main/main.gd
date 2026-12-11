@@ -134,6 +134,9 @@ var nick_dialog_returns_to_characters := false
 var player_name_font: Font
 var menu_dolls: Array[TextureRect] = []
 var player_facing := {}
+var respawn_rings: Array[Dictionary] = []
+var kill_feed_layer: Control = null
+var heart_lost_at := {}
 var fps_layer: CanvasLayer = null
 var taunt_pop_times := {}
 var match_sheets := {}
@@ -447,6 +450,10 @@ func _process(delta: float) -> void:
 	if state in ["playing", "countdown"]: _update_world_fx(delta)
 	if state == "playing":
 		_update_dash_trails(delta)
+		for ring_index in range(respawn_rings.size() - 1, -1, -1):
+			respawn_rings[ring_index].time = float(respawn_rings[ring_index].time) + delta
+			if float(respawn_rings[ring_index].time) >= 0.6: respawn_rings.remove_at(ring_index)
+		_update_death_overlay()
 		_update_spell_effects(delta)
 		spell_notice_time = maxf(0.0, spell_notice_time - delta)
 	if state == "countdown":
@@ -694,6 +701,7 @@ func _handle_events(events: Array) -> void:
 					taunt_pop_times[int(event.player)] = Time.get_ticks_msec()
 					Fx.pop(I18n.t("bot_taunt"), Vector2(event.pos) + OFFSET + Vector2(0, -108), Color("efe7da"))  # por encima del nombre
 			"player_hit":
+				heart_lost_at[int(event.victim)] = elapsed
 				Sfx.play("hit", randf_range(0.92, 1.08), 1.0 if int(event.victim) == local_player or int(event.attacker) == local_player else 0.5)
 			"deposit":
 				if int(event.team) >= 0 and int(event.team) < team_scores.size(): team_scores[int(event.team)] += int(event.value)
@@ -708,6 +716,28 @@ func _handle_events(events: Array) -> void:
 				Fx.pop(I18n.t("objective_" + mode),Vector2(640,230),GameConfig.EMBER)
 			"eliminated":
 				Fx.sparks(event.pos + OFFSET, GameConfig.BONE_TEXT, 24)
+			# Fase 19: muertes y vuelta a la partida.
+			"player_killed":
+				var victim := int(event.victim)
+				var killer := int(event.attacker)
+				var at: Vector2 = Vector2(event.pos) + OFFSET
+				Fx.sparks(at, GameConfig.HEART_COLOR, 30)
+				_emit_stars(Vector2(event.pos) + Vector2(0, -20), 8, 1.4)
+				_emit_dust(Vector2(event.pos), Vector2.UP, 12, 140.0)
+				Fx.pop(I18n.t("ko"), at + Vector2(0, -70), GameConfig.HEART_COLOR)
+				Sfx.play("thud", 0.7, 1.0 if victim == local_player or killer == local_player else 0.5)
+				if victim == local_player or killer == local_player:
+					if not Settings.reduce_motion:
+						Fx.hitstop = GameConfig.KILL_HITSTOP
+						Fx.shake.emit(10.0)
+					Fx.vibrate(1.0)
+				_show_kill_feed(killer, victim, int(event.get("coins", 0)))
+			"respawned":
+				var spawn_at: Vector2 = Vector2(event.pos)
+				_emit_dust(spawn_at, Vector2.UP, 10, 90.0)
+				Fx.sparks(spawn_at + OFFSET, players[int(event.player)].color if int(event.player) < players.size() else GameConfig.BONE_TEXT, 18)
+				respawn_rings.append({"pos": spawn_at, "time": 0.0, "color": players[int(event.player)].color if int(event.player) < players.size() else GameConfig.BONE_TEXT})
+				if int(event.player) == local_player: Sfx.play_tone(660, 0.12)
 			"challenge":
 				if int(event.player) == local_player:
 					Fx.pop(I18n.t("challenge_done") + " · " + I18n.t("challenge_" + str(event.challenge)), Vector2(640,170),GameConfig.EMBER)
@@ -2606,7 +2636,7 @@ func _draw() -> void:
 	_draw_world_dust()
 	# Sombras de los muñecos: los asientan en el suelo.
 	for shadow_player in players:
-		if bool(shadow_player.get("disconnected", false)): continue
+		if bool(shadow_player.get("disconnected", false)) or float(shadow_player.get("dead_left", 0.0)) > 0.0: continue
 		var shadow_alpha := GameConfig.PLAYER_SHADOW_ALPHA * (0.35 if bool(shadow_player.get("ghost", false)) else 1.0)
 		var shadow_rect := Rect2(Vector2(shadow_player.pos) + GameConfig.PLAYER_SHADOW_RECT.position, GameConfig.PLAYER_SHADOW_RECT.size)
 		draw_texture_rect(COIN_SHADOW_TEXTURE, shadow_rect, false, Color(1, 1, 1, shadow_alpha))
@@ -2644,11 +2674,19 @@ func _draw() -> void:
 		var opening_frame := 1 + mini(4, floori(progress * 5.0))
 		_draw_strip_frame(CHEST_TEXTURE, opened_size, opening_frame, chest.pos, float(opened_meta.get("scale", 0.5)), int(opened_meta.get("frames", 6)))
 	_draw_skill_zones()
+	_draw_respawn_rings()
 	var name_rects: Array[Rect2] = []
 	var name_draws: Array[Dictionary] = []
+	var heart_draws: Array[Dictionary] = []
 	for i in range(players.size()):
 		if bool(players[i].get("disconnected", false)): continue
 		var player: Dictionary = players[i]
+		# Fase 19: muerto, en vez del muñeco se ve su lápida con la cuenta atrás para volver.
+		if float(player.get("dead_left", 0.0)) > 0.0:
+			_draw_dead_marker(i, player)
+			continue
+		var hearts_lift := GameConfig.HEART_ROW_HEIGHT if mode != "survival" else 0.0
+		if mode != "survival": heart_draws.append({"pos": Vector2(player.pos) + Vector2(0.0, _head_top(player) - GameConfig.HEART_ROW_GAP), "hp": int(player.get("hp", GameConfig.PLAYER_HEARTS)), "player": i})
 		if player.invuln > 0.0 and floori(float(Time.get_ticks_msec()) / 90.0) % 2 == 0: continue
 		var pos: Vector2 = player.pos
 		if SpellRules.is_active(player, "magnet"):
@@ -2729,7 +2767,7 @@ func _draw() -> void:
 			# El nombre no se sale de la pantalla ni se mete debajo del marcador.
 			var name_text_width := name_font.get_string_size(String(player.name), HORIZONTAL_ALIGNMENT_LEFT, -1, GameConfig.PLAYER_NAME_FONT_SIZE).x
 			var name_center_x := clampf(pos.x, GameConfig.PLAYER_NAME_SCREEN_MARGIN + name_text_width * 0.5 - OFFSET.x, 1280.0 - GameConfig.PLAYER_NAME_SCREEN_MARGIN - name_text_width * 0.5 - OFFSET.x)
-			var name_y := pos.y + _head_top(player) - GameConfig.PLAYER_NAME_HEAD_GAP - (GameConfig.PLAYER_CROWN_SIZE.y if i == _leader_index() and mode == "voodoo" else 0.0)
+			var name_y := pos.y + _head_top(player) - hearts_lift - GameConfig.PLAYER_NAME_HEAD_GAP - (GameConfig.PLAYER_CROWN_SIZE.y if i == _leader_index() and mode == "voodoo" else 0.0)
 			if OFFSET.y + name_y < GameConfig.PLAYER_NAME_MIN_SCREEN_Y: name_y = pos.y + GameConfig.PLAYER_NAME_BELOW_Y
 			var name_position := Vector2(name_center_x - GameConfig.PLAYER_NAME_WIDTH * 0.5, name_y)
 			# Pulido: si dos nombres se pisan (muñecos juntos), el segundo sube una línea.
@@ -2745,7 +2783,7 @@ func _draw() -> void:
 			# Se dibujan al final, por encima de todos los muñecos (si no, el siguiente muñeco tapaba el nombre).
 			name_draws.append({"font": name_font, "pos": name_position, "text": String(player.name), "color": name_color})
 		if i == local_player:
-			var arrow_center: Vector2 = pos + Vector2(0.0, _head_top(player) - GameConfig.PLAYER_ARROW_NAME_GAP - (GameConfig.PLAYER_CROWN_SIZE.y if i == _leader_index() and mode == "voodoo" else 0.0))
+			var arrow_center: Vector2 = pos + Vector2(0.0, _head_top(player) - hearts_lift - GameConfig.PLAYER_ARROW_NAME_GAP - (GameConfig.PLAYER_CROWN_SIZE.y if i == _leader_index() and mode == "voodoo" else 0.0))
 			draw_colored_polygon(PackedVector2Array([arrow_center + Vector2(-GameConfig.PLAYER_ARROW_HALF_WIDTH, -GameConfig.PLAYER_ARROW_HEAD_HEIGHT), arrow_center + Vector2(GameConfig.PLAYER_ARROW_HALF_WIDTH, -GameConfig.PLAYER_ARROW_HEAD_HEIGHT), arrow_center + Vector2(0.0, GameConfig.PLAYER_ARROW_TIP_LENGTH)]), name_color)
 			var aura_center: Vector2 = pos + Vector2(0.0, GameConfig.PLAYER_AURA_CENTER_Y)
 			var aura_alpha := GameConfig.PLAYER_AURA_REDUCED_ALPHA if Settings.reduce_motion else (GameConfig.PLAYER_AURA_MIN_ALPHA + GameConfig.PLAYER_AURA_ALPHA_RANGE * (sin(elapsed * GameConfig.PLAYER_AURA_PULSE_SPEED) * 0.5 + 0.5))
@@ -2762,11 +2800,12 @@ func _draw() -> void:
 			draw_string(floating_coin_font if floating_coin_font != null else ThemeDB.fallback_font, badge_text_position, "x%d" % Scoring.multiplier(player.combo), HORIZONTAL_ALIGNMENT_CENTER, badge_text_width, GameConfig.COMBO_BADGE_TEXT_SIZE, GameConfig.BONE_TEXT)
 		if i == _leader_index() and mode == "voodoo":
 			var crown_bob := 0.0 if Settings.reduce_motion else sin(elapsed * 4.0) * GameConfig.PLAYER_CROWN_BOB
-			var crown_rect := Rect2(pos + Vector2(-GameConfig.PLAYER_CROWN_SIZE.x * 0.5, _head_top(player) - GameConfig.PLAYER_CROWN_SIZE.y + GameConfig.PLAYER_CROWN_SINK + crown_bob), GameConfig.PLAYER_CROWN_SIZE)
+			var crown_rect := Rect2(pos + Vector2(-GameConfig.PLAYER_CROWN_SIZE.x * 0.5, _head_top(player) - hearts_lift - GameConfig.PLAYER_CROWN_SIZE.y + GameConfig.PLAYER_CROWN_SINK + crown_bob), GameConfig.PLAYER_CROWN_SIZE)
 			draw_texture_rect(CROWN_TEXTURE, crown_rect, false)
 	for name_draw in name_draws:
 		draw_string_outline(name_draw.font, name_draw.pos, name_draw.text, HORIZONTAL_ALIGNMENT_CENTER, GameConfig.PLAYER_NAME_WIDTH, GameConfig.PLAYER_NAME_FONT_SIZE, GameConfig.PLAYER_NAME_OUTLINE_SIZE, GameConfig.PLAYER_NAME_OUTLINE_COLOR)
 		draw_string(name_draw.font, name_draw.pos, name_draw.text, HORIZONTAL_ALIGNMENT_CENTER, GameConfig.PLAYER_NAME_WIDTH, GameConfig.PLAYER_NAME_FONT_SIZE, name_draw.color)
+	for heart_draw in heart_draws: _draw_heart_row(heart_draw.pos, int(heart_draw.hp), int(heart_draw.player))
 	_draw_world_stars()
 	_draw_skill_shots()
 	_draw_skill_fx()
@@ -2969,6 +3008,152 @@ func _tile_rect(tile: Variant) -> Rect2:
 	if values.size() < 4:
 		return Rect2()
 	return Rect2(Vector2(float(values[0]), float(values[1])), Vector2(float(values[2]), float(values[3])))
+
+## Fase 19: si te eliminan, la pantalla se oscurece un poco y sale cuándo vuelves.
+func _update_death_overlay() -> void:
+	if hud_root == null or not is_instance_valid(hud_root): return
+	var overlay := hud_root.get_node_or_null("DeathOverlay") as Control
+	var dead := local_player < players.size() and float(players[local_player].get("dead_left", 0.0)) > 0.0
+	if not dead:
+		if overlay != null: overlay.visible = false
+		return
+	if overlay == null:
+		overlay = Control.new()
+		overlay.name = "DeathOverlay"
+		overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var dim := ColorRect.new()
+		dim.color = Color(0.03, 0.01, 0.06, 0.35)
+		dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		overlay.add_child(dim)
+		var title := Label.new()
+		title.name = "Title"
+		title.position = Vector2(0, 270)
+		title.size = Vector2(1280, 60)
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		title.add_theme_font_override("font", ThemeBuilder.title_font(40))
+		title.add_theme_font_size_override("font_size", 40)
+		title.add_theme_color_override("font_color", GameConfig.HEART_COLOR)
+		title.add_theme_constant_override("outline_size", 8)
+		title.add_theme_color_override("font_outline_color", Color("0b0710"))
+		overlay.add_child(title)
+		var count := Label.new()
+		count.name = "Count"
+		count.position = Vector2(0, 330)
+		count.size = Vector2(1280, 50)
+		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		count.add_theme_font_override("font", ThemeBuilder.font("Oswald-Bold.woff2"))
+		count.add_theme_font_size_override("font_size", 30)
+		count.add_theme_color_override("font_color", GameConfig.BONE_TEXT)
+		count.add_theme_constant_override("outline_size", 6)
+		count.add_theme_color_override("font_outline_color", Color("0b0710"))
+		overlay.add_child(count)
+		hud_root.add_child(overlay)
+	overlay.visible = true
+	(overlay.get_node("Title") as Label).text = I18n.t("you_died")
+	(overlay.get_node("Count") as Label).text = I18n.t("respawn_in") % ceili(float(players[local_player].dead_left))
+
+## Aviso arriba de quién ha eliminado a quién (como mucho 3 a la vez; se van solos).
+func _show_kill_feed(killer: int, victim: int, coins_lost: int) -> void:
+	if hud_root == null or not is_instance_valid(hud_root) or victim >= players.size(): return
+	if kill_feed_layer == null or not is_instance_valid(kill_feed_layer):
+		kill_feed_layer = VBoxContainer.new()
+		kill_feed_layer.position = Vector2(440, 64)
+		kill_feed_layer.size = Vector2(400, 90)
+		kill_feed_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		kill_feed_layer.add_theme_constant_override("separation", 2)
+		hud_root.add_child(kill_feed_layer)
+	while kill_feed_layer.get_child_count() >= 3: kill_feed_layer.get_child(0).free()
+	var line := RichTextLabel.new()
+	line.bbcode_enabled = true
+	line.fit_content = true
+	line.scroll_active = false
+	line.autowrap_mode = TextServer.AUTOWRAP_OFF
+	line.custom_minimum_size = Vector2(400, 24)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_theme_font_override("normal_font", ThemeBuilder.font("Oswald-Bold.woff2"))
+	line.add_theme_font_size_override("normal_font_size", 17)
+	line.add_theme_constant_override("outline_size", 5)
+	line.add_theme_color_override("font_outline_color", Color("0b0710"))
+	var victim_text := "[color=#%s]%s[/color]" % [Color(players[victim].color).to_html(false), String(players[victim].name)]
+	var text := ""
+	if killer >= 0 and killer < players.size():
+		var killer_text := "[color=#%s]%s[/color]" % [Color(players[killer].color).to_html(false), String(players[killer].name)]
+		text = I18n.t("kill_feed") % [killer_text, victim_text]
+	else:
+		text = I18n.t("kill_feed_self") % victim_text
+	if coins_lost > 0: text += "  [color=#ffc94d]−%d[/color]" % coins_lost
+	line.text = "[center]%s[/center]" % text
+	kill_feed_layer.add_child(line)
+	var tween := line.create_tween()
+	tween.tween_interval(GameConfig.KILL_FEED_SECONDS)
+	tween.tween_property(line, "modulate:a", 0.0, 0.4)
+	tween.tween_callback(line.queue_free)
+
+func _draw_respawn_rings() -> void:
+	for ring in respawn_rings:
+		var t := float(ring.time) / 0.6
+		draw_arc(Vector2(ring.pos) + Vector2(0, 20), lerpf(10.0, 60.0, t), 0.0, TAU, 40, Color(ring.color, 1.0 - t), 4.0 * (1.0 - t) + 1.0, true)
+		draw_circle(Vector2(ring.pos) + Vector2(0, -10), lerpf(30.0, 4.0, t), Color(1, 1, 1, 0.35 * (1.0 - t)))
+
+# ---------------------------------------------------------------------------------------------
+# Fase 19: corazones, lápida al morir y efecto al volver.
+# ---------------------------------------------------------------------------------------------
+var _heart_shape := PackedVector2Array()
+
+func _heart_points() -> PackedVector2Array:
+	if _heart_shape.is_empty():
+		for step in 24:
+			var t := TAU * step / 24.0
+			var x := 16.0 * pow(sin(t), 3)
+			var y := -(13.0 * cos(t) - 5.0 * cos(2.0 * t) - 2.0 * cos(3.0 * t) - cos(4.0 * t))
+			_heart_shape.append(Vector2(x, y + 1.5) / 17.0)
+	return _heart_shape
+
+func _draw_heart(center: Vector2, size: float, filled: bool, pulse: float = 0.0) -> void:
+	var points := PackedVector2Array()
+	var scale_now := size * (1.0 + pulse)
+	for point in _heart_points(): points.append(center + point * scale_now)
+	var outline := PackedVector2Array()
+	for point in _heart_points(): outline.append(center + point * (scale_now + 2.2))
+	draw_colored_polygon(outline, Color("0b0710", 0.92))
+	draw_colored_polygon(points, GameConfig.HEART_COLOR if filled else Color("3a2c48"))
+	if filled: draw_circle(center + Vector2(-0.32, -0.38) * scale_now, scale_now * 0.16, Color(1, 1, 1, 0.55))
+
+func _draw_heart_row(center: Vector2, hp: int, player_index: int) -> void:
+	var count := GameConfig.PLAYER_HEARTS
+	var spacing := GameConfig.HEART_SIZE * 2.3
+	var lost_at := float(heart_lost_at.get(player_index, -10.0))
+	for heart in count:
+		var heart_center := center + Vector2((heart - (count - 1) * 0.5) * spacing, 0.0)
+		# El corazón que se acaba de perder da un saltito antes de vaciarse.
+		var pulse := 0.0
+		if heart == hp and elapsed - lost_at < 0.35 and not Settings.reduce_motion: pulse = sin((elapsed - lost_at) / 0.35 * PI) * 0.6
+		_draw_heart(heart_center, GameConfig.HEART_SIZE, heart < hp, pulse)
+
+func _draw_dead_marker(index: int, player: Dictionary) -> void:
+	var pos: Vector2 = player.pos
+	var left := float(player.get("dead_left", 0.0))
+	var progress := 1.0 - left / GameConfig.RESPAWN_SECONDS
+	var color: Color = player.color
+	# Lápida pequeña con la forma del jugador, y un anillo que se llena hasta que vuelve.
+	var stone := Rect2(pos + Vector2(-14, -30), Vector2(28, 32))
+	draw_rect(Rect2(pos + Vector2(-16, 0), Vector2(32, 6)), Color("0b0710", 0.6))
+	draw_rect(stone, Color("4a3f5c"))
+	draw_circle(pos + Vector2(0, -30), 14.0, Color("4a3f5c"))
+	draw_rect(Rect2(stone.position + Vector2(3, 3), Vector2(22, 26)), Color("5c4f70"))
+	draw_circle(pos + Vector2(0, -29), 11.0, Color("5c4f70"))
+	draw_string(ThemeDB.fallback_font, pos + Vector2(-6, -12), String(player.shape), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(color, 0.9))
+	draw_arc(pos + Vector2(0, -14), 30.0, -PI / 2, -PI / 2 + TAU * progress, 40, Color(color, 0.85), 3.0, true)
+	var font: Font = floating_coin_font if floating_coin_font != null else ThemeDB.fallback_font
+	var number := str(ceili(left))
+	draw_string_outline(font, pos + Vector2(-20, -52), number, HORIZONTAL_ALIGNMENT_CENTER, 40, 22, 5, Color("0b0710"))
+	draw_string(font, pos + Vector2(-20, -52), number, HORIZONTAL_ALIGNMENT_CENTER, 40, 22, GameConfig.BONE_TEXT)
+	# Un alma que sube de la lápida.
+	if not Settings.reduce_motion:
+		var soul_y := -40.0 - fposmod(elapsed * 30.0 + index * 11.0, 40.0)
+		draw_circle(pos + Vector2(sin(elapsed * 3.0 + index) * 6.0, soul_y), 4.0, Color(color, 0.5 * (1.0 + soul_y / 80.0)))
 
 func _ghost_position(hazard: Dictionary) -> Vector2:
 	var raw_path: Array = hazard.get("path", [])

@@ -353,15 +353,29 @@ func _test_skills() -> void:
 	ember_sim._use_skill(0, 0)
 	_check(ember_sim.skill_shots.size() == 1, "ember ball is a real projectile")
 	for _frame in 20: ember_sim._update_skill_shots(1.0 / 30.0)
-	_check(int(ember_sim.players[1].coins) < 10, "ember ball hits and drops coins")
+	_check(int(ember_sim.players[1].hp) == GameConfig.PLAYER_HEARTS - 1 and int(ember_sim.players[1].coins) == 10, "ember ball hits and takes one heart (fase 19)")
 
-	# La fosa del nigromante roba 2 doblones directos.
+	# Fase 19: la fosa quita un corazón y deja atrapado.
 	var pit_sim := _skill_sim("nigro", "gnomo")
 	pit_sim.players[1].pos = Vector2(300.0, 200.0)
 	pit_sim.players[0].aim = Vector2(300.0, 200.0)
 	pit_sim._use_skill(0, 1)
 	pit_sim._update_skill_zones(SkillRules.PIT_WARN_SECONDS + 0.01)
-	_check(int(pit_sim.players[1].coins) == 10 - SkillRules.PIT_STEAL and int(pit_sim.players[0].coins) == 10 + SkillRules.PIT_STEAL, "soul pit steals 2 coins straight to the necromancer")
+	_check(int(pit_sim.players[1].hp) == GameConfig.PLAYER_HEARTS - 1 and float(pit_sim.players[1].rooted_left) > 0.0, "soul pit takes a heart and roots")
+
+	# Fase 19: tres golpes y mueres, sueltas los doblones, la baja da puntos y vuelves a los 3 s.
+	var kill_sim := _skill_sim("mago", "trol")
+	for hit in GameConfig.PLAYER_HEARTS:
+		kill_sim.players[1].invuln = 0.0
+		kill_sim._apply_hit(1, 0, 0.0, 0, 0, 0.0, "skill_ember")
+	_check(bool(kill_sim.players[1].ghost) and int(kill_sim.players[1].coins) == 0, "three hits kill and the victim drops every coin")
+	_check(int(kill_sim.players[0].kills) == 1 and int(kill_sim.players[0].score) == 10 + GameConfig.KILL_POINTS, "a kill gives KILL_POINTS")
+	var dropped_value := 0
+	for coin in kill_sim.coins: dropped_value += int(coin.get("value", 0))
+	_check(dropped_value == 10 and kill_sim.coins.size() <= GameConfig.DEATH_DROP_MAX_COINS, "the dropped coins are worth exactly what the victim carried")
+	var idle: Array[Dictionary] = [{}, {}]
+	for _frame in int(GameConfig.RESPAWN_SECONDS * 30.0) + 2: kill_sim.step(1.0 / 30.0, idle)
+	_check(not bool(kill_sim.players[1].ghost) and int(kill_sim.players[1].hp) == GameConfig.PLAYER_HEARTS, "the victim respawns with full hearts")
 
 	# La llave del gnomo vuelve y trae los doblones que ha tocado.
 	var wrench_sim := _skill_sim("gnomo", "trol")

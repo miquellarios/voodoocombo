@@ -92,6 +92,10 @@ func _init() -> void:
 	strings.es.merge({"name_placeholder": "Tu nombre"}, true)
 	strings.ca.merge({"name_placeholder": "El teu nom"}, true)
 	strings.en.merge({"name_placeholder": "Your name"}, true)
+	# Fase 19: muertes.
+	strings.es.merge({"ko": "¡KO!", "kill_feed": "%s eliminó a %s", "kill_feed_self": "%s cayó", "you_died": "TE HAN ELIMINADO", "respawn_in": "Vuelves en %d", "zone_hurt": "¡La niebla quema!"}, true)
+	strings.ca.merge({"ko": "KO!", "kill_feed": "%s ha eliminat %s", "kill_feed_self": "%s ha caigut", "you_died": "T'HAN ELIMINAT", "respawn_in": "Tornes en %d", "zone_hurt": "La boira crema!"}, true)
+	strings.en.merge({"ko": "KO!", "kill_feed": "%s took out %s", "kill_feed_self": "%s fell", "you_died": "YOU WERE TAKEN OUT", "respawn_in": "Back in %d", "zone_hurt": "The fog burns!"}, true)
 	# Fase 18b: lo que dice el bot que va muy por delante cuando se para a bailar.
 	strings.es.merge({"bot_taunt": "¡Olé!"}, true)
 	strings.ca.merge({"bot_taunt": "Olé!"}, true)
@@ -330,6 +334,63 @@ func _init() -> void:
 		"loading_controls": "WASD move · L / R click skills · Space dodge · E spell",
 		"loading_tip_7": "The dash no longer hits: use it to dodge, you can't be hit while dashing.",
 		"loading_tip_10": "Aim with the mouse: skills fly towards the reticle.",
+	}, true)
+
+	# Fase 19: tres corazones. Los golpes quitan vida; al morir sueltas los doblones y vuelves a los 3 s.
+	strings.es.merge({
+		"how": "Recoge doblones · Pelea con tus habilidades · Elimina para robarlo todo",
+		"rules_voodoo": "3 corazones\nElimina y roba sus doblones\nGana con más puntos",
+		"skill_desc_ember": "Bola de fuego en línea recta: quita un corazón al que toca.",
+		"skill_desc_blink": "Saltas a donde apuntas y quemas al que esté al lado.",
+		"skill_desc_cleave": "Golpe en abanico delante de ti: quita un corazón a todos.",
+		"skill_desc_wrench": "Va y vuelve: golpea a todos los que cruza y te trae los doblones del suelo.",
+		"skill_desc_skull": "Persigue un poco al rival, le quita un corazón y lo frena.",
+		"skill_desc_pit": "Abre una fosa: atrapa a los de dentro y les quita un corazón.",
+		"loading_trap_raices": "Raíces · avisan, atrapan y quitan un corazón.",
+		"loading_trap_pinchos": "Pinchos · avisan antes de subir; quitan un corazón.",
+		"loading_trap_fantasma": "Fantasma · aturde y quita un corazón.",
+		"loading_trap_vapor": "Vapor · avisa, empuja y quita un corazón.",
+		"loading_trap_barril": "Barril · explota tras un dash; quita un corazón.",
+		"loading_trap_rayo": "Rayo · evita el haz; quita un corazón.",
+		"loading_tip_2": "Tienes 3 corazones. Al perderlos sueltas todos tus doblones y vuelves a los 3 s.",
+		"loading_tip_3": "Cada eliminación vale 5 puntos y te deja sus doblones en el suelo.",
+		"loading_tip_6": "Fuera de la zona la niebla quema: un corazón cada 2,5 s.",
+	}, true)
+	strings.ca.merge({
+		"how": "Recull doblons · Lluita amb les habilitats · Elimina per robar-ho tot",
+		"rules_voodoo": "3 cors\nElimina i roba els seus doblons\nGuanya amb més punts",
+		"skill_desc_ember": "Bola de foc en línia recta: treu un cor a qui toca.",
+		"skill_desc_cleave": "Cop en ventall davant teu: treu un cor a tothom.",
+		"skill_desc_wrench": "Va i torna: colpeja tothom que creua i et porta els doblons de terra.",
+		"skill_desc_skull": "Persegueix una mica el rival, li treu un cor i el frena.",
+		"skill_desc_pit": "Obre una fossa: atrapa els de dins i els treu un cor.",
+		"loading_trap_raices": "Arrels · avisen, atrapen i treuen un cor.",
+		"loading_trap_pinchos": "Punxes · avisen abans de pujar; treuen un cor.",
+		"loading_trap_fantasma": "Fantasma · atordeix i treu un cor.",
+		"loading_trap_vapor": "Vapor · avisa, empeny i treu un cor.",
+		"loading_trap_barril": "Barril · explota després d'un dash; treu un cor.",
+		"loading_trap_rayo": "Llamp · evita el feix; treu un cor.",
+		"loading_tip_2": "Tens 3 cors. Si els perds deixes anar els doblons i tornes als 3 s.",
+		"loading_tip_3": "Cada eliminació val 5 punts i et deixa els seus doblons a terra.",
+		"loading_tip_6": "Fora de la zona la boira crema: un cor cada 2,5 s.",
+	}, true)
+	strings.en.merge({
+		"how": "Grab coins · Fight with your skills · Take rivals out to steal it all",
+		"rules_voodoo": "3 hearts\nTake rivals out, steal their coins\nMost points wins",
+		"skill_desc_ember": "A fireball in a straight line: takes a heart from whoever it hits.",
+		"skill_desc_cleave": "A wide swing in front of you: takes a heart from everyone.",
+		"skill_desc_wrench": "Goes and comes back: hits everyone it crosses and brings back coins from the floor.",
+		"skill_desc_skull": "Slightly chases a rival, takes a heart and slows them.",
+		"skill_desc_pit": "Opens a pit: traps those inside and takes a heart.",
+		"loading_trap_raices": "Roots · warn, trap and take a heart.",
+		"loading_trap_pinchos": "Spikes · warn before rising; take a heart.",
+		"loading_trap_fantasma": "Ghost · stuns and takes a heart.",
+		"loading_trap_vapor": "Steam · warns, pushes and takes a heart.",
+		"loading_trap_barril": "Barrel · explodes after a dash; takes a heart.",
+		"loading_trap_rayo": "Ray · avoid the beam; takes a heart.",
+		"loading_tip_2": "You have 3 hearts. Lose them and you drop all your coins and come back in 3 s.",
+		"loading_tip_3": "Each takedown is worth 5 points and leaves their coins on the floor.",
+		"loading_tip_6": "Outside the zone the fog burns: one heart every 2.5 s.",
 	}, true)
 
 func t(key: String) -> String:

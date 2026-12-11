@@ -56,7 +56,7 @@ func _initialize() -> void:
 			if scores[0] > best_bot: human_wins += 1
 			games += 1
 			print("%-10s semilla %2d  persona %4d  bots %s" % [arena, seed, scores[0], str(scores.slice(1))])
-			print("      golpes a la persona: de bots %d, de trampas %d" % [hits_by_bots, hits_by_traps])
+			print("      golpes a la persona: de bots %d, de trampas %d · muertes persona %d · bajas bots %s" % [hits_by_bots, hits_by_traps, int(sim.players[0].get("deaths", 0)), str([int(sim.players[1].get("kills", 0)), int(sim.players[2].get("kills", 0)), int(sim.players[3].get("kills", 0))])])
 			total_bot_hits += hits_by_bots
 			total_trap_hits += hits_by_traps
 	print("mejor bot de media %.0f" % [best_bot_total / float(games)])

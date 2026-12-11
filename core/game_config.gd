@@ -473,10 +473,11 @@ const DASH_DURATION := 0.18
 const DASH_MULTIPLIER := 3.0
 const DASH_COOLDOWN := 1.2
 const MATCH_SECONDS := 90.0
-const STARTING_COINS := 16
-const COIN_RESPAWN_THRESHOLD := 8
-const FRENZY_COIN_TARGET := 14
-const COIN_RESPAWN_INTERVAL := 1.6
+# Fase 19: muchas menos monedas y más peleas (Miquel). Antes 16 al empezar, 8 en el suelo y una tanda cada 1,6 s.
+const STARTING_COINS := 8
+const COIN_RESPAWN_THRESHOLD := 4
+const FRENZY_COIN_TARGET := 8
+const COIN_RESPAWN_INTERVAL := 3.0
 # Fase 16: menos doblones, en racimos de 4 en arco. Hay menos en el mapa, pero cada racimo se encadena de un tirón.
 const COIN_CLUSTER_SIZE := 4
 const SFX_VOICES := 12
@@ -562,6 +563,21 @@ const HIT_DROP_MIN := 3
 const HIT_DROP_MAX := 12
 const HIT_STUN_SECONDS := 0.4
 const HIT_INVULN_SECONDS := 1.1
+# Fase 19: vida. Tres corazones; cada golpe (habilidad, trampa o zona) quita uno. Al morir sueltas todos los doblones,
+# desapareces RESPAWN_SECONDS y vuelves con los corazones llenos y un rato sin que te puedan dar.
+const PLAYER_HEARTS := 3
+const RESPAWN_SECONDS := 3.0
+const RESPAWN_INVULN_SECONDS := 1.5
+const DEATH_DROP_MAX_COINS := 10     # al morir, como mucho 10 doblones en el suelo (cada uno vale su parte)
+const KILL_POINTS := 5               # puntos por cada baja (además de los doblones que suelta)
+const KILL_ASSIST_SECONDS := 4.0     # si te remata una trampa o la zona poco después de un golpe, la baja es del que te dio
+const ZONE_DAMAGE_SECONDS := 2.5
+const HEART_SIZE := 6.0              # corazones sobre la cabeza (radio aproximado)
+const HEART_ROW_GAP := 9.0           # cuánto por encima de la cabeza va la fila de corazones
+const HEART_ROW_HEIGHT := 16.0       # lo que suben el nombre, la flecha y la corona para dejarles sitio
+const HEART_COLOR := Color("ff4d5e")
+const KILL_HITSTOP := 0.12
+const KILL_FEED_SECONDS := 2.6     # fuera de la zona, un corazón menos cada 2,5 s
 const DROPPED_COIN_LOCK_SECONDS := 0.6
 const DROPPED_COIN_MIN_DISTANCE := 45.0
 const DROPPED_COIN_MAX_DISTANCE := 100.0
