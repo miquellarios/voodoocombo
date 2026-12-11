@@ -677,3 +677,15 @@ const BLAST_SHAKE := 7.0
 const BOMB_ARC_HEIGHT := 90.0
 const SHOT_EXTRAPOLATE_MAX := 0.12
 const HUD_SPELL_X := 158.0
+
+# Pulido: recordatorio de habilidades encima de los botones al empezar la partida.
+const SKILL_INTRO_POSITION := Vector2(14.0, 532.0)
+const SKILL_INTRO_SIZE := Vector2(430.0, 96.0)
+const SKILL_INTRO_SECONDS := 9.0
+const SKILL_INTRO_FADE := 1.2
+
+# Pulido: muñecos 3D animados en el menú principal, de pie en las peanas del fondo (pies en el centro de cada peana).
+const MENU_DOLL_FEET := [Vector2(143.0, 600.0), Vector2(313.0, 600.0), Vector2(960.0, 600.0), Vector2(1133.0, 600.0)]
+const MENU_DOLL_FEET_Y := 237.0
+const MENU_DOLL_SCALE := 0.92
+const MENU_DOLL_FPS := 7.0

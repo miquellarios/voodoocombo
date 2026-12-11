@@ -95,11 +95,14 @@ func feedback(event: Dictionary, local_player: int) -> void:
 		squash[int(event.player)] = GameConfig.JUICE_SQUASH_SECONDS
 		# Fase 17: chispas solo en tus monedas; con cuatro jugadores había destellos por todas partes.
 		if int(event.player) == local_player: sparks(event.pos + Vector2(40,60), GameConfig.GOLD)
-		if int(event.combo) >= 12 and not Settings.reduce_motion: shake.emit(4.0)
+		if int(event.player) == local_player and int(event.combo) >= 12 and not Settings.reduce_motion: shake.emit(4.0)
 		if int(event.player) == local_player and int(event.combo) >= 5: vibrate(0.2)
 	elif event.type == "player_hit":
 		var heavy := int(event.dropped) >= GameConfig.JUICE_HEAVY_COINS
-		if not Settings.reduce_motion:
+		# Pulido: el parón y el temblor solo cuando el golpe va contigo. Antes saltaban en cada golpe entre bots
+		# (70-80 por partida) y la imagen iba a tirones.
+		var mine := int(event.victim) == local_player or int(event.attacker) == local_player
+		if mine and not Settings.reduce_motion:
 			hitstop = GameConfig.JUICE_TRAP_HITSTOP if int(event.attacker) < 0 else (GameConfig.JUICE_HEAVY_HITSTOP if heavy else GameConfig.JUICE_HITSTOP)
 			shake.emit(6.0)
 		if int(event.victim) == local_player: vibrate(0.8)
