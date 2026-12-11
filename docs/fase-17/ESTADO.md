@@ -73,4 +73,4 @@ Clic izquierdo = principal, clic derecho = secundaria. Se apuntan con el ratón 
 5. ✅ **Online**: probar con `tools/test-network.sh voodoo ws` y dos clientes reales (habilidades, minas y fosas por red). La reconexión automática (15f) no está: o se deja fuera de la demo o se oculta lo que esté a medias.
 6. ✅ Revisar en captura que las fichas del marcador no se monten sobre el reloj cuando cambian de orden.
 7. ✅ **Documentación**: `AGENTS.md` §4 (el dash ya no golpea, habilidades, cofres), `CLAUDE.md` (estado y decisiones) y `docs/BITACORA.md` (registro de Claude).
-8. **Entrega**: exportar el .exe de Windows (preset "Windows" → `build/VoodooCombo.exe`) y la web si se usa el servidor, y fusionar a `main` solo cuando funcione.
+8. ✅ **Entrega** (11/12/2026): .exe de Windows exportado (preset "Windows" → `build/VoodooCombo.exe`, que git no guarda) y rama fusionada a `main` con todos los tests en verde (`run_tests.gd`, `test-network.sh voodoo ws` y `test-skills-network.sh ws`). La web solo hace falta si se monta el servidor: `deploy/actualizar.sh` la exporta sola.

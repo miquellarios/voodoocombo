@@ -34,7 +34,7 @@ Antes de empezar, Codex lee el "Registro de Claude" de `docs/BITACORA.md`.
 | Arreglos | Hechos por Claude: movimiento suave (interpolación), escala de interfaz quitada, carga, podio, marcador, taquilla e historial. |
 | **15** | Hecha por Claude salvo la **reconexión automática (15f)**. Ver "Registro de Claude" en la bitácora. |
 | **16 (pulido)** | Hecha por Claude el 04/12/2026: muñecos más grandes y animados, choques, polvo, menos monedas en racimos, sonido con varias voces, marcador simple, suelo limpio y nitidez. Partida rápida quitada de la pantalla. |
-| **17 (final)** | Claude, 09/12/2026, rama `fase-17-habilidades`: dos habilidades apuntadas por personaje, dash sin golpe (solo esquiva), más cofres y hechizos nuevos, monedas menos caóticas, personajes en 3D (Blender por código), bots menos agresivos, habilidades en la carga y la taquilla, tests y prueba online. Estado y pendientes en `docs/fase-17/ESTADO.md`. |
+| **17 (final)** | Claude, 09-11/12/2026, fusionada a `main` el 11/12/2026: dos habilidades apuntadas por personaje, dash sin golpe (solo esquiva), más cofres y hechizos nuevos, monedas menos caóticas, personajes en 3D (Blender por código), bots menos agresivos, habilidades en la carga y la taquilla, tests y prueba online. Estado y pendientes en `docs/fase-17/ESTADO.md`. |
 
 **Cómo probar el online sin Oracle** (lo que hace Claude):
 - `tools/test-network.sh voodoo ws`: servidor WebSocket + 5 clientes headless.
