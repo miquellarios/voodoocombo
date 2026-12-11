@@ -89,6 +89,9 @@ const ONLINE_HOSTING_LABEL_SIZE := Vector2(420, 45)
 const NET_MAX_PEERS := 32
 const NET_MAX_ROOMS := 8
 const NET_TICK := 1.0 / 30.0
+# Fase 17 (pulido): en local la simulación va a 60 pasos por segundo (antes 30). La mitad de retraso entre la tecla
+# y el muñeco, y monedas y proyectiles sin saltos. Todo en MatchSim usa delta, así que el equilibrio no cambia.
+const LOCAL_SIM_TICK := 1.0 / 60.0
 # Si un muñeco salta más que esto en un paso (portal, golpe, ronda nueva), se dibuja directamente en su sitio.
 const RENDER_SNAP_DISTANCE := 80.0
 const NET_SNAPSHOT_TICK := 1.0 / 20.0

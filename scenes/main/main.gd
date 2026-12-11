@@ -448,19 +448,19 @@ func _process(delta: float) -> void:
 		_network_process(delta)
 		return
 	simulation_accumulator += minf(delta, 0.25)
-	while simulation_accumulator >= 1.0 / 30.0 and state == "playing":
+	while simulation_accumulator >= GameConfig.LOCAL_SIM_TICK and state == "playing":
 		var inputs: Array[Dictionary] = [{"move": Input.get_vector("move_left", "move_right", "move_up", "move_down"), "aim": aim_world, "dash": pending_dash, "spell": pending_spell, "skill1": pending_skill1, "skill2": pending_skill2}]
 		sim_prev_positions = _simulation_positions()
-		simulation.step(1.0 / 30.0, inputs)
+		simulation.step(GameConfig.LOCAL_SIM_TICK, inputs)
 		shots_age = 0.0
 		pending_dash = false
 		pending_spell = false
 		pending_skill1 = false
 		pending_skill2 = false
-		simulation_accumulator -= 1.0 / 30.0
+		simulation_accumulator -= GameConfig.LOCAL_SIM_TICK
 		_read_simulation()
 		_show_simulation_events()
-	if state == "playing": _interpolate_player_positions(simulation_accumulator * 30.0)
+	if state == "playing": _interpolate_player_positions(simulation_accumulator / GameConfig.LOCAL_SIM_TICK)
 	if state == "playing":
 		if not players.is_empty() and float(players[local_player].dash_left) > 0.0 and dash_trail_emit <= 0.0:
 			_add_dash_trail(players[local_player].pos, players[local_player].color)
@@ -934,6 +934,16 @@ func _fade_covered_score_cards() -> void:
 				break
 		card.modulate.a = move_toward(card.modulate.a, GameConfig.HUD_FADE_ALPHA_TARGET if covered else 1.0, GameConfig.HUD_FADE_STEP)
 
+func _set_label_color(label: Label, color: Color) -> void:
+	if label.get_meta("vc_font_color", Color(0, 0, 0, -1)) == color: return
+	label.set_meta("vc_font_color", color)
+	label.add_theme_color_override("font_color", color)
+
+func _set_label_font_size(label: Label, font_size: int) -> void:
+	if int(label.get_meta("vc_font_size", -1)) == font_size: return
+	label.set_meta("vc_font_size", font_size)
+	label.add_theme_font_size_override("font_size", font_size)
+
 func _update_hud() -> void:
 	if not is_instance_valid(hud_root): return
 	_fade_covered_score_cards()
@@ -961,7 +971,7 @@ func _update_hud() -> void:
 	if time_label:
 		var seconds := maxi(0, ceili(remaining))
 		time_label.text = ("3 · 2 · 1" if state == "countdown" else "%d:%02d" % [seconds / 60, seconds % 60])
-		time_label.add_theme_color_override("font_color", GameConfig.EMBER if remaining <= 15.0 and mode == "voodoo" else GameConfig.BONE_TEXT)
+		_set_label_color(time_label, GameConfig.EMBER if remaining <= 15.0 and mode == "voodoo" else GameConfig.BONE_TEXT)
 	var leader := _leader_index() if not players.is_empty() else -1
 	if leader != last_leader_index:
 		last_leader_index = leader
@@ -985,16 +995,18 @@ func _update_hud() -> void:
 		score_crowns[player_index].visible = active and player_index == leader
 		if not active: continue
 		var player: Dictionary = players[player_index]
+		# Fase 17 (pulido): solo se toca lo que cambia. Cambiar colores o tamaños de letra en cada fotograma
+		# obliga a Godot a recomponer el texto y se comía ~4 ms por fotograma.
 		score_name_labels[player_index].text = String(player.name)
-		score_name_labels[player_index].add_theme_color_override("font_color", player.color)
-		score_tag_labels[player_index].text = "%s%d · %s%s" % [I18n.t("player"), player_index + 1, (I18n.t("you") + " · ") if player_index == local_player else "", player.shape]
-		score_tag_labels[player_index].add_theme_color_override("font_color", player.color)
-		var portrait_path := "res://assets/ui/retrato_%s_%s.png" % [player.character, player.sprite_color]
-		var portrait_texture: Texture2D = load(portrait_path)
-		if portrait_texture != null: score_portraits[player_index].texture = portrait_texture
+		_set_label_color(score_name_labels[player_index], player.color)
 		var frame_id := str(player.get("cosmetics",{}).get("frame","madera"))
-		var frame_texture: Texture2D = load("res://assets/ui/marco_%s.png" % ("hueso" if frame_id == "calavera" else frame_id))
-		if frame_texture != null: score_frames[player_index].texture = frame_texture
+		var look_key := "%s|%s|%s" % [player.character, player.sprite_color, frame_id]
+		if score_portraits[player_index].get_meta("vc_look", "") != look_key:
+			score_portraits[player_index].set_meta("vc_look", look_key)
+			var portrait_texture: Texture2D = load("res://assets/ui/retrato_%s_%s.png" % [player.character, player.sprite_color])
+			if portrait_texture != null: score_portraits[player_index].texture = portrait_texture
+			var frame_texture: Texture2D = load("res://assets/ui/marco_%s.png" % ("hueso" if frame_id == "calavera" else frame_id))
+			if frame_texture != null: score_frames[player_index].texture = frame_texture
 		score_frame_skulls[player_index].visible = frame_id == "calavera"
 		var value := int(player.score)
 		if score_values[player_index] != value:
@@ -1092,7 +1104,7 @@ func _layout_score_cards(order: Array[int]) -> void:
 				else:
 					slide.tween_property(card, "position", target, GameConfig.SCORE_CARD_SLIDE_SECONDS).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 				card.set_meta("score_layout_tween", slide)
-		score_number_labels[player_index].add_theme_font_size_override("font_size", 32 if local else GameConfig.SCORE_CARD_RIVAL_NUMBER_SIZE)
+		_set_label_font_size(score_number_labels[player_index], 32 if local else GameConfig.SCORE_CARD_RIVAL_NUMBER_SIZE)
 		for stitch in GameConfig.SURVIVAL_LIVES:
 			score_life_icons[player_index][stitch].position = Vector2(198.0 + stitch * GameConfig.SURVIVAL_HUD_STITCH_GAP, 5.0)
 

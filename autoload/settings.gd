@@ -12,7 +12,10 @@ var firewall_notice_shown := false
 var ui_scale := 1.0
 var music_volume := 0.7
 var sfx_volume := 0.8
-var window_fullscreen := false
+# Fase 17 (pulido): por defecto, pantalla completa. Una ventana de 1920×1080 no cabe en una pantalla de
+# 1920×1080 con barra de título y de tareas, y en portátiles se veía encogida o cortada.
+var window_fullscreen := true
+const DISPLAY_VERSION := 2
 var window_size_index := GameConfig.DEFAULT_WINDOW_SIZE_INDEX
 
 func _ready() -> void:
@@ -31,6 +34,8 @@ func _ready() -> void:
 		music_volume = config.get_value("audio", "music", 0.7)
 		sfx_volume = config.get_value("audio", "sfx", 0.8)
 		window_fullscreen = bool(config.get_value("display", "fullscreen", window_fullscreen))
+		# Quien guardó los ajustes antes del pulido tenía "ventana" sin haberlo elegido: pasa una vez a pantalla completa.
+		if int(config.get_value("display", "version", 1)) < DISPLAY_VERSION: window_fullscreen = true
 		window_size_index = clampi(int(config.get_value("display", "window_size_index", window_size_index)), 0, GameConfig.WINDOW_SIZE_OPTIONS.size() - 1)
 		I18n.set_language(str(config.get_value("general", "language", "es")))
 	if OS.has_feature("web"): window_fullscreen = false
@@ -60,6 +65,7 @@ func save() -> void:
 	config.set_value("general", "language", I18n.language)
 	config.set_value("display", "fullscreen", window_fullscreen)
 	config.set_value("display", "window_size_index", window_size_index)
+	config.set_value("display", "version", DISPLAY_VERSION)
 	config.save("user://settings.cfg")
 
 func scale_canvas_layer(layer: CanvasLayer) -> void:
@@ -82,8 +88,18 @@ func apply_display() -> void:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	else:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
-		var size: Vector2i = GameConfig.WINDOW_SIZE_OPTIONS[window_size_index]
+		var size: Vector2i = window_size_that_fits(GameConfig.WINDOW_SIZE_OPTIONS[window_size_index])
 		DisplayServer.window_set_size(size)
+		var usable := DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
+		if usable.size.x > 0: DisplayServer.window_set_position(usable.position + (usable.size - size) / 2)
+
+## El tamaño pedido, encogido (sin perder 16:9) para que la ventana con su barra de título quepa en la pantalla.
+func window_size_that_fits(wanted: Vector2i) -> Vector2i:
+	var usable := DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen()).size
+	if usable.x <= 0 or usable.y <= 0: return wanted
+	var room := Vector2(usable.x * 0.96, usable.y * 0.92)
+	var factor := minf(1.0, minf(room.x / wanted.x, room.y / wanted.y))
+	return Vector2i(roundi(wanted.x * factor), roundi(wanted.y * factor))
 
 func toggle_fullscreen() -> void:
 	window_fullscreen = not window_fullscreen
