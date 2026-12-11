@@ -84,6 +84,7 @@ func _move(position: Vector2, move: Vector2, delta: float, dashing: bool) -> Vec
 	if state.mode == "greed": speed *= TeamRules.speed(int(player.coins))
 	if SpellRules.is_active(player, "boots"): speed *= 1.6
 	if SpellRules.is_active(player, "sheep"): speed *= 0.6
+	if float(player.get("slow_left", 0.0)) > 0.0: speed *= float(player.get("slow_mult", 1.0))
 	if not ZoneRules.is_inside(position, int(state.safe_zone_step)): speed *= GameConfig.ZONE_SPEED_MULTIPLIER
 	for hazard: Dictionary in state.arena.get("hazards", []):
 		if hazard.get("type") == "lodo":

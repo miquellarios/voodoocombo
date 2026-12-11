@@ -187,8 +187,9 @@ func _accept_input(room: Dictionary, sender: int, action: String, data: Dictiona
 		queue.enqueue(seq, move, Time.get_ticks_msec())
 		room.input_queue[sender] = queue
 		room.sequences[sender] = seq
-	var input: Dictionary = room.inputs.get(sender, {"dash": false, "spell": false})
-	for ability in ["dash", "spell"]:
+	var input: Dictionary = room.inputs.get(sender, {"dash": false, "spell": false, "skill1": false, "skill2": false})
+	if action == "intent" and data.get("aim") is Vector2: input["aim"] = data.aim
+	for ability in ["dash", "spell", "skill1", "skill2"]:
 		var requested: bool = (str(data.action) == ability) if action == "intent" else bool(data.get(ability, false))
 		var key := "%d:%s" % [sender, ability]
 		if requested and seq > int(room.action_sequences.get(key, -1)):
@@ -205,13 +206,15 @@ func _step_match(room: Dictionary) -> void:
 		var queued_input := queue.consume(now)
 		if int(queued_input.seq) >= 0: room.applied_sequences[peer_id] = int(queued_input.seq)
 		room.input_queue[peer_id] = queue
-		var input: Dictionary = room.inputs.get(peer_id, {"dash":false, "spell":false}).duplicate()
+		var input: Dictionary = room.inputs.get(peer_id, {"dash":false, "spell":false, "skill1":false, "skill2":false}).duplicate()
 		input["move"] = queued_input.move
 		inputs.append(input)
 	room.sim.step(GameConfig.NET_TICK, inputs)
 	for input: Dictionary in room.inputs.values():
 		input.dash = false
 		input.spell = false
+		input["skill1"] = false
+		input["skill2"] = false
 	var events: Array[Dictionary] = room.sim.pop_events()
 	if not events.is_empty():
 		for event: Dictionary in events:

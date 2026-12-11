@@ -156,9 +156,10 @@ func lobby_action(action: String, data: Dictionary = {}) -> void:
 func submit_input(seq: int, move: Vector2, dash: bool, spell: bool) -> void:
 	_receive("input", {"seq": seq, "move": move, "dash": dash, "spell": spell})
 
+# Fase 17: las acciones llevan el punto al que apunta el jugador (habilidades y hechizos se apuntan con el ratón).
 @rpc("any_peer", "call_remote", "reliable", 2)
-func intent(seq: int, action: String) -> void:
-	if action in ["dash", "spell"]: _receive("intent", {"seq": seq, "action": action})
+func intent(seq: int, action: String, aim: Vector2) -> void:
+	if action in ["dash", "spell", "skill1", "skill2"]: _receive("intent", {"seq": seq, "action": action, "aim": aim})
 
 @rpc("authority", "call_remote", "reliable")
 func room_joined(code: String, state: Dictionary) -> void:

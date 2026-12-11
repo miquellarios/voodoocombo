@@ -22,9 +22,13 @@ static func prepare(snapshot: Dictionary, acknowledgements: Dictionary, include_
 			_round_tenth(player.get("rooted_left", 0.0)), str(player.get("item", "")),
 			_round_tenth(player.get("item_time", 0.0)), _round_tenth(player.get("frozen_left", 0.0)),
 			bool(player.get("ghost", false)), int(player.get("lives", 0)), int(player.get("team", 0)),
-			bool(player.get("disconnected", false)), _round_tenth(player.get("last_pickup", -10.0))
+			bool(player.get("disconnected", false)), _round_tenth(player.get("last_pickup", -10.0)),
+			_round_tenth(player.get("s1_cd", 0.0)), _round_tenth(player.get("s2_cd", 0.0)), _round_tenth(player.get("cast_left", 0.0)),
+			_round_tenth(player.get("slow_left", 0.0)), roundi(float(player.get("slow_mult", 1.0)) * 100.0)
 		])
 	packet["pv"] = player_views
+	for shot: Dictionary in packet.get("skill_shots", []):
+		for key in ["hit", "near", "dist", "max"]: shot.erase(key)
 	if not include_coins: packet.erase("coins")
 	if float(packet.get("roll_time", 0.0)) <= 0.0:
 		for key in ["roll_time", "roll_player", "roll_result"]: packet.erase(key)
@@ -55,7 +59,7 @@ static func _round_tenth(value: Variant) -> int:
 
 static func expand_players(packet: Dictionary, base_players: Array) -> Array[Dictionary]:
 	var players: Array[Dictionary] = []
-	var fields := ["pos", "vel", "look_dir", "score", "coins", "combo", "max_combo", "dash_left", "dash_cd", "dash_dir", "stun", "invuln", "rooted_left", "item", "item_time", "frozen_left", "ghost", "lives", "team", "disconnected", "last_pickup"]
+	var fields := ["pos", "vel", "look_dir", "score", "coins", "combo", "max_combo", "dash_left", "dash_cd", "dash_dir", "stun", "invuln", "rooted_left", "item", "item_time", "frozen_left", "ghost", "lives", "team", "disconnected", "last_pickup", "s1_cd", "s2_cd", "cast_left", "slow_left", "slow_mult"]
 	for index in packet.get("pv", []).size():
 		var player: Dictionary = base_players[index].duplicate(true) if index < base_players.size() else {}
 		var view: Array = packet.pv[index]
@@ -65,7 +69,8 @@ static func expand_players(packet: Dictionary, base_players: Array) -> Array[Dic
 			int(view[6]), int(view[7]), int(view[8]), int(view[9]), float(view[10]) / 10.0, float(view[11]) / 10.0,
 			Vector2(float(view[12]) / 100.0, float(view[13]) / 100.0), float(view[14]) / 10.0, float(view[15]) / 10.0,
 			float(view[16]) / 10.0, str(view[17]), float(view[18]) / 10.0, float(view[19]) / 10.0,
-			bool(view[20]), int(view[21]), int(view[22]), bool(view[23]), float(view[24]) / 10.0
+			bool(view[20]), int(view[21]), int(view[22]), bool(view[23]), float(view[24]) / 10.0,
+			float(view[25]) / 10.0, float(view[26]) / 10.0, float(view[27]) / 10.0, float(view[28]) / 10.0, float(view[29]) / 100.0
 		]
 		for field_index in fields.size(): player[fields[field_index]] = values[field_index]
 		players.append(player)

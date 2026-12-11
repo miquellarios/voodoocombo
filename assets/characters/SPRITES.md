@@ -1,8 +1,21 @@
 # Sprites de personajes — VoodooCombo
 
-Estos sprites los ha generado **Claude** por código (Python + Cairo), a partir del diseño aprobado: muñecos vudú de arpillera con aspecto de personaje de fantasía.
-Es el mismo código de dibujo que el del tráiler, así que el juego y el tráiler se ven igual.
-Están hechos para el proyecto; no usan ningún asset de terceros.
+Desde la fase 17, estos sprites son **personajes en 3D** que ha hecho **Claude** por código con Blender (`tools/arte/personajes3d.py`, módulo `bpy`, render con Cycles): muñecos vudú de arpillera, con botones por ojos, costuras y alfileres.
+No hay ningún modelo, textura ni imagen de terceros: cada pieza es una primitiva de Blender (esferas, conos, toros) colocada desde el script, y las telas son materiales procedurales.
+Las hojas tienen el mismo formato que las 2D de antes (Cairo, `sprites3.py`), así que se pueden cambiar sin tocar el código del juego.
+En el juego se dibujan a escala 0,48 con el ancla en `(112, 184)` (`core/game_config.gd`).
+
+**Cómo regenerarlas** (unos 3 minutos por hoja en CPU):
+
+```bash
+# una vez: Python 3.11 con bpy 5.0.1 (por ejemplo con uv)
+uv venv /opt/bpyenv --python 3.11 && uv pip install --python /opt/bpyenv/bin/python bpy==5.0.1 pillow numpy
+# hojas y retratos grandes (portrait_*.png); --only mago,trol para repetir solo algunos
+/opt/bpyenv/bin/python tools/arte/personajes3d.py --sheets tools/arte/out/sheets3d --samples 32 --skip-existing
+cp tools/arte/out/sheets3d/*.png assets/characters/
+# retratos pequeños del marcador y la pantalla de carga (assets/ui/retrato_<personaje>_<color>.png)
+python3 tools/arte/retratos3d.py tools/arte/out/sheets3d assets/ui
+```
 
 ## Archivos
 
@@ -92,7 +105,7 @@ func setup_look(character: String, color: String) -> void:
 
 | id | Nombre | Rol |
 |---|---|---|
-| `mago` | Brasa | Mago del fuego |
-| `trol` | Colmillo | Trol del pantano |
-| `gnomo` | Tuerca | Gnomo inventor |
-| `nigro` | Cripta | Nigromante |
+| `mago` | Ember | Mago del fuego |
+| `trol` | Tusk | Trol del pantano |
+| `gnomo` | Sprocket | Gnomo inventor |
+| `nigro` | Hex | Nigromante |

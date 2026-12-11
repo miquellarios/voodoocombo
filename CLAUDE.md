@@ -8,7 +8,7 @@
 
 - **Proyecto:** VoodooCombo, del DevChallenge3 de Proyecto (2º DAM, Institut Baix Camp).
 - **Equipo:** Miquel Larios y Joel Puyo.
-- **Juego:** party game multijugador hipercasual, de 2 a 4 jugadores. Muñecos vudú recogen doblones en arenas con trampas durante 90 s, encadenan combos y se roban con el dash.
+- **Juego:** party game multijugador hipercasual, de 2 a 4 jugadores. Muñecos vudú recogen doblones en arenas con trampas durante 90 s, encadenan combos y se roban con habilidades apuntadas con el ratón (fase 17).
 - **Motor:** Godot 4.7 con GDScript y renderer Compatibility.
 - **Repositorio:** https://github.com/miquellarios/voodoocombo, rama `main`.
 
@@ -34,6 +34,7 @@ Antes de empezar, Codex lee el "Registro de Claude" de `docs/BITACORA.md`.
 | Arreglos | Hechos por Claude: movimiento suave (interpolación), escala de interfaz quitada, carga, podio, marcador, taquilla e historial. |
 | **15** | Hecha por Claude salvo la **reconexión automática (15f)**. Ver "Registro de Claude" en la bitácora. |
 | **16 (pulido)** | Hecha por Claude el 04/12/2026: muñecos más grandes y animados, choques, polvo, menos monedas en racimos, sonido con varias voces, marcador simple, suelo limpio y nitidez. Partida rápida quitada de la pantalla. |
+| **17 (final)** | Claude, 09-11/12/2026, fusionada a `main` el 11/12/2026: dos habilidades apuntadas por personaje, dash sin golpe (solo esquiva), más cofres y hechizos nuevos, monedas menos caóticas, personajes en 3D (Blender por código), bots menos agresivos, habilidades en la carga y la taquilla, tests y prueba online. Estado y pendientes en `docs/fase-17/ESTADO.md`. |
 
 **Cómo probar el online sin Oracle** (lo que hace Claude):
 - `tools/test-network.sh voodoo ws`: servidor WebSocket + 5 clientes headless.
@@ -104,6 +105,12 @@ Qué trae cada fase:
 - Los bonus de un doblón se suman, con un máximo de 5 por doblón.
 - Combo x2 a partir de 5 y x3 ("¡VOODOO COMBO!") a partir de 12.
 - Cada partida empieza con 16 doblones en racimos de 4 (Miquel pidió menos monedas y más ritmo en la fase 16; antes eran 30).
+
+**Personajes y habilidades (fase 17)**
+- Nombres en inglés: Ember (mago), Tusk (trol), Sprocket (gnomo) y Hex (nigromante).
+- Cada personaje tiene dos habilidades propias que se apuntan con el ratón. Los hechizos solo salen de los cofres.
+- El dash ya no golpea: es solo para moverse y esquivar.
+- Personajes en 3D renderizados a sprites con `tools/arte/personajes3d.py` (Blender por código, sin assets de terceros).
 
 **Trampas, partida y hechizos**
 - Las trampas quitan un 15 % de los doblones (mínimo 2, máximo 10).
@@ -179,6 +186,8 @@ python3 instalar_fuentes.py            # copia las fuentes de assets/fonts a ~/.
 | `export_fase15.py` | Referencias de la pantalla JUGAR (online) y de INVITAR |
 | `modular.py` | Muñecos por piezas (cabeza, ojos, cara, mano, espalda, ropa): propuesta de 8 personajes nuevos y cosméticos mezclables |
 | `trailer.py` | Tráiler, que necesita `ffmpeg` |
+| `personajes3d.py` | Fase 17: personajes en 3D con Blender (`bpy`) y Cycles, renderizados a las mismas hojas de sprites |
+| `export_fase17.py` | Fase 17: iconos de habilidades, hechizos nuevos y proyectiles |
 
 **Cómo se trabaja el arte**
 1. Generar en `out/`, que git ignora.

@@ -33,5 +33,5 @@ static func valid(action: String, data: Dictionary, level: int = 1) -> bool:
 		"vote": return data.get("arena") is String
 		"social": return data.get("item") is String and (data.item == "stop" or (GameConfig.SOCIAL_LEVELS.has(data.item) and int(GameConfig.SOCIAL_LEVELS[data.item]) <= level))
 		"input": return data.get("seq") is int and data.get("move") is Vector2 and data.move.is_finite() and data.get("dash") is bool and data.get("spell") is bool
-		"intent": return data.get("seq") is int and data.get("action") in ["dash", "spell"]
+		"intent": return data.get("seq") is int and data.get("action") in ["dash", "spell", "skill1", "skill2"] and data.get("aim") is Vector2 and data.aim.is_finite()
 	return false

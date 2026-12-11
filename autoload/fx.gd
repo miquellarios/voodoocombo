@@ -93,7 +93,8 @@ func squash_scale(index: int) -> Vector2:
 func feedback(event: Dictionary, local_player: int) -> void:
 	if event.type == "coin_taken":
 		squash[int(event.player)] = GameConfig.JUICE_SQUASH_SECONDS
-		sparks(event.pos + Vector2(40,60), GameConfig.GOLD)
+		# Fase 17: chispas solo en tus monedas; con cuatro jugadores había destellos por todas partes.
+		if int(event.player) == local_player: sparks(event.pos + Vector2(40,60), GameConfig.GOLD)
 		if int(event.combo) >= 12 and not Settings.reduce_motion: shake.emit(4.0)
 		if int(event.player) == local_player and int(event.combo) >= 5: vibrate(0.2)
 	elif event.type == "player_hit":

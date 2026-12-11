@@ -2,9 +2,9 @@ extends Node
 
 var language := "es"
 var strings := {
-	"es": {"play": "JUGAR", "voodoo": "VOODOO COMBO", "combo": "¡Combo!", "voodoo_combo": "¡VOODOO COMBO!", "settings": "AJUSTES", "history": "HISTORIAL", "how": "Recoge doblones · Encadena combos · Golpea con el dash", "ready": "¡YA!", "again": "¡OTRA!", "menu": "MENÚ", "main_menu": "MENÚ PRINCIPAL", "winner": "GANADOR", "move": "MOVER", "spell": "HECHIZO", "you": "TÚ", "player": "J", "characters": "PERSONAJES", "exit": "SALIR", "time_up": "¡TIEMPO!", "choose_arena": "ELIGE ARENA", "random_arena": "ALEATORIA", "arena_cienaga": "Ciénaga Embrujada", "arena_cripta": "Cripta de Huesos", "arena_taller": "Taller Gnómico", "arena_biblioteca": "Biblioteca Arcana", "spell_magnet": "Imán de Mithril", "spell_boots": "Botas de Montaraz", "spell_cloak": "Capa Élfica", "spell_pin": "Alfiler Vudú", "spell_frost": "Nova de Escarcha", "spell_sheep": "Maldición Ovina", "spell_ring": "Anillo de Poder", "spell_desc_magnet": "Atrae doblones durante 5 s", "spell_desc_boots": "Velocidad y dash mejorados durante 4 s", "spell_desc_cloak": "Bloquea el siguiente golpe durante 8 s", "spell_desc_pin": "Lanza un alfiler hacia el rival", "spell_desc_frost": "Congela a los rivales cercanos", "spell_desc_sheep": "Convierte al líder en oveja", "spell_desc_ring": "Dobla el valor de los doblones durante 6 s", "trap_root": "¡Atrapado!", "trap_zap": "¡Zas!", "trap_ghost": "¡Buuu!", "trap_mud": "¡Lodo!", "trap_steam": "¡Vapor!", "trap_barrel": "¡Pum!", "trap_portal": "¡Portal!", "trap_ray": "¡Rayo!", "trap_blocked": "¡Bloqueado!"},
-	"ca": {"play": "JUGAR", "voodoo": "VOODOO COMBO", "combo": "Combo!", "voodoo_combo": "VOODOO COMBO!", "settings": "AJUSTOS", "history": "HISTORIAL", "how": "Recull doblons · Encadena combos · Colpeja amb el dash", "ready": "JA!", "again": "UNA ALTRA!", "menu": "MENÚ", "main_menu": "MENÚ PRINCIPAL", "winner": "GUANYADOR", "move": "MOU-TE", "spell": "ENCANTERI", "you": "TU", "player": "J", "characters": "PERSONATGES", "exit": "SORTIR", "time_up": "TEMPS!", "choose_arena": "TRIA L'ARENA", "random_arena": "ALEATÒRIA", "arena_cienaga": "Pantà Embruixat", "arena_cripta": "Cripta d'Ossos", "arena_taller": "Taller Gnòmic", "arena_biblioteca": "Biblioteca Arcana", "spell_magnet": "Imant de Mithril", "spell_boots": "Botes de Muntaner", "spell_cloak": "Capa Èlfica", "spell_pin": "Agulla Vudú", "spell_frost": "Nova de Gel", "spell_sheep": "Maledicció Ovina", "spell_ring": "Anell de Poder", "spell_desc_magnet": "Atreu doblons durant 5 s", "spell_desc_boots": "Velocitat i dash millorats durant 4 s", "spell_desc_cloak": "Bloqueja el cop següent durant 8 s", "spell_desc_pin": "Llança una agulla cap al rival", "spell_desc_frost": "Congela els rivals propers", "spell_desc_sheep": "Converteix el líder en ovella", "spell_desc_ring": "Dobla el valor dels doblons durant 6 s", "trap_root": "Atrapat!", "trap_zap": "Zas!", "trap_ghost": "Buuu!", "trap_mud": "Fang!", "trap_steam": "Vapor!", "trap_barrel": "Pum!", "trap_portal": "Portal!", "trap_ray": "Llamp!", "trap_blocked": "Bloquejat!"},
-	"en": {"play": "PLAY", "voodoo": "VOODOO COMBO", "combo": "Combo!", "voodoo_combo": "VOODOO COMBO!", "settings": "SETTINGS", "history": "HISTORY", "how": "Collect coins · Chain combos · Dash to hit", "ready": "GO!", "again": "AGAIN!", "menu": "MENU", "main_menu": "MAIN MENU", "winner": "WINNER", "move": "MOVE", "spell": "SPELL", "you": "YOU", "player": "P", "characters": "CHARACTERS", "exit": "EXIT", "time_up": "TIME!", "choose_arena": "CHOOSE ARENA", "random_arena": "RANDOM", "arena_cienaga": "Haunted Swamp", "arena_cripta": "Bone Crypt", "arena_taller": "Gnome Workshop", "arena_biblioteca": "Arcane Library", "spell_magnet": "Mithril Magnet", "spell_boots": "Ranger Boots", "spell_cloak": "Elven Cloak", "spell_pin": "Voodoo Pin", "spell_frost": "Frost Nova", "spell_sheep": "Sheep Curse", "spell_ring": "Ring of Power", "spell_desc_magnet": "Attracts coins for 5 s", "spell_desc_boots": "Boosts speed and dash for 4 s", "spell_desc_cloak": "Blocks the next hit for 8 s", "spell_desc_pin": "Fires a pin at a rival", "spell_desc_frost": "Freezes nearby rivals", "spell_desc_sheep": "Turns the leader into a sheep", "spell_desc_ring": "Doubles coin value for 6 s", "trap_root": "Trapped!", "trap_zap": "Zap!", "trap_ghost": "Boo!", "trap_mud": "Mud!", "trap_steam": "Steam!", "trap_barrel": "Boom!", "trap_portal": "Portal!", "trap_ray": "Zap!", "trap_blocked": "Blocked!"}
+	"es": {"play": "JUGAR", "voodoo": "VOODOO COMBO", "combo": "¡Combo!", "voodoo_combo": "¡VOODOO COMBO!", "settings": "AJUSTES", "history": "HISTORIAL", "how": "Recoge doblones · Encadena combos · Golpea con tus habilidades", "ready": "¡YA!", "again": "¡OTRA!", "menu": "MENÚ", "main_menu": "MENÚ PRINCIPAL", "winner": "GANADOR", "move": "MOVER", "spell": "HECHIZO", "you": "TÚ", "player": "J", "characters": "PERSONAJES", "exit": "SALIR", "time_up": "¡TIEMPO!", "choose_arena": "ELIGE ARENA", "random_arena": "ALEATORIA", "arena_cienaga": "Ciénaga Embrujada", "arena_cripta": "Cripta de Huesos", "arena_taller": "Taller Gnómico", "arena_biblioteca": "Biblioteca Arcana", "spell_magnet": "Imán de Mithril", "spell_boots": "Botas de Montaraz", "spell_cloak": "Capa Élfica", "spell_pin": "Alfiler Vudú", "spell_frost": "Nova de Escarcha", "spell_sheep": "Maldición Ovina", "spell_ring": "Anillo de Poder", "spell_desc_magnet": "Atrae doblones durante 5 s", "spell_desc_boots": "Velocidad y dash mejorados durante 4 s", "spell_desc_cloak": "Bloquea el siguiente golpe durante 8 s", "spell_desc_pin": "Lanza un alfiler hacia el rival", "spell_desc_frost": "Congela a los rivales cercanos", "spell_desc_sheep": "Convierte al líder en oveja", "spell_desc_ring": "Dobla el valor de los doblones durante 6 s", "trap_root": "¡Atrapado!", "trap_zap": "¡Zas!", "trap_ghost": "¡Buuu!", "trap_mud": "¡Lodo!", "trap_steam": "¡Vapor!", "trap_barrel": "¡Pum!", "trap_portal": "¡Portal!", "trap_ray": "¡Rayo!", "trap_blocked": "¡Bloqueado!"},
+	"ca": {"play": "JUGAR", "voodoo": "VOODOO COMBO", "combo": "Combo!", "voodoo_combo": "VOODOO COMBO!", "settings": "AJUSTOS", "history": "HISTORIAL", "how": "Recull doblons · Encadena combos · Colpeja amb les teves habilitats", "ready": "JA!", "again": "UNA ALTRA!", "menu": "MENÚ", "main_menu": "MENÚ PRINCIPAL", "winner": "GUANYADOR", "move": "MOU-TE", "spell": "ENCANTERI", "you": "TU", "player": "J", "characters": "PERSONATGES", "exit": "SORTIR", "time_up": "TEMPS!", "choose_arena": "TRIA L'ARENA", "random_arena": "ALEATÒRIA", "arena_cienaga": "Pantà Embruixat", "arena_cripta": "Cripta d'Ossos", "arena_taller": "Taller Gnòmic", "arena_biblioteca": "Biblioteca Arcana", "spell_magnet": "Imant de Mithril", "spell_boots": "Botes de Muntaner", "spell_cloak": "Capa Èlfica", "spell_pin": "Agulla Vudú", "spell_frost": "Nova de Gel", "spell_sheep": "Maledicció Ovina", "spell_ring": "Anell de Poder", "spell_desc_magnet": "Atreu doblons durant 5 s", "spell_desc_boots": "Velocitat i dash millorats durant 4 s", "spell_desc_cloak": "Bloqueja el cop següent durant 8 s", "spell_desc_pin": "Llança una agulla cap al rival", "spell_desc_frost": "Congela els rivals propers", "spell_desc_sheep": "Converteix el líder en ovella", "spell_desc_ring": "Dobla el valor dels doblons durant 6 s", "trap_root": "Atrapat!", "trap_zap": "Zas!", "trap_ghost": "Buuu!", "trap_mud": "Fang!", "trap_steam": "Vapor!", "trap_barrel": "Pum!", "trap_portal": "Portal!", "trap_ray": "Llamp!", "trap_blocked": "Bloquejat!"},
+	"en": {"play": "PLAY", "voodoo": "VOODOO COMBO", "combo": "Combo!", "voodoo_combo": "VOODOO COMBO!", "settings": "SETTINGS", "history": "HISTORY", "how": "Collect coins · Chain combos · Hit with your skills", "ready": "GO!", "again": "AGAIN!", "menu": "MENU", "main_menu": "MAIN MENU", "winner": "WINNER", "move": "MOVE", "spell": "SPELL", "you": "YOU", "player": "P", "characters": "CHARACTERS", "exit": "EXIT", "time_up": "TIME!", "choose_arena": "CHOOSE ARENA", "random_arena": "RANDOM", "arena_cienaga": "Haunted Swamp", "arena_cripta": "Bone Crypt", "arena_taller": "Gnome Workshop", "arena_biblioteca": "Arcane Library", "spell_magnet": "Mithril Magnet", "spell_boots": "Ranger Boots", "spell_cloak": "Elven Cloak", "spell_pin": "Voodoo Pin", "spell_frost": "Frost Nova", "spell_sheep": "Sheep Curse", "spell_ring": "Ring of Power", "spell_desc_magnet": "Attracts coins for 5 s", "spell_desc_boots": "Boosts speed and dash for 4 s", "spell_desc_cloak": "Blocks the next hit for 8 s", "spell_desc_pin": "Fires a pin at a rival", "spell_desc_frost": "Freezes nearby rivals", "spell_desc_sheep": "Turns the leader into a sheep", "spell_desc_ring": "Doubles coin value for 6 s", "trap_root": "Trapped!", "trap_zap": "Zap!", "trap_ghost": "Boo!", "trap_mud": "Mud!", "trap_steam": "Steam!", "trap_barrel": "Boom!", "trap_portal": "Portal!", "trap_ray": "Zap!", "trap_blocked": "Blocked!"}
 }
 
 func _init() -> void:
@@ -242,9 +242,9 @@ func _init() -> void:
 	strings.es.merge({"winner_named": "¡GANA %s!", "unlock_new": "¡Nuevo!", "characters": "TAQUILLA", "locker_character": "Personaje", "locker_frame": "Marco", "locker_trail": "Estela", "locker_emotes": "Emotes", "locker_select": "ELEGIR", "locker_equipped": "EQUIPADO", "unlock_level": "Nivel %d", "cosmetic_madera": "Marco de madera", "cosmetic_hueso": "Marco de hueso", "cosmetic_calavera": "Marco calavera", "cosmetic_plata": "Marco de plata", "cosmetic_oro": "Marco de oro", "cosmetic_almas": "Marco de almas", "cosmetic_color": "Estela de color", "cosmetic_escarcha": "Estela de escarcha", "cosmetic_llanto": "Llanto", "cosmetic_pulgar": "Pulgar arriba", "cosmetic_fuego": "Fuego", "cosmetic_risa": "Risa", "cosmetic_enfado": "Enfado", "cosmetic_gg": "GG", "cosmetic_corazon": "Corazón"}, true)
 	strings.ca.merge({"winner_named": "GUANYA %s!", "unlock_new": "Nou!", "characters": "ARMARI", "locker_character": "Personatge", "locker_frame": "Marc", "locker_trail": "Estela", "locker_emotes": "Emotes", "locker_select": "TRIA", "locker_equipped": "EQUIPAT", "unlock_level": "Nivell %d", "cosmetic_madera": "Marc de fusta", "cosmetic_hueso": "Marc d'os", "cosmetic_calavera": "Marc calavera", "cosmetic_plata": "Marc de plata", "cosmetic_oro": "Marc d'or", "cosmetic_almas": "Marc d'ànimes", "cosmetic_color": "Estela de color", "cosmetic_escarcha": "Estela de gebre", "cosmetic_llanto": "Plor", "cosmetic_pulgar": "Polze amunt", "cosmetic_fuego": "Foc", "cosmetic_risa": "Riure", "cosmetic_enfado": "Enuig", "cosmetic_gg": "GG", "cosmetic_corazon": "Cor"}, true)
 	strings.en.merge({"winner_named": "%s WINS!", "unlock_new": "NEW!", "characters": "LOCKER", "locker_character": "Character", "locker_frame": "Frame", "locker_trail": "Trail", "locker_emotes": "Emotes", "locker_select": "SELECT", "locker_equipped": "EQUIPPED", "unlock_level": "Level %d", "cosmetic_madera": "Wood frame", "cosmetic_hueso": "Bone frame", "cosmetic_calavera": "Skull frame", "cosmetic_plata": "Silver frame", "cosmetic_oro": "Gold frame", "cosmetic_almas": "Soul frame", "cosmetic_color": "Color trail", "cosmetic_escarcha": "Frost trail", "cosmetic_llanto": "Cry", "cosmetic_pulgar": "Thumbs up", "cosmetic_fuego": "Fire", "cosmetic_risa": "Laugh", "cosmetic_enfado": "Anger", "cosmetic_gg": "GG", "cosmetic_corazon": "Heart"}, true)
-	strings.es.merge({"character_mago": "Brasa", "character_trol": "Colmillo", "character_gnomo": "Tuerca", "character_nigro": "Cripta", "character_role_mago": "Mago del fuego", "character_role_trol": "Trol del pantano", "character_role_gnomo": "Gnomo inventor", "character_role_nigro": "Nigromante", "profile_name_empty": "Tu nombre"}, true)
-	strings.ca.merge({"character_mago": "Brasa", "character_trol": "Ullal", "character_gnomo": "Femella", "character_nigro": "Cripta", "character_role_mago": "Mag del foc", "character_role_trol": "Trol del pantà", "character_role_gnomo": "Gnom inventor", "character_role_nigro": "Nigromant", "profile_name_empty": "El teu nom"}, true)
-	strings.en.merge({"character_mago": "Ember", "character_trol": "Fang", "character_gnomo": "Cog", "character_nigro": "Crypt", "character_role_mago": "Fire mage", "character_role_trol": "Swamp troll", "character_role_gnomo": "Inventor gnome", "character_role_nigro": "Necromancer", "profile_name_empty": "Your name"}, true)
+	strings.es.merge({"character_mago": "Ember", "character_trol": "Tusk", "character_gnomo": "Sprocket", "character_nigro": "Hex", "character_role_mago": "Mago del fuego", "character_role_trol": "Trol del pantano", "character_role_gnomo": "Gnomo inventor", "character_role_nigro": "Nigromante", "profile_name_empty": "Tu nombre"}, true)
+	strings.ca.merge({"character_mago": "Ember", "character_trol": "Tusk", "character_gnomo": "Sprocket", "character_nigro": "Hex", "character_role_mago": "Mag del foc", "character_role_trol": "Trol del pantà", "character_role_gnomo": "Gnom inventor", "character_role_nigro": "Nigromant", "profile_name_empty": "El teu nom"}, true)
+	strings.en.merge({"character_mago": "Ember", "character_trol": "Tusk", "character_gnomo": "Sprocket", "character_nigro": "Hex", "character_role_mago": "Fire mage", "character_role_trol": "Swamp troll", "character_role_gnomo": "Inventor gnome", "character_role_nigro": "Necromancer", "profile_name_empty": "Your name"}, true)
 	strings.es.merge({"trail_color": "Estela de color", "trail_oro": "Estela dorada", "trail_escarcha": "Estela de escarcha", "trail_almas": "Estela de almas"}, true)
 	strings.ca.merge({"trail_color": "Estela de color", "trail_oro": "Estela daurada", "trail_escarcha": "Estela de gebre", "trail_almas": "Estela d'ànimes"}, true)
 	strings.en.merge({"trail_color": "Color trail", "trail_oro": "Golden trail", "trail_escarcha": "Frost trail", "trail_almas": "Soul trail"}, true)
@@ -254,6 +254,73 @@ func _init() -> void:
 	strings.es.merge({"connection_unstable": "Conexión inestable"}, true)
 	strings.ca.merge({"connection_unstable": "Connexió inestable"}, true)
 	strings.en.merge({"connection_unstable": "Unstable connection"}, true)
+	# Fase 17: habilidades de personaje, hechizos nuevos y controles con ratón.
+	strings.es.merge({
+		"how": "Recoge doblones · Encadena combos · Roba con tus habilidades",
+		"key_skill_1": "CLIC IZQ", "key_skill_2": "CLIC DER", "key_skill_1_pad": "RB", "key_skill_2_pad": "LB",
+		"skills_title": "TUS HABILIDADES", "locker_skills_title": "HABILIDADES",
+		"skill_ember": "Bola de brasa", "skill_blink": "Salto de llama", "skill_cleave": "Hachazo", "skill_roar": "Rugido",
+		"skill_wrench": "Llave bumerán", "skill_mine": "Mina de muelle", "skill_skull": "Calavera errante", "skill_pit": "Fosa de almas",
+		"skill_desc_ember": "Bola de fuego en línea recta: tira doblones al que toca.",
+		"skill_desc_blink": "Saltas a donde apuntas y quemas al que esté al lado.",
+		"skill_desc_cleave": "Golpe en abanico delante de ti: tira muchos doblones.",
+		"skill_desc_roar": "Empuja y frena a los de alrededor y deshace sus proyectiles.",
+		"skill_desc_wrench": "Va y vuelve: golpea a todos los que cruza y te trae los doblones que toca.",
+		"skill_desc_mine": "Mina en el suelo que explota al pasar un rival (máximo 2).",
+		"skill_desc_skull": "Persigue un poco al rival, le tira doblones y lo frena.",
+		"skill_desc_pit": "Abre una fosa: atrapa a los de dentro y te llevas 2 doblones de cada uno.",
+		"spell_bomb": "Bomba de Brea", "spell_gold_rain": "Lluvia de Oro",
+		"spell_desc_bomb": "Lánzala a donde apuntes: explota al caer",
+		"spell_desc_gold_rain": "Caen 5 doblones a tu alrededor",
+		"spell_desc_pin": "Dispara un alfiler hacia donde apuntas",
+		"loading_controls": "WASD mover · Clic izq. / der. habilidades · Espacio esquivar · E hechizo",
+		"loading_tip_7": "El dash ya no golpea: úsalo para esquivar, mientras dura no te dan.",
+		"loading_tip_10": "Apunta con el ratón: las habilidades salen hacia la mira.",
+	}, true)
+	strings.ca.merge({
+		"how": "Recull doblons · Encadena combos · Roba amb les teves habilitats",
+		"key_skill_1": "CLIC ESQ", "key_skill_2": "CLIC DRT", "key_skill_1_pad": "RB", "key_skill_2_pad": "LB",
+		"skills_title": "LES TEVES HABILITATS", "locker_skills_title": "HABILITATS",
+		"skill_ember": "Bola de brasa", "skill_blink": "Salt de flama", "skill_cleave": "Destralada", "skill_roar": "Rugit",
+		"skill_wrench": "Clau bumerang", "skill_mine": "Mina de molla", "skill_skull": "Calavera errant", "skill_pit": "Fossa d'ànimes",
+		"skill_desc_ember": "Bola de foc en línia recta: fa caure doblons a qui toca.",
+		"skill_desc_blink": "Saltes on apuntes i cremes qui tinguis al costat.",
+		"skill_desc_cleave": "Cop en ventall davant teu: fa caure molts doblons.",
+		"skill_desc_roar": "Empeny i frena els del voltant i desfà els seus projectils.",
+		"skill_desc_wrench": "Va i torna: colpeja tothom que creua i et porta els doblons que toca.",
+		"skill_desc_mine": "Mina a terra que esclata quan passa un rival (màxim 2).",
+		"skill_desc_skull": "Persegueix una mica el rival, li fa caure doblons i el frena.",
+		"skill_desc_pit": "Obre una fossa: atrapa els de dins i t'emportes 2 doblons de cadascú.",
+		"spell_bomb": "Bomba de Brea", "spell_gold_rain": "Pluja d'Or",
+		"spell_desc_bomb": "Llança-la on apuntes: esclata en caure",
+		"spell_desc_gold_rain": "Cauen 5 doblons al teu voltant",
+		"spell_desc_pin": "Dispara una agulla cap on apuntes",
+		"loading_controls": "WASD moure · Clic esq. / dret habilitats · Espai esquivar · E encanteri",
+		"loading_tip_7": "El dash ja no colpeja: fes-lo servir per esquivar, mentre dura no et toquen.",
+		"loading_tip_10": "Apunta amb el ratolí: les habilitats surten cap a la mira.",
+	}, true)
+	strings.en.merge({
+		"how": "Collect coins · Chain combos · Steal with your skills",
+		"key_skill_1": "L-CLICK", "key_skill_2": "R-CLICK", "key_skill_1_pad": "RB", "key_skill_2_pad": "LB",
+		"skills_title": "YOUR SKILLS", "locker_skills_title": "SKILLS",
+		"skill_ember": "Ember Bolt", "skill_blink": "Flame Leap", "skill_cleave": "Cleave", "skill_roar": "Roar",
+		"skill_wrench": "Boomerang Wrench", "skill_mine": "Spring Mine", "skill_skull": "Wandering Skull", "skill_pit": "Soul Pit",
+		"skill_desc_ember": "A straight fireball: knocks coins off whoever it hits.",
+		"skill_desc_blink": "Leap to where you aim and burn anyone next to you.",
+		"skill_desc_cleave": "A wide swing in front of you: knocks off lots of coins.",
+		"skill_desc_roar": "Pushes and slows nearby rivals and cancels their projectiles.",
+		"skill_desc_wrench": "Goes and comes back: hits everyone it crosses and brings back the coins it touches.",
+		"skill_desc_mine": "A ground mine that blows up when a rival steps on it (2 max).",
+		"skill_desc_skull": "Slightly chases a rival, knocks off coins and slows them.",
+		"skill_desc_pit": "Opens a pit: traps those inside and you take 2 coins from each.",
+		"spell_bomb": "Tar Bomb", "spell_gold_rain": "Gold Rain",
+		"spell_desc_bomb": "Throw it where you aim: it blows up on landing",
+		"spell_desc_gold_rain": "5 coins rain down around you",
+		"spell_desc_pin": "Shoots a pin where you aim",
+		"loading_controls": "WASD move · L / R click skills · Space dodge · E spell",
+		"loading_tip_7": "The dash no longer hits: use it to dodge, you can't be hit while dashing.",
+		"loading_tip_10": "Aim with the mouse: skills fly towards the reticle.",
+	}, true)
 
 func t(key: String) -> String:
 	return str(strings.get(language, strings.es).get(key, key))
