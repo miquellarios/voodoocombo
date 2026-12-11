@@ -692,7 +692,7 @@ func _handle_events(events: Array) -> void:
 				# Como mucho un "¡Olé!" cada 4 s por bot (bailan a ratos seguidos).
 				if Time.get_ticks_msec() - int(taunt_pop_times.get(int(event.player), -100000)) > 4000:
 					taunt_pop_times[int(event.player)] = Time.get_ticks_msec()
-					Fx.pop(I18n.t("bot_taunt"), Vector2(event.pos) + OFFSET + Vector2(0, -78), Color("efe7da"))
+					Fx.pop(I18n.t("bot_taunt"), Vector2(event.pos) + OFFSET + Vector2(0, -108), Color("efe7da"))  # por encima del nombre
 			"player_hit":
 				Sfx.play("hit", randf_range(0.92, 1.08), 1.0 if int(event.victim) == local_player or int(event.attacker) == local_player else 0.5)
 			"deposit":
