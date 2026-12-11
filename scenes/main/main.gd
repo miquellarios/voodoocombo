@@ -120,7 +120,7 @@ var locker_tab := "character"
 var locker_name_label: Label
 var locker_role_label: Label
 var locker_frame_preview: TextureRect
-var locker_trail_preview: ColorRect
+var locker_trail_preview: Panel
 var locker_social_slot := 0
 var locker_preview_item := ""
 var spell_notice_time := 0.0
@@ -1218,6 +1218,15 @@ func _update_menu_dolls(delta: float) -> void:
 		var frame := 0 if Settings.reduce_motion else int((menu_doll_time + float(doll.get_meta("phase", 0.0))) * GameConfig.MENU_DOLL_FPS) % 6
 		(doll.texture as AtlasTexture).region = Rect2(frame * 224, 0, 224, 256)
 
+func _set_trail_preview_color(color: Color) -> void:
+	if not is_instance_valid(locker_trail_preview): return
+	var glow := StyleBoxFlat.new()
+	glow.bg_color = Color(color, 0.7)
+	glow.set_corner_radius_all(int(GameConfig.LOCKER_TRAIL_RECT.size.y * 0.5))
+	glow.shadow_color = Color(color, 0.45)
+	glow.shadow_size = 12
+	locker_trail_preview.add_theme_stylebox_override("panel", glow)
+
 func _build_characters() -> void:
 	_build_locker("character")
 
@@ -1255,10 +1264,12 @@ func _build_locker(tab: String) -> void:
 	preview_style.set_corner_radius_all(10)
 	preview_panel.add_theme_stylebox_override("panel", preview_style)
 	root.add_child(preview_panel)
-	locker_trail_preview = ColorRect.new()
+	# Pulido: la estela se ve como un brillo suave a los pies (antes era una barra plana que parecía un hueco).
+	locker_trail_preview = Panel.new()
+	locker_trail_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	locker_trail_preview.position = GameConfig.LOCKER_TRAIL_RECT.position
 	locker_trail_preview.size = GameConfig.LOCKER_TRAIL_RECT.size
-	locker_trail_preview.color = _locker_trail_color(str(Profile.cosmetics.get("trail", "color")))
+	_set_trail_preview_color(_locker_trail_color(str(Profile.cosmetics.get("trail", "color"))))
 	preview_panel.add_child(locker_trail_preview)
 	locker_frame_preview = TextureRect.new()
 	locker_frame_preview.position = GameConfig.LOCKER_FRAME_RECT.position
@@ -1357,16 +1368,17 @@ func _build_cosmetic_tab(root: Control, tab: String) -> void:
 		elif tab == "character":
 			icon.texture = load("res://assets/ui/retrato_%s_coral.png" % item_id)
 		else:
-			var swatch := ColorRect.new()
-			swatch.position = GameConfig.LOCKER_TRAIL_ICON_BAR_RECT.position
-			swatch.size = GameConfig.LOCKER_TRAIL_ICON_BAR_RECT.size
-			swatch.color = _locker_trail_color(item_id)
-			for glint_rect: Rect2 in GameConfig.LOCKER_TRAIL_ICON_GLINT_RECTS:
-				var glint := ColorRect.new()
-				glint.position = glint_rect.position
-				glint.size = glint_rect.size
-				glint.color = Color(1.0, 1.0, 1.0, 0.65)
-				swatch.add_child(glint)
+			# Pulido: la muestra de estela se dibuja como la estela del dash (bolitas que crecen), centrada.
+			var trail_color := _locker_trail_color(item_id)
+			var swatch := Control.new()
+			swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			swatch.set_anchors_preset(Control.PRESET_FULL_RECT)
+			swatch.draw.connect(func() -> void:
+				var middle := swatch.size * 0.5
+				for step in 7:
+					var u := float(step) / 6.0
+					swatch.draw_circle(middle + Vector2(lerpf(-48.0, 38.0, u), 0.0), lerpf(3.5, 13.0, u), Color(trail_color, lerpf(0.12, 0.95, u)))
+				swatch.draw_circle(middle + Vector2(42.0, -4.0), 4.0, Color(1, 1, 1, 0.75)))
 			icon = TextureRect.new()
 			icon.custom_minimum_size = GameConfig.LOCKER_CARD_ICON_SIZE
 			icon.add_child(swatch)
@@ -1568,7 +1580,7 @@ func _preview_locker_item(tab: String, item_id: String) -> void:
 	elif tab == "frame" and is_instance_valid(locker_frame_preview):
 		locker_frame_preview.texture = load("res://assets/ui/marco_%s.png" % ("hueso" if item_id == "calavera" else item_id))
 	elif tab == "trail" and is_instance_valid(locker_trail_preview):
-		locker_trail_preview.color = _locker_trail_color(item_id)
+		_set_trail_preview_color(_locker_trail_color(item_id))
 
 func _locker_trail_color(item_id: String) -> Color:
 	return {"color": Color("d9a8ff"), "oro": Color("ffd23f"), "escarcha": Color("7fe7ff"), "almas": Color("b06bff")}.get(item_id, Color("d9a8ff"))
@@ -1589,7 +1601,7 @@ func _build_nickname_dialog(return_to_characters: bool = false) -> void:
 	nick_line_edit.size = GameConfig.NICK_DIALOG_FIELD_SIZE
 	nick_line_edit.max_length = GameConfig.NICK_MAX_LENGTH
 	nick_line_edit.text = Profile.nick
-	nick_line_edit.placeholder_text = I18n.t("name_hint")
+	nick_line_edit.placeholder_text = I18n.t("name_placeholder")
 	nick_line_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	nick_line_edit.focus_mode = Control.FOCUS_ALL
 	nick_line_edit.text_submitted.connect(_save_nickname)
