@@ -302,6 +302,7 @@ func _quick_select() -> void:
 
 # ── SIN INTERNET (en clase): red local y "Alojar en mi PC" (fase 14) ──────
 func _lan_entry() -> void:
+	if online_state == "probing" and not online_room: _online_failed()
 	lan_screen = true
 	if Net.is_online_connected(): Net.leave_server()
 	online_state = "idle"
@@ -608,6 +609,8 @@ func _add_mode_illustration(mode_id: String, at: Vector2, include_detail: bool =
 			view.add_child(chest)
 
 func _local_room(selected_mode: String = "voodoo") -> void:
+	# Contra bots no hace falta el servidor: se corta la comprobación en curso para que no interfiera.
+	if online_state == "probing": _online_failed()
 	local = true
 	local_id = 2
 	room = local_directory.create(local_id, Profile.nick, Profile.character, Profile.cosmetics, GameConfig.NET_VERSION, selected_mode)
@@ -831,6 +834,12 @@ func _leave() -> void:
 	exit_requested.emit()
 
 func _error(reason: String) -> void:
+	# Arreglo (fase 18): si estás en una sala contra bots, que falle la comprobación del servidor online (va en
+	# segundo plano y tarda unos segundos) no te saca de la sala. Antes borraba la sala y te devolvía a JUGAR,
+	# así que al pulsar ¡LISTO! nunca se llegaba a la partida.
+	if local and not online_room and not room.is_empty() and reason in ["connect_failed", "server_lost"]:
+		_online_failed()
+		return
 	if reason in ["connect_failed", "server_lost"] and (online_state == "probing" or online_room or (Net.websocket and not lan_screen)):
 		var was_in_room := not room.is_empty()
 		room.clear()
