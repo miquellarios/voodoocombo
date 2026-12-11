@@ -358,7 +358,11 @@ func _update_bot(index: int, delta: float) -> void:
 		player.vel = Vector2.ZERO
 		return
 	var coin_positions: Array[Vector2] = []
-	for coin in coins: coin_positions.append(coin.pos)
+	# Pulido (fase 18): los bots no disputan una moneda que una persona tiene claramente más cerca.
+	for coin in coins:
+		if not _human_owns_coin(coin.pos, player.pos): coin_positions.append(coin.pos)
+	if coin_positions.is_empty():
+		for coin in coins: coin_positions.append(coin.pos)
 	var chest_positions: Array[Vector2] = []
 	if player.item.is_empty():
 		for chest in chests:
@@ -408,7 +412,8 @@ func _update_bot(index: int, delta: float) -> void:
 		player.bot_action_left = rng.randf_range(GameConfig.BOT_DECISION_MIN_SECONDS, GameConfig.BOT_DECISION_MAX_SECONDS)
 		_use_spell_for_bot(index)
 		# El dash ya no golpea: los bots lo usan para acercarse a los doblones lejanos.
-		if player.dash_cd <= 0.0 and direction.length() > 0.5 and rng.randf() < GameConfig.BOT_TRAVEL_DASH_CHANCE and _bot_goal_distance(index) > GameConfig.BOT_TRAVEL_DASH_DISTANCE:
+		var dash_chance := GameConfig.BOT_TRAVEL_DASH_CHANCE * (0.4 if _bot_far_ahead(index) else 1.0)
+		if player.dash_cd <= 0.0 and direction.length() > 0.5 and rng.randf() < dash_chance and _bot_goal_distance(index) > GameConfig.BOT_TRAVEL_DASH_DISTANCE:
 			_bot_dash(index, direction.normalized())
 	_bot_dodge(index, delta)
 	_bot_skills(index, delta)
@@ -417,6 +422,7 @@ func _update_bot(index: int, delta: float) -> void:
 	var speed_scale := (0.6 if SpellRules.is_active(player, "sheep") else (1.6 if SpellRules.is_active(player, "boots") else 1.0)) * _terrain_speed(player.pos) * zone_speed
 	if mode == "greed": speed_scale *= TeamRules.speed(int(player.coins))
 	if float(player.slow_left) > 0.0: speed_scale *= float(player.slow_mult)
+	speed_scale *= _bot_speed_scale(index)
 	var movement: Vector2 = player.dash_dir
 	if player.dash_left <= 0.0:
 		movement = direction
@@ -432,6 +438,31 @@ func _update_bot(index: int, delta: float) -> void:
 		for coin in coins:
 			if player.pos.distance_to(coin.pos) < GameConfig.SPELL_MAGNET_RADIUS:
 				coin.pos = coin.pos.move_toward(player.pos, 260.0 * delta)
+
+# Pulido (fase 18): ayudas para que una persona pueda ganar a los bots sin que se vean tontos.
+func _human_owns_coin(coin_pos: Vector2, bot_pos: Vector2) -> bool:
+	var bot_distance := bot_pos.distance_to(coin_pos)
+	for other in players:
+		if bool(other.get("is_bot", false)) or bool(other.get("disconnected", false)) or bool(other.get("ghost", false)): continue
+		if Vector2(other.pos).distance_to(coin_pos) < bot_distance * GameConfig.BOT_YIELD_RATIO: return true
+	return false
+
+func _best_human_score() -> int:
+	var best := -1
+	for other in players:
+		if bool(other.get("is_bot", false)) or bool(other.get("disconnected", false)): continue
+		best = maxi(best, int(other.score))
+	return best
+
+## Va muy por delante de todas las personas (como en los juegos de karts, afloja).
+func _bot_far_ahead(index: int) -> bool:
+	var human := _best_human_score()
+	if human < 0: return false
+	return int(players[index].score) > human + GameConfig.BOT_CATCHUP_MARGIN + int(human * 0.25)
+
+func _bot_speed_scale(index: int) -> float:
+	if _best_human_score() < 0: return 1.0
+	return GameConfig.BOT_SPEED_SCALE * (GameConfig.BOT_AHEAD_SPEED_SCALE if _bot_far_ahead(index) else 1.0)
 
 
 func _start_dash(index: int) -> void:
@@ -900,6 +931,7 @@ func _bot_skill_aim(index: int, skill: String) -> Variant:
 	var best_distance := INF
 	for target in players.size():
 		if not _is_enemy(index, target) or float(players[target].invuln) > 0.0: continue
+		if not bool(players[target].get("is_bot", false)) and elapsed < float(players[target].get("bot_spare_until", -1.0)): continue
 		var distance := origin.distance_to(players[target].pos)
 		if distance < best_distance:
 			best = target
@@ -1038,6 +1070,8 @@ func _apply_hit(victim_index: int, attacker_index: int, fraction: float, minimum
 	if previous_combo > 0: events.append({"type": "combo_lost", "player": victim_index, "combo": previous_combo, "pos": players[victim_index].pos})
 	var dropped := int(result.dropped)
 	events.append({"type": "player_hit", "victim": victim_index, "attacker": attacker_index, "dropped": dropped, "direct": steal_direct})
+	# Pulido (fase 18): tras un golpe, los bots dejan respirar a la persona unos segundos.
+	if not bool(players[victim_index].get("is_bot", false)): players[victim_index].bot_spare_until = elapsed + GameConfig.BOT_SPARE_HUMAN_SECONDS
 	if steal_direct and attacker_index >= 0:
 		players[attacker_index].coins += dropped
 		players[attacker_index].score = players[attacker_index].coins

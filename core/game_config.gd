@@ -373,7 +373,7 @@ const PICKUP_STREAK_HEIGHT := 92.0
 const PLAYER_NAME_INTRO_SECONDS := 3.0
 const PLAYER_NAME_CROWN_SECONDS := 1.5
 const SCORE_CARD_SLIDE_SECONDS := 0.25
-const SCORE_CARD_LOCAL_WIDTH := 286.0
+const SCORE_CARD_LOCAL_WIDTH := 282.0
 const SCORE_CARD_RIVAL_NUMBER_SIZE := 22
 const SPELL_SLOT_RING_WIDTH := 3.0
 const SPELL_SLOT_ICON_PULSE_SPEED := 5.0
@@ -482,7 +482,9 @@ const SFX_VOICES := 12
 # Fase 17: personajes en 3D (tools/arte/personajes3d.py). Son más estrechos que los 2D, así que van algo más grandes;
 # el ancla baja para que los pies (y ≈ 237 en la hoja) sigan sobre la sombra, ~26 px por debajo de la posición.
 const PLAYER_SPRITE_SCALE := 0.48
-const PLAYER_SPRITE_ANCHOR := Vector2(112.0, 184.0)
+const PLAYER_SPRITE_ANCHOR := Vector2(112.0, 184.0)  # (fase 17; desde la 18 el ancla sale de los pies en characters.json)
+# Fase 18: los pies del muñeco quedan este número de píxeles por debajo de su posición (sobre la sombra).
+const PLAYER_FEET_BELOW := 24.0
 const PLAYER_HEAD_TOP_Y := -50.0 # por si llega un personaje sin medir
 # Altura de la parte de arriba de cada muñeco (sombrero, orejas…) sobre su posición, ya a escala.
 const PLAYER_HEAD_TOPS := {"mago": -74.0, "trol": -61.0, "gnomo": -49.0, "nigro": -73.0}
@@ -490,7 +492,7 @@ const PLAYER_NAME_HEAD_GAP := 9.0
 const PLAYER_CROWN_SINK := 2.0
 const PLAYER_SHADOW_RECT := Rect2(-25.0, 14.0, 50.0, 16.0)
 const PLAYER_SHADOW_ALPHA := 0.6
-const PLAYER_LEAN_RADIANS := 0.09
+const PLAYER_LEAN_RADIANS := 0.05
 # Pulido: 0. El andar 3D ya trae sus saltitos y este bote, a otro ritmo, hacía temblar al muñeco.
 const PLAYER_BOB_PIXELS := 0.0
 const PLAYER_BOB_SPEED := 15.0
@@ -656,7 +658,7 @@ const TEAM_HIT_DROP_FRACTION := 0.5
 const COIN_PICKUP_RADIUS := 28.0
 const COIN_VACUUM_RADIUS := 66.0
 const COIN_VACUUM_SPEED := 240.0
-const BOT_TRAVEL_DASH_CHANCE := 0.25
+const BOT_TRAVEL_DASH_CHANCE := 0.15
 const BOT_TRAVEL_DASH_DISTANCE := 200.0
 const BOT_DODGE_DISTANCE := 150.0
 const BOT_DODGE_THINK_SECONDS := 0.5
@@ -667,7 +669,7 @@ const BOT_SKILL_GLOBAL_SECONDS := 0.3
 const BOT_AIM_ERROR := 36.0
 # Fase 17: los bots se cortan contra personas (Miquel: "pegan demasiado").
 const BOT_SKILL_GRACE_SECONDS := 4.0          # segundos del principio sin habilidades de bots
-const BOT_FIRE_CHANCE_VS_HUMAN := 0.6         # probabilidad de disparar cuando el objetivo es una persona
+const BOT_FIRE_CHANCE_VS_HUMAN := 0.25        # probabilidad de disparar cuando el objetivo es una persona (fase 18: antes 0,6)
 const BOT_AIM_ERROR_VS_HUMAN_MULT := 1.35     # más error de puntería contra personas
 const BOT_AIM_LEAD := 0.8
 const SOUL_COLOR := Color("9bffb8")
@@ -700,3 +702,10 @@ const LOBBY_DOLL_SCALE := 0.72
 const LOBBY_READY_Y := 584.0
 # Fila (en la hoja de 224×256) donde empieza cada muñeco 3D por arriba; los pies están en y ≈ 237.
 const SPRITE_TOP_Y := {"mago": 29.0, "trol": 51.0, "gnomo": 79.0, "nigro": 30.0}
+
+# Pulido (fase 18): bots más justos contra personas (probado con tests/fase18/score_probe.gd).
+const BOT_SPEED_SCALE := 0.92        # los bots van un poco más lentos que una persona
+const BOT_AHEAD_SPEED_SCALE := 0.88  # y aún más si van muy por delante de todas las personas
+const BOT_CATCHUP_MARGIN := 20       # "muy por delante": más de 20 puntos + 25 % por encima de la mejor persona
+const BOT_YIELD_RATIO := 0.8         # no van a por una moneda que una persona tiene a menos del 80 % de su distancia
+const BOT_SPARE_HUMAN_SECONDS := 5.0  # tras recibir un golpe, los bots no apuntan a esa persona durante este tiempo
