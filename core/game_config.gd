@@ -476,12 +476,13 @@ const COIN_RESPAWN_INTERVAL := 1.6
 # Fase 16: menos doblones, en racimos de 4 en arco. Hay menos en el mapa, pero cada racimo se encadena de un tirón.
 const COIN_CLUSTER_SIZE := 4
 const SFX_VOICES := 12
-# Fase 16: muñecos un 20 % más grandes. Crecen hacia arriba: los pies se quedan donde estaban (choques iguales).
-const PLAYER_SPRITE_SCALE := 0.44
-const PLAYER_SPRITE_ANCHOR := Vector2(112.0, 177.0)
+# Fase 17: personajes en 3D (tools/arte/personajes3d.py). Son más estrechos que los 2D, así que van algo más grandes;
+# el ancla baja para que los pies (y ≈ 237 en la hoja) sigan sobre la sombra, ~26 px por debajo de la posición.
+const PLAYER_SPRITE_SCALE := 0.48
+const PLAYER_SPRITE_ANCHOR := Vector2(112.0, 184.0)
 const PLAYER_HEAD_TOP_Y := -50.0 # por si llega un personaje sin medir
 # Altura de la parte de arriba de cada muñeco (sombrero, orejas…) sobre su posición, ya a escala.
-const PLAYER_HEAD_TOPS := {"mago": -66.0, "trol": -39.0, "gnomo": -37.0, "nigro": -47.0}
+const PLAYER_HEAD_TOPS := {"mago": -74.0, "trol": -61.0, "gnomo": -49.0, "nigro": -73.0}
 const PLAYER_NAME_HEAD_GAP := 9.0
 const PLAYER_CROWN_SINK := 2.0
 const PLAYER_SHADOW_RECT := Rect2(-25.0, 14.0, 50.0, 16.0)
