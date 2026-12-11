@@ -535,7 +535,7 @@ func _mode_select(action: String) -> void:
 		button.position = card.position
 		button.size = card.size
 		button.text = ""
-		button.tooltip_text = I18n.t(mode_id)
+		# (fase 18: sin tooltip; la carta ya pone el nombre y el tooltip tapaba las reglas)
 		button.focus_mode = Control.FOCUS_ALL
 		for state_name in ["normal", "hover", "pressed", "focus", "disabled"]: button.add_theme_stylebox_override(state_name, StyleBoxEmpty.new())
 		button.focus_entered.connect(func() -> void: style.border_color = GameConfig.EMBER; style.set_border_width_all(4))
@@ -677,24 +677,19 @@ func _build_room() -> void:
 	mode_panel.add_theme_stylebox_override("panel", mode_style)
 	view.add_child(mode_panel)
 	_add_mode_illustration(str(room.mode), Vector2(445, 42), false)
-	_label(I18n.t(str(room.mode)), Vector2(552, 28), Vector2(210, 38), 24).add_theme_font_override("font", ThemeBuilder.title_font(24))
+	var mode_title := _label(I18n.t(str(room.mode)), Vector2(546, 28), Vector2(222, 38), 20)
+	mode_title.add_theme_font_override("font", ThemeBuilder.title_font(20))
+	mode_title.clip_text = true
 	_label(I18n.t("rules_" + str(room.mode)), Vector2(552, 69), Vector2(210, 76), 17)
 	var host_hint := _label("", Vector2(552, 146), Vector2(210, 24), 15)
 	if int(room.host) != local_id: host_hint.text = I18n.t("host_chooses_mode")
-	var mode_left := Button.new()
-	mode_left.text = "‹"
-	mode_left.position = Vector2(770, 32)
-	mode_left.size = Vector2(28, 35)
-	mode_left.pressed.connect(func(): _cycle_room_mode(-1))
-	mode_left.disabled = int(room.host) != local_id
-	view.add_child(mode_left)
-	var mode_right := Button.new()
-	mode_right.text = "›"
-	mode_right.position = Vector2(805, 32)
-	mode_right.size = Vector2(28, 35)
-	mode_right.pressed.connect(func(): _cycle_room_mode(1))
-	mode_right.disabled = int(room.host) != local_id
-	view.add_child(mode_right)
+	# Arreglo (fase 18): las flechas para cambiar de modo eran dos botones diminutos pegados al título y parecían
+	# una coma. Ahora son dos botones redondos claros, a la derecha del panel, y solo los ve quien manda en la sala.
+	if int(room.host) == local_id:
+		var mode_left := _solid_button("‹", Vector2(776, 36), Vector2(50, 50), func(): _cycle_room_mode(-1), false)
+		mode_left.add_theme_font_size_override("font_size", 30)
+		var mode_right := _solid_button("›", Vector2(776, 100), Vector2(50, 50), func(): _cycle_room_mode(1), false)
+		mode_right.add_theme_font_size_override("font_size", 30)
 	# Duración como una pastilla junto al modo (antes flotaba sobre el estandarte).
 	var duration := _solid_button(str(room.duration) + " s",Vector2(852,64),Vector2(112,46),func(): _action("duration",{"seconds":GameConfig.MATCH_DURATIONS[(GameConfig.MATCH_DURATIONS.find(int(room.duration))+1)%3]}), false)
 	duration.disabled = local_id != int(room.host) or room.mode == "survival"
@@ -1079,7 +1074,7 @@ func _exit_tree() -> void:
 func _lobby_head_y(character: String, slot: int) -> float:
 	var top: float = GameConfig.SPRITE_TOP_Y.get(character, 40.0)
 	var grow := 1.15 if slot == 1 else 1.0
-	return GameConfig.LOBBY_DOLL_FEET_Y - (237.0 - top) * GameConfig.LOBBY_DOLL_SCALE * grow
+	return GameConfig.LOBBY_DOLL_FEET_Y - (CharacterAnim.feet_y(CharacterAnim.metadata()) - top) * GameConfig.LOBBY_DOLL_SCALE * grow
 
 func _draw() -> void:
 	draw_texture_rect(background, Rect2(Vector2.ZERO, size), false)
@@ -1116,14 +1111,17 @@ func _draw() -> void:
 				"dance_0": angle = sin(animation_time * TAU * 4) * deg_to_rad(15); lift = absf(sin(animation_time * 8)) * 8
 				"dance_1": scale_value.x *= -1 if int(animation_time / 0.12) % 2 else 1; lift = absf(sin(animation_time * 8)) * 12
 				"dance_2": lift = absf(sin(animation_time * 5)) * 35; scale_value *= Vector2(1 - lift / 150, 1 + lift / 150)
-				"dance_3": angle = sin(animation_time * 30) * 0.06; row = 4
+				"dance_3": angle = sin(animation_time * 30) * 0.06; row = CharacterAnim.row(CharacterAnim.metadata(), "win")
 		var feet := Vector2(center.x, GameConfig.LOBBY_DOLL_FEET_Y)
 		if bool(player.get("ready", false)):
 			draw_set_transform(feet + Vector2(0, 14), 0.0, Vector2(1.0, 0.26))
 			draw_arc(Vector2.ZERO, 106.0, 0.0, TAU, 64, Color("7ed957", 0.6), 5.0, true)
 			draw_circle(Vector2.ZERO, 100.0, Color("7ed957", 0.08))
 		draw_set_transform(feet + Vector2(0, -lift), angle, scale_value * GameConfig.LOBBY_DOLL_SCALE)
-		draw_texture_rect_region(sheet, Rect2(-112, -237, 224, 256), Rect2((int(animation_time * 6) % 6) * 224, row * 256, 224, 256))
+		var meta := CharacterAnim.metadata()
+		var anim_name := "win" if row != 0 else "idle"
+		var frame_index := CharacterAnim.frame_at(meta, anim_name, animation_time + slot * 0.37)
+		draw_texture_rect_region(sheet, Rect2(-112, -CharacterAnim.feet_y(meta), 224, 256), Rect2(frame_index * 224, (row if row != 0 else CharacterAnim.row(meta, "idle", "down")) * 256, 224, 256))
 		draw_set_transform(Vector2.ZERO)
 		if item.begins_with("dance"):
 			draw_string(ThemeDB.fallback_font, center + Vector2(55, -155 - lift), "♪", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, GameConfig.EMBER)

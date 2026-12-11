@@ -42,5 +42,17 @@ func _migrate_legacy_user_data() -> void:
 func _ready() -> void:
 	if not dedicated_server: get_tree().root.tree_exiting.connect(_on_clean_exit, CONNECT_ONE_SHOT)
 
+# Arreglo (fase 18): al cerrar con la X de la ventana o con Alt+F4, en Windows no siempre llegaba a borrarse el
+# candado y la siguiente vez salía "EL JUEGO SE CERRÓ LA ÚLTIMA VEZ" sin haberse cerrado mal. Ahora se borra en
+# cuanto se pide cerrar, y otra vez al salir del árbol por si se sale con el botón SALIR.
+func _notification(what: int) -> void:
+	if dedicated_server: return
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE or what == NOTIFICATION_EXIT_TREE: _on_clean_exit()
+
 func _on_clean_exit() -> void:
 	if FileAccess.file_exists(LOCK_PATH): DirAccess.remove_absolute(ProjectSettings.globalize_path(LOCK_PATH))
+
+## Para salir del juego desde el menú: borra el candado antes de cerrar.
+func quit_game() -> void:
+	_on_clean_exit()
+	get_tree().quit()
