@@ -1046,6 +1046,10 @@ func _update_hud() -> void:
 	var skill_intro := hud_root.get_node_or_null("SkillIntro") as Control
 	if skill_intro:
 		var intro_alpha := 1.0 if state == "countdown" else clampf((GameConfig.SKILL_INTRO_SECONDS - elapsed) / GameConfig.SKILL_INTRO_FADE, 0.0, 1.0)
+		# Si tu muñeco pasa por debajo, el panel se aparta (casi transparente) para no taparte.
+		if not players.is_empty() and local_player < players.size():
+			var me_screen: Vector2 = OFFSET + Vector2(players[local_player].pos)
+			if Rect2(skill_intro.position, skill_intro.size).grow(40.0).has_point(me_screen): intro_alpha = minf(intro_alpha, 0.2)
 		skill_intro.modulate.a = intro_alpha
 		skill_intro.visible = intro_alpha > 0.0 and state in ["countdown", "playing"]
 	var spell_icon := hud_root.get_node_or_null("SpellIcon") as TextureRect
