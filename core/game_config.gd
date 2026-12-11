@@ -61,7 +61,7 @@ const NET_CONNECT_MAX_ATTEMPTS := 3
 const INVITE_ADDRESS_LENGTH := 7
 const UPNP_DISCOVERY_TIMEOUT_MS := 3500
 const ONLINE_HOST := ""
-const PROJECT_VERSION := "0.18.0"
+const PROJECT_VERSION := "0.18.2"
 const HOST_START_TIMEOUT_SECONDS := 5.0
 const NET_CONNECT_TIMEOUT_SECONDS := 6.0
 const NET_WS_PORT := 7780 # servidor online (WebSocket); Caddy lo publica como wss://<dominio>/ws
@@ -706,8 +706,11 @@ const LOBBY_READY_Y := 584.0
 const SPRITE_TOP_Y := {"mago": 29.0, "trol": 51.0, "gnomo": 79.0, "nigro": 30.0}
 
 # Pulido (fase 18): bots más justos contra personas (probado con tests/fase18/score_probe.gd).
-const BOT_SPEED_SCALE := 0.92        # los bots van un poco más lentos que una persona
-const BOT_AHEAD_SPEED_SCALE := 0.88  # y aún más si van muy por delante de todas las personas
-const BOT_CATCHUP_MARGIN := 20       # "muy por delante": más de 20 puntos + 25 % por encima de la mejor persona
+const BOT_SPEED_SCALE := 0.84        # los bots van más lentos que una persona (fase 18b: con 0,92 una persona nueva sacaba la mitad)
+const BOT_AHEAD_SPEED_SCALE := 0.78  # y aún más si van muy por delante de todas las personas
+const BOT_TAUNT_FULL_LEAD := 40.0   # con esta ventaja sobre la mejor persona, baila casi siempre
+const BOT_TAUNT_CHANCE := 0.3      # el bot que va muy por delante se para a bailar (en cada decisión, cada ~0,5 s)
+const BOT_TAUNT_SECONDS := 1.2
+const BOT_CATCHUP_MARGIN := 5        # "muy por delante": más de 5 puntos + 5 % por encima de la mejor persona
 const BOT_YIELD_RATIO := 0.8         # no van a por una moneda que una persona tiene a menos del 80 % de su distancia
 const BOT_SPARE_HUMAN_SECONDS := 5.0  # tras recibir un golpe, los bots no apuntan a esa persona durante este tiempo

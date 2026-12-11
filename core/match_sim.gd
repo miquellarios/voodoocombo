@@ -357,6 +357,12 @@ func _update_bot(index: int, delta: float) -> void:
 	if player.stun > 0.0:
 		player.vel = Vector2.ZERO
 		return
+	# Fase 18b: el bot que va muy por delante de todas las personas se para a bailar un momento (se ve en la
+	# partida con unas notas). Así una persona nueva puede alcanzarlo sin que el bot parezca tonto.
+	if float(player.get("bot_taunt_left", 0.0)) > 0.0:
+		player.bot_taunt_left = float(player.bot_taunt_left) - delta
+		player.vel = Vector2.ZERO
+		return
 	var coin_positions: Array[Vector2] = []
 	# Pulido (fase 18): los bots no disputan una moneda que una persona tiene claramente más cerca.
 	for coin in coins:
@@ -410,6 +416,11 @@ func _update_bot(index: int, delta: float) -> void:
 	player.bot_action_left = float(player.bot_action_left) - delta
 	if player.bot_action_left <= 0.0:
 		player.bot_action_left = rng.randf_range(GameConfig.BOT_DECISION_MIN_SECONDS, GameConfig.BOT_DECISION_MAX_SECONDS)
+		if _bot_far_ahead(index) and player.dash_left <= 0.0 and rng.randf() < _bot_taunt_chance(index):
+			player.bot_taunt_left = GameConfig.BOT_TAUNT_SECONDS
+			player.vel = Vector2.ZERO
+			events.append({"type": "bot_taunt", "player": index, "pos": player.pos})
+			return
 		_use_spell_for_bot(index)
 		# El dash ya no golpea: los bots lo usan para acercarse a los doblones lejanos.
 		var dash_chance := GameConfig.BOT_TRAVEL_DASH_CHANCE * (0.4 if _bot_far_ahead(index) else 1.0)
@@ -458,7 +469,13 @@ func _best_human_score() -> int:
 func _bot_far_ahead(index: int) -> bool:
 	var human := _best_human_score()
 	if human < 0: return false
-	return int(players[index].score) > human + GameConfig.BOT_CATCHUP_MARGIN + int(human * 0.25)
+	return int(players[index].score) > human + GameConfig.BOT_CATCHUP_MARGIN + int(human * 0.05)
+
+## Cuanto más por delante va, más a menudo se para a bailar (con 40 puntos de más, casi siempre).
+func _bot_taunt_chance(index: int) -> float:
+	var human := _best_human_score()
+	var threshold := human + GameConfig.BOT_CATCHUP_MARGIN + int(human * 0.05)
+	return clampf(float(int(players[index].score) - threshold) / GameConfig.BOT_TAUNT_FULL_LEAD, GameConfig.BOT_TAUNT_CHANCE, 0.9)
 
 func _bot_speed_scale(index: int) -> float:
 	if _best_human_score() < 0: return 1.0

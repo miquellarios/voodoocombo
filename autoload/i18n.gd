@@ -92,6 +92,10 @@ func _init() -> void:
 	strings.es.merge({"name_placeholder": "Tu nombre"}, true)
 	strings.ca.merge({"name_placeholder": "El teu nom"}, true)
 	strings.en.merge({"name_placeholder": "Your name"}, true)
+	# Fase 18b: lo que dice el bot que va muy por delante cuando se para a bailar.
+	strings.es.merge({"bot_taunt": "¡Olé!"}, true)
+	strings.ca.merge({"bot_taunt": "Olé!"}, true)
+	strings.en.merge({"bot_taunt": "Olé!"}, true)
 	strings.es.merge({"medal_primera_sangre": "¡Primera sangre!", "medal_venganza": "¡Venganza!", "medal_remontada": "¡Remontada!", "medal_robo_maestro": "¡Robo maestro!", "medal_racha": "¡En racha!", "medal_por_los_pelos": "¡Por los pelos!", "medal_intocable": "¡Intocable!", "medal_rey_combo": "¡Rey del combo!"}, true)
 	strings.ca.merge({"medal_primera_sangre": "Primera sang!", "medal_venganza": "Venjança!", "medal_remontada": "Remuntada!", "medal_robo_maestro": "Robatori mestre!", "medal_racha": "En ratxa!", "medal_por_los_pelos": "Pels pèls!", "medal_intocable": "Intocable!", "medal_rey_combo": "Rei del combo!"}, true)
 	strings.en.merge({"medal_primera_sangre": "First blood!", "medal_venganza": "Revenge!", "medal_remontada": "Comeback!", "medal_robo_maestro": "Master thief!", "medal_racha": "On a streak!", "medal_por_los_pelos": "Close call!", "medal_intocable": "Untouchable!", "medal_rey_combo": "Combo king!"}, true)

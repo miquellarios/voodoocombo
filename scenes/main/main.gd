@@ -134,6 +134,8 @@ var nick_dialog_returns_to_characters := false
 var player_name_font: Font
 var menu_dolls: Array[TextureRect] = []
 var player_facing := {}
+var fps_layer: CanvasLayer = null
+var taunt_pop_times := {}
 var match_sheets := {}
 var match_metadata := {}
 var menu_doll_time := 0.0
@@ -506,6 +508,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		Settings.toggle_fullscreen()
 		get_viewport().set_input_as_handled()
 		return
+	# Fase 18b: F3 enseña los FPS arriba a la derecha (para ver si va fluido en cada ordenador).
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F3:
+		_toggle_fps_label()
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
 		last_input_controller = true
 	elif event is InputEventKey or event is InputEventMouseButton:
@@ -681,6 +688,11 @@ func _handle_events(events: Array) -> void:
 				Fx.squash[int(event.player)] = GameConfig.JUICE_SQUASH_SECONDS * 1.6
 				Sfx.play("thud", randf_range(0.9, 1.1), 1.0 if int(event.player) == local_player else 0.4)
 				if int(event.player) == local_player: Fx.shake.emit(GameConfig.WALL_SHAKE)
+			"bot_taunt":
+				# Como mucho un "¡Olé!" cada 4 s por bot (bailan a ratos seguidos).
+				if Time.get_ticks_msec() - int(taunt_pop_times.get(int(event.player), -100000)) > 4000:
+					taunt_pop_times[int(event.player)] = Time.get_ticks_msec()
+					Fx.pop(I18n.t("bot_taunt"), Vector2(event.pos) + OFFSET + Vector2(0, -78), Color("efe7da"))
 			"player_hit":
 				Sfx.play("hit", randf_range(0.92, 1.08), 1.0 if int(event.victim) == local_player or int(event.attacker) == local_player else 0.5)
 			"deposit":
@@ -2399,7 +2411,7 @@ func _add_unlock_card(root: Control, unlock: Dictionary) -> void:
 	equip.size = Vector2(230,45)
 	var card := Panel.new()
 	card.position = Vector2(24.0, 505.0)
-	card.size = Vector2(230.0, 112.0)
+	card.size = Vector2(230.0, 128.0)  # (fase 18b: más alto; el nombre tapaba el marco)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color("241838", 0.96)
 	style.border_color = GameConfig.EMBER
@@ -2413,23 +2425,23 @@ func _add_unlock_card(root: Control, unlock: Dictionary) -> void:
 		var frame := TextureRect.new()
 		frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		frame.texture = load("res://assets/ui/marco_%s.png" % ("hueso" if String(unlock.id) == "calavera" else unlock.id))
-		frame.position = Vector2(80, 35)
-		frame.size = Vector2(68, 68)
+		frame.position = Vector2(87, 32)
+		frame.size = Vector2(56, 56)
 		frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(frame)
 	elif String(unlock.type) == "emote":
 		var emote_icon := _result_emote_icon(String(unlock.id))
-		emote_icon.position = Vector2(82, 35)
-		emote_icon.size = Vector2(64, 64)
+		emote_icon.position = Vector2(87, 32)
+		emote_icon.size = Vector2(56, 56)
 		card.add_child(emote_icon)
 	else:
 		var trail_swatch := ColorRect.new()
-		trail_swatch.position = Vector2(102, 46)
+		trail_swatch.position = Vector2(103, 36)
 		trail_swatch.size = Vector2(24, 48)
 		trail_swatch.color = {"oro": GameConfig.GOLD, "escarcha": Color("7fe7ff"), "almas": Color("b06bff")}.get(String(unlock.id), Color.WHITE)
 		card.add_child(trail_swatch)
-	var name := _hud_label(card, Vector2(6, 75), Vector2(218, 30), 16, HORIZONTAL_ALIGNMENT_CENTER)
+	var name := _hud_label(card, Vector2(6, 92), Vector2(218, 30), 16, HORIZONTAL_ALIGNMENT_CENTER)
 	name.text = I18n.t("cosmetic_" + String(unlock.id))
 
 func _end_match_cleanup() -> void:
@@ -2659,6 +2671,8 @@ func _draw() -> void:
 					draw_circle(pos + Vector2.from_angle(angle) * 32, 3, Color("b06bff", 0.6))
 		var casting := float(player.get("cast_left", 0.0)) > 0.0
 		var anim_name := "hurt" if player.stun > 0.0 else ("dash" if player.dash_left > 0.0 or casting else ("walk" if player.vel.length() > 10.0 else "idle"))
+		# Fase 18b: el bot que va muy por delante se para a bailar (animación de victoria, mirando a cámara).
+		if float(player.get("bot_taunt_left", 0.0)) > 0.0 and player.stun <= 0.0: anim_name = "win"
 		if float(player.get("slow_left", 0.0)) > 0.0 or float(player.get("rooted_left", 0.0)) > 0.0:
 			# Ralentizado (calavera, rugido) o atrapado en la fosa: almas verdes girando a los pies.
 			var tint := GameConfig.SOUL_COLOR if float(player.get("rooted_left", 0.0)) > 0.0 or float(player.get("slow_mult", 1.0)) <= SkillRules.SKULL_SLOW else GameConfig.EMBER
@@ -3057,6 +3071,31 @@ func _button(root: Control, text: String, offset: Vector2, action: Callable) -> 
 		button.grab_focus()
 		root.set_meta("focus_set", true)
 	return button
+
+func _toggle_fps_label() -> void:
+	if fps_layer != null and is_instance_valid(fps_layer):
+		fps_layer.queue_free()
+		fps_layer = null
+		return
+	fps_layer = CanvasLayer.new()
+	fps_layer.layer = 120
+	add_child(fps_layer)
+	var label := Label.new()
+	label.position = Vector2(1130, 690)
+	label.size = Vector2(140, 26)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	label.add_theme_font_override("font", ThemeBuilder.font("Oswald-Bold.woff2"))
+	label.add_theme_font_size_override("font_size", 18)
+	label.add_theme_constant_override("outline_size", 5)
+	label.add_theme_color_override("font_outline_color", Color("0b0710"))
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fps_layer.add_child(label)
+	var timer := Timer.new()
+	timer.wait_time = 0.5
+	timer.autostart = true
+	timer.timeout.connect(func(): label.text = "%d FPS" % Engine.get_frames_per_second())
+	fps_layer.add_child(timer)
+	label.text = "%d FPS" % Engine.get_frames_per_second()
 
 ## Fase 18: flechas redondas y grandes (con la letra del menú, "‹" y "›" eran casi invisibles).
 func _style_round_arrow(button: Button) -> void:

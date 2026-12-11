@@ -13,7 +13,7 @@ fi
 "$GODOT" --headless --path . res://tests/server_fixture.tscn -- "${SERVIDOR_ARGS[@]}" --jitter >"$LOGS/skills-server.log" 2>&1 &
 PIDS=($!)
 trap 'kill "${PIDS[@]}" 2>/dev/null' EXIT
-sleep 1.5
+sleep 3
 for ROL in A B; do
   "$GODOT" --headless --path . --script res://tests/fase17/net_skills.gd -- "$ROL" $DESTINO >"$LOGS/skills-$ROL.log" 2>&1 &
   PIDS+=($!)
