@@ -19,12 +19,20 @@ func _feedback(target: float, tone: float) -> void:
 	feedback_tween = create_tween()
 	feedback_tween.tween_property(self, "scale", Vector2.ONE * target, 0.1)
 
+var _was_active := false
+
 func _process(delta: float) -> void:
-	if not Settings.reduce_motion: phase += delta
-	queue_redraw()
+	# Solo se redibuja el botón con foco o ratón encima (antes, todos los botones en cada fotograma).
+	var active := has_focus() or is_hovered()
+	if active and not Settings.reduce_motion: phase += delta
+	if active or _was_active: queue_redraw()
+	_was_active = active
 
 func _draw() -> void:
 	if not has_focus() and not is_hovered(): return
+	# Pulido: el alfiler y la línea son para los botones de texto. Las tarjetas (sin texto) y los botones con fondo
+	# ya marcan el foco con su borde, y encima quedaba montado.
+	if text.is_empty() or (has_theme_stylebox_override("normal") and get_theme_stylebox("normal") is StyleBoxFlat): return
 	var tint := GameConfig.EMBER
 	draw_circle(Vector2(12.0, size.y * 0.5), 3.0, tint)
 	draw_line(Vector2(12, size.y * 0.5), Vector2(25, size.y * 0.5 + 13), GameConfig.BONE_TEXT, 2)

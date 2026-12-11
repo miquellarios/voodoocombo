@@ -689,3 +689,13 @@ const MENU_DOLL_FEET := [Vector2(143.0, 600.0), Vector2(313.0, 600.0), Vector2(9
 const MENU_DOLL_FEET_Y := 237.0
 const MENU_DOLL_SCALE := 0.92
 const MENU_DOLL_FPS := 7.0
+
+# Pulido: fila de botones de la pantalla JUGAR (contra bots, sin internet, menú), por encima de las velas del fondo.
+const LOBBY_ENTRY_BUTTONS_Y := 530.0
+
+# Pulido: sala (lobby) con los muñecos de pie en las peanas del fondo.
+const LOBBY_DOLL_FEET_Y := 566.0
+const LOBBY_DOLL_SCALE := 0.72
+const LOBBY_READY_Y := 584.0
+# Fila (en la hoja de 224×256) donde empieza cada muñeco 3D por arriba; los pies están en y ≈ 237.
+const SPRITE_TOP_Y := {"mago": 29.0, "trol": 51.0, "gnomo": 79.0, "nigro": 30.0}

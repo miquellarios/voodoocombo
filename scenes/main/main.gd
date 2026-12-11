@@ -1723,6 +1723,13 @@ func _on_settings_closed() -> void:
 func _build_pause() -> void:
 	_clear_hud()
 	var root := _new_overlay()
+	Fx.clear_text()
+	# Pulido: la arena se oscurece detrás del menú de pausa (antes el texto se mezclaba con muñecos y nombres).
+	var dim := ColorRect.new()
+	dim.color = Color(0.03, 0.02, 0.06, 0.8)
+	dim.size = Vector2(1280, 720)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(dim)
 	_label(root, I18n.t("pause"), Vector2(0, 190), 48, GameConfig.BONE_TEXT, true)
 	_button(root, I18n.t("continue"), Vector2(0, 275), func(): state = "playing"; _build_hud())
 	_button(root, I18n.t("settings"), Vector2(0, 345), _build_settings)

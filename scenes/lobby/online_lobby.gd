@@ -168,12 +168,14 @@ func _entry() -> void:
 		paste.add_theme_font_size_override("font_size", 16)
 		paste.add_theme_color_override("font_color", GameConfig.LOADING_MUTED_TEXT)
 	# Abajo: contra bots, sin internet (no en la web: el navegador no abre servidores ni UDP) y menú.
+	# Pulido: botones de verdad justo debajo de los paneles (antes eran texto suelto encima de las velas del fondo).
+	# Contra bots es el botón principal: es como se juega sin servidor.
 	var web := OS.has_feature("web")
-	_button("bots", Vector2(130 if not web else 300, 640), Vector2(320, 50), func(): _mode_select("bots"))
+	var row_y := GameConfig.LOBBY_ENTRY_BUTTONS_Y
+	_solid_button("bots", Vector2(190 if not web else 330, row_y), Vector2(300, 54), func(): _mode_select("bots"))
 	if not web:
-		var lan := _button("offline_play", Vector2(460, 640), Vector2(420, 50), _lan_entry)
-		lan.add_theme_color_override("font_color", GameConfig.LOADING_MUTED_TEXT)
-	_button("menu", Vector2(890 if not web else 680, 640), Vector2(260, 50), _back_to_menu)
+		_solid_button("offline_play", Vector2(510, row_y), Vector2(300, 54), _lan_entry, false)
+	_solid_button("menu", Vector2(830 if not web else 650, row_y), Vector2(260, 54), _back_to_menu, false)
 	_start_probe()
 	_update_status()
 
@@ -308,7 +310,8 @@ func _lan_entry() -> void:
 	_new_view()
 	_refresh_interfaces()
 	_add_title_backplate(Vector2(380, 24), Vector2(520, 76))
-	_label(I18n.t("lan_title"), Vector2(0, 32), Vector2(1280, 58), 40)
+	var lan_title := _label(I18n.t("lan_title"), Vector2(0, 32), Vector2(1280, 58), 38)
+	lan_title.add_theme_font_override("font", ThemeBuilder.title_font(38))
 	_entry_panel(Rect2(52, 112, 550, 510))
 	_entry_panel(Rect2(630, 112, 598, 510))
 	_label(I18n.t("online_create_title"), Vector2(80, 132), Vector2(490, 44), 28)
@@ -336,8 +339,8 @@ func _lan_entry() -> void:
 	code_field = invite_field
 	_button("online_paste", Vector2(1004, 449), Vector2(192, 48), _paste_invite)
 	_button("join_room", Vector2(656, 506), Vector2(540, 48), _join_invite)
-	_button("bots", Vector2(300, 640), Vector2(300, 48), func(): _mode_select("bots"))
-	_button("back", Vector2(940, 640), Vector2(260, 48), _entry)
+	_solid_button("bots", Vector2(300, 640), Vector2(300, 50), func(): _mode_select("bots"), false)
+	_solid_button("back", Vector2(940, 640), Vector2(260, 50), _entry, false)
 	_refresh_room_list()
 
 func _entry_panel(rect: Rect2) -> Panel:
@@ -502,7 +505,8 @@ func _connected() -> void:
 func _mode_select(action: String) -> void:
 	_new_view()
 	_add_title_backplate(Vector2(340, 18), Vector2(600, 78))
-	_label(I18n.t("choose_mode"), Vector2(0, 26), Vector2(1280, 62), 42)
+	var mode_title := _label(I18n.t("choose_mode"), Vector2(0, 26), Vector2(1280, 62), 40)
+	mode_title.add_theme_font_override("font", ThemeBuilder.title_font(40))
 	var modes: Array = GameConfig.MODES
 	var card_buttons: Array[Button] = []
 	for index in modes.size():
@@ -703,13 +707,16 @@ func _build_room() -> void:
 			if room.mode == "greed":
 				var team := _button("team_change",center + Vector2(-78,-245),Vector2(156,40),func(): _action("team",{"index":index}))
 				team.disabled = local_id != int(room.host) or bool(player.is_bot)
-			_label(str(player.name), center + Vector2(-115, 14), Vector2(230, 36), 24)
-			_label(I18n.t("lobby_ready") if bool(player.ready) else "…", center + Vector2(-115, 48), Vector2(230, 36), 22).modulate = Color("63a83a") if player.ready else Color.WHITE
+			# Pulido: el muñeco está de pie en su peana; el nombre, sobre la cabeza; "¡LISTO!", en el frente de la peana.
+			var name_y := _lobby_head_y(str(player.character), slot) - 42.0
+			_label(str(player.name), Vector2(center.x - 115, name_y), Vector2(230, 36), 24)
+			var ready_label := _label(I18n.t("lobby_ready") if bool(player.ready) else "…", Vector2(center.x - 115, GameConfig.LOBBY_READY_Y), Vector2(230, 30), 19)
+			ready_label.modulate = Color("7ed957") if player.ready else Color(1, 1, 1, 0.6)
 			if int(player.peer_id) == int(room.host):
 				var crown := TextureRect.new()
 				crown.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 				crown.texture = load("res://assets/characters/crown.png")
-				crown.position = center + Vector2(-24, -190)
+				crown.position = Vector2(center.x - 24, name_y - 30)
 				crown.size = Vector2(48, 32)
 				crown.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 				view.add_child(crown)
@@ -1059,6 +1066,12 @@ func _exit_tree() -> void:
 	if connection_pending and hosting_here: Net.stop_host_server()
 	mapper.close()
 
+## Altura (en pantalla) de la coronilla del muñeco en su peana, para poner encima el nombre.
+func _lobby_head_y(character: String, slot: int) -> float:
+	var top: float = GameConfig.SPRITE_TOP_Y.get(character, 40.0)
+	var grow := 1.15 if slot == 1 else 1.0
+	return GameConfig.LOBBY_DOLL_FEET_Y - (237.0 - top) * GameConfig.LOBBY_DOLL_SCALE * grow
+
 func _draw() -> void:
 	draw_texture_rect(background, Rect2(Vector2.ZERO, size), false)
 	var animation_time := 0.0 if Settings.reduce_motion else elapsed
@@ -1095,8 +1108,13 @@ func _draw() -> void:
 				"dance_1": scale_value.x *= -1 if int(animation_time / 0.12) % 2 else 1; lift = absf(sin(animation_time * 8)) * 12
 				"dance_2": lift = absf(sin(animation_time * 5)) * 35; scale_value *= Vector2(1 - lift / 150, 1 + lift / 150)
 				"dance_3": angle = sin(animation_time * 30) * 0.06; row = 4
-		draw_set_transform(center + Vector2(0, -lift), angle, scale_value)
-		draw_texture_rect_region(sheet, Rect2(-72, -164, 144, 164), Rect2((int(animation_time * 6) % 6) * 224, row * 256, 224, 256))
+		var feet := Vector2(center.x, GameConfig.LOBBY_DOLL_FEET_Y)
+		if bool(player.get("ready", false)):
+			draw_set_transform(feet + Vector2(0, 14), 0.0, Vector2(1.0, 0.26))
+			draw_arc(Vector2.ZERO, 106.0, 0.0, TAU, 64, Color("7ed957", 0.6), 5.0, true)
+			draw_circle(Vector2.ZERO, 100.0, Color("7ed957", 0.08))
+		draw_set_transform(feet + Vector2(0, -lift), angle, scale_value * GameConfig.LOBBY_DOLL_SCALE)
+		draw_texture_rect_region(sheet, Rect2(-112, -237, 224, 256), Rect2((int(animation_time * 6) % 6) * 224, row * 256, 224, 256))
 		draw_set_transform(Vector2.ZERO)
 		if item.begins_with("dance"):
 			draw_string(ThemeDB.fallback_font, center + Vector2(55, -155 - lift), "♪", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, GameConfig.EMBER)

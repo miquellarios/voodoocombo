@@ -143,6 +143,10 @@ func _render_pop(text: String, position: Vector2, tint: Color, banner: bool) -> 
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.size = Vector2(GameConfig.FLOAT_NOTICE_TEXT_WIDTH, font_size * 2)
 	var spaced_position := position
+	if banner:
+		# Pulido: los avisos grandes van centrados y caben enteros (antes se salían por la derecha).
+		label.size.x = 1240.0
+		spaced_position.x = 640.0
 	for active in active_texts:
 		if active.position.distance_to(spaced_position - label.size * 0.5) < GameConfig.FLOAT_TEXT_MIN_SPACING:
 			spaced_position.y -= GameConfig.FLOAT_TEXT_MIN_SPACING
