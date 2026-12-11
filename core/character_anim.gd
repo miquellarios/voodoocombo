@@ -41,6 +41,9 @@ static func feet_y(meta: Dictionary) -> float:
 	var origin: Dictionary = meta.get("origin", {})
 	return float(origin.get("y_feet", origin.get("y", 237)))
 
+static func feet_x(meta: Dictionary) -> float:
+	return float(meta.get("origin", {}).get("x", int(meta.get("frame_w", 224)) / 2))
+
 ## Datos de las hojas de la partida (vistas desde arriba).
 static func match_metadata() -> Dictionary:
 	return metadata().get("cenital", metadata())

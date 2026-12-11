@@ -91,14 +91,11 @@ func _ready() -> void:
 			trap_icon.texture = trap_atlas
 			trap_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			card.add_child(trap_icon)
-		var frame := NinePatchRect.new()
+		# Fase 18: borde plano en vez del marco dorado (la regla de estilo es "sin dorado ni marrón").
+		var frame := Panel.new()
 		frame.name = "Frame"
-		frame.texture = load("res://assets/ui/cuadrante_marco.png")
 		frame.size = card.size
-		frame.patch_margin_left = 40
-		frame.patch_margin_right = 40
-		frame.patch_margin_top = 40
-		frame.patch_margin_bottom = 40
+		frame.add_theme_stylebox_override("panel", _frame_style(false))
 		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(frame)
 	move_child(medallion, get_child_count() - 1)
@@ -106,8 +103,9 @@ func _ready() -> void:
 	portrait_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(portrait_layer)
 	title = Label.new()
-	title.position = Vector2(480,305)
-	title.size = Vector2(320,100)
+	title.position = Vector2(572,295)
+	title.size = Vector2(136,120)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size",30)
@@ -115,6 +113,17 @@ func _ready() -> void:
 	title.add_theme_constant_override("outline_size",8)
 	add_child(title)
 	cards[0].grab_focus()
+
+func _frame_style(lit: bool) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.draw_center = false
+	style.border_color = GameConfig.EMBER if lit else Color("5c496d")
+	style.set_border_width_all(5 if lit else 2)
+	style.set_corner_radius_all(10)
+	if lit:
+		style.shadow_color = Color(GameConfig.EMBER, 0.45)
+		style.shadow_size = 14
+	return style
 
 func update_state(value: Dictionary) -> void:
 	state = value
@@ -128,11 +137,16 @@ func update_state(value: Dictionary) -> void:
 			Sfx.play_tone(640,0.045)
 			last_hop = lit
 	title.text = I18n.t("vote_now") + "\n%d" % maxi(0, ceili(GameConfig.VOTE_SECONDS - float(state.elapsed))) if state.phase == "voting" else I18n.t("arena_" + lit)
+	# El nombre de la arena no cabía en el medallón con la letra de la cuenta atrás.
+	title.add_theme_font_size_override("font_size", 30 if state.phase == "voting" else 22)
 	for index in cards.size():
 		var id: String = GameConfig.ARENA_IDS[index]
 		cards[index].modulate = Color.WHITE if id == lit or state.phase == "voting" else Color(0.4,0.4,0.4)
-		var frame := cards[index].get_node("Frame") as NinePatchRect
-		frame.texture = load("res://assets/ui/cuadrante_brillo.png" if id == lit else "res://assets/ui/cuadrante_marco.png")
+		var frame := cards[index].get_node("Frame") as Panel
+		var lit_now := id == lit
+		if bool(frame.get_meta("lit", false)) != lit_now:
+			frame.set_meta("lit", lit_now)
+			frame.add_theme_stylebox_override("panel", _frame_style(lit_now))
 		var won: bool = id == lit and state.phase != "voting" and (state.hops.is_empty() or float(state.spin_elapsed) >= GameConfig.VOTE_SPIN_SECONDS)
 		cards[index].pivot_offset = cards[index].size * 0.5
 		cards[index].scale = Vector2.ONE * (1.04 if won and not Settings.reduce_motion else 1.0)

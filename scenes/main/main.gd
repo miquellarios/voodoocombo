@@ -1008,13 +1008,25 @@ func _update_hud() -> void:
 		last_leader_index = leader
 		leader_name_since = elapsed
 	var card_order: Array[int] = _score_order() if not players.is_empty() else []
-	if local_player in card_order:
+	if mode == "greed":
+		# Fase 18: en Codicia, cada equipo en su lado, junto a su marcador (rojo a la izquierda, azul a la derecha).
+		var by_team: Array[int] = []
+		for team_id in range(2):
+			var team_slots: Array[int] = []
+			for player_index in card_order:
+				if int(players[player_index].get("team", 0)) == team_id: team_slots.append(player_index)
+			if local_player in team_slots:
+				team_slots.erase(local_player)
+				team_slots.push_front(local_player)
+			while team_slots.size() < 2: team_slots.append(-1)
+			by_team.append_array(team_slots.slice(0, 2))
+		card_order = by_team
+	elif local_player in card_order:
 		card_order.erase(local_player)
 		card_order.push_front(local_player)
 	_layout_score_cards(card_order)
-	for slot in range(score_name_labels.size()):
-		var player_index := int(card_order[slot]) if slot < card_order.size() else slot
-		var active := player_index < players.size() and not bool(players[player_index].get("disconnected",false))
+	for player_index in range(score_name_labels.size()):
+		var active := player_index < players.size() and player_index in card_order and not bool(players[player_index].get("disconnected",false))
 		for control in [score_name_labels[player_index], score_portraits[player_index], score_frames[player_index], score_frame_skulls[player_index]]:
 			control.visible = active
 		score_tag_labels[player_index].visible = false
@@ -1115,6 +1127,9 @@ func _update_hud() -> void:
 
 func _layout_score_cards(order: Array[int]) -> void:
 	var positions := [6.0, 292.0, 706.0, 992.0]   # la propia (282) y la segunda (280) no se tocan; la segunda acaba antes del reloj (574)
+	# Fase 18: en Codicia las tarjetas iban en una segunda fila y tapaban la parte de arriba de la arena (y los portales
+	# de la biblioteca). Ahora van en la misma fila, más estrechas, con el marcador de equipos junto al reloj.
+	if mode == "greed": positions = [6.0, 226.0, 840.0, 1060.0]
 	for player_index in range(score_cards.size()):
 		var visual_slot := order.find(player_index)
 		var active := visual_slot >= 0
@@ -1122,8 +1137,12 @@ func _layout_score_cards(order: Array[int]) -> void:
 		if not active: continue
 		var x: float = positions[visual_slot]
 		var local := player_index == local_player
-		score_cards[player_index].size.x = GameConfig.SCORE_CARD_LOCAL_WIDTH if local else 280.0
-		var target := Vector2(x, 72.0 if mode == "greed" else 8.0)
+		score_cards[player_index].size.x = GameConfig.SCORE_CARD_GREED_WIDTH if mode == "greed" else (GameConfig.SCORE_CARD_LOCAL_WIDTH if local else 280.0)
+		if mode == "greed":
+			score_name_labels[player_index].size.x = GameConfig.SCORE_CARD_GREED_WIDTH - 66.0
+			var ring := score_cards[player_index].get_node_or_null("OwnRing") as Control
+			if ring != null: ring.size.x = GameConfig.SCORE_CARD_GREED_WIDTH + 4.0
+		var target := Vector2(x, 8.0)
 		if score_cards[player_index].get_meta("score_layout_target", Vector2(-10000.0, -10000.0)) != target:
 			var first_layout := not score_cards[player_index].has_meta("score_layout_target")
 			score_cards[player_index].set_meta("score_layout_target", target)
@@ -1323,6 +1342,8 @@ func _build_locker(tab: String) -> void:
 	var next_button := _button(preview_panel, "›", GameConfig.LOCKER_PREVIEW_NEXT_POSITION, func(): _cycle_character(1))
 	next_button.position = GameConfig.LOCKER_PREVIEW_NEXT_POSITION
 	next_button.size = GameConfig.LOCKER_PREVIEW_ARROW_SIZE
+	_style_round_arrow(previous_button)
+	_style_round_arrow(next_button)
 	_build_cosmetic_tab(root, tab)
 	if tab == "character":
 		var skills_box := Control.new()
@@ -1828,7 +1849,7 @@ func _build_hud() -> void:
 	score_values.clear()
 	score_change_times.clear()
 	var card_x := [6.0, 292.0, 706.0, 992.0]
-	var card_top := 72.0 if mode == "greed" else 8.0
+	var card_top := 8.0
 	for slot in range(4):
 		var card := NinePatchRect.new()
 		card.texture = load("res://assets/ui/panel.png")
@@ -1913,8 +1934,8 @@ func _build_hud() -> void:
 		score_change_times.append(0)
 	if mode == "greed":
 		var team_chest_textures: Array[Texture2D] = [TEAM_CHEST_TEXTURES[0], TEAM_CHEST_TEXTURES[1]]
-		var chest_x := [434.0, 802.0]
-		var total_x := [476.0, 710.0]
+		var chest_x := [446.0, 790.0]
+		var total_x := [484.0, 704.0]
 		for team_index in range(2):
 			var chest := TextureRect.new()
 			chest.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -1930,7 +1951,7 @@ func _build_hud() -> void:
 			chest.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			root.add_child(chest)
 			team_chest_icons.append(chest)
-			var total := _hud_label(root, Vector2(total_x[team_index], 1.0), Vector2(86.0, 58.0), 38, HORIZONTAL_ALIGNMENT_CENTER)
+			var total := _hud_label(root, Vector2(total_x[team_index], 1.0), Vector2(88.0, 58.0), 38, HORIZONTAL_ALIGNMENT_CENTER)
 			total.name = "TeamCoral" if team_index == 0 else "TeamBlue"
 			total.add_theme_color_override("font_color", GameConfig.COLORS[team_index])
 			team_score_labels.append(total)
@@ -2671,7 +2692,7 @@ func _draw() -> void:
 			var lean := 0.0 if Settings.reduce_motion or direction != "side" else clampf(float(player.vel.x) / GameConfig.PLAYER_SPEED, -1.0, 1.0) * GameConfig.PLAYER_LEAN_RADIANS
 			var bob := 0.0 if Settings.reduce_motion else absf(sin(elapsed * GameConfig.PLAYER_BOB_SPEED + i * 1.3)) * GameConfig.PLAYER_BOB_PIXELS * speed_ratio
 			var breathe := Vector2.ONE if Settings.reduce_motion or speed_ratio > 0.1 else Vector2(1.0 - 0.015 * sin(elapsed * 3.0 + i), 1.0 + 0.02 * sin(elapsed * 3.0 + i))
-			var anchor := Vector2(frame_width * 0.5, CharacterAnim.feet_y(match_metadata) - GameConfig.PLAYER_FEET_BELOW / sprite_scale)
+			var anchor := Vector2(CharacterAnim.feet_x(match_metadata), CharacterAnim.feet_y(match_metadata) - GameConfig.PLAYER_FEET_BELOW / sprite_scale)
 			if SpellRules.is_active(player, "boots") and player.vel.length() > 10.0:
 				for ghost_index in GameConfig.SPELL_TRAIL_COUNT:
 					var ghost_alpha := 0.22 - ghost_index * 0.05
@@ -3036,6 +3057,23 @@ func _button(root: Control, text: String, offset: Vector2, action: Callable) -> 
 		button.grab_focus()
 		root.set_meta("focus_set", true)
 	return button
+
+## Fase 18: flechas redondas y grandes (con la letra del menú, "‹" y "›" eran casi invisibles).
+func _style_round_arrow(button: Button) -> void:
+	button.size = Vector2(52, 52)
+	button.position += Vector2(6, 1)
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color("2a1d40")
+	normal.border_color = Color("5c496d")
+	normal.set_border_width_all(2)
+	normal.set_corner_radius_all(26)
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = Color("3a2c52")
+	hover.border_color = GameConfig.EMBER
+	for state_name in ["normal", "disabled"]: button.add_theme_stylebox_override(state_name, normal)
+	for state_name in ["hover", "pressed", "focus"]: button.add_theme_stylebox_override(state_name, hover)
+	button.add_theme_font_override("font", ThemeBuilder.font("Oswald-Bold.woff2"))
+	button.add_theme_font_size_override("font_size", 32)
 
 ## Devuelve el foco al primer botón de la pantalla (por ejemplo, al cerrar un aviso), para poder seguir con teclado o mando.
 func _focus_first_button() -> void:

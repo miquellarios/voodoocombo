@@ -932,6 +932,9 @@ func _bot_skill_aim(index: int, skill: String) -> Variant:
 	for target in players.size():
 		if not _is_enemy(index, target) or float(players[target].invuln) > 0.0: continue
 		if not bool(players[target].get("is_bot", false)) and elapsed < float(players[target].get("bot_spare_until", -1.0)): continue
+		# Fase 18: pegar al que no lleva doblones no le quita nada (salvo en Último en Pie, donde quita vidas):
+		# los bots ya no machacan al que acaba de empezar o lo ha perdido todo.
+		if mode != "survival" and int(players[target].coins) <= 0: continue
 		var distance := origin.distance_to(players[target].pos)
 		if distance < best_distance:
 			best = target

@@ -74,11 +74,11 @@
     "note": "Fase 18: hojas de la partida, vistas desde arriba (cámara a 55°). Las de la raíz (3/4) siguen en menús, sala, podio y taquilla.",
     "files": "assets/characters/cenital/<personaje>_<color>.png",
     "frame_w": 224,
-    "frame_h": 256,
+    "frame_h": 216,
     "origin": {
       "x": 112,
-      "y": 161,
-      "note": "pies (punto de apoyo) del muñeco en la hoja"
+      "y": 171.1,
+      "note": "pies (punto de apoyo) del muñeco en el fotograma; lo calcula recortar_cenital.py"
     },
     "directions": [
       "down",

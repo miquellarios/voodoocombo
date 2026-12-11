@@ -17,6 +17,35 @@ cp tools/arte/out/sheets3d/*.png assets/characters/
 python3 tools/arte/retratos3d.py tools/arte/out/sheets3d assets/ui
 ```
 
+## Hojas de la partida: vistas desde arriba (fase 18)
+
+En la partida los muñecos se ven desde arriba y miran hacia donde van. Esas hojas están en `cenital/` y las hace
+`tools/arte/personajes3d_cenital.py` con los mismos muñecos, pero con la cámara a 38° del suelo (a 55° el sombrero
+del mago le tapaba la cara) y tres direcciones: abajo, lado (derecha; la izquierda es el lado en espejo) y arriba.
+Las de 3/4 de la raíz siguen en el menú, la sala, el podio y la taquilla, donde se ven mejor de frente.
+
+Para no renderizar 16 hojas, se renderiza cada muñeco una vez en gris con una máscara de qué partes van del color
+del jugador (túnica, piel, ropa, ribete; la capucha del nigromante, en oscuro) y se tiñe en los 4 colores.
+Después se recortan los fotogramas al tamaño justo del muñeco para que pesen menos en la tarjeta gráfica.
+
+```bash
+/opt/bpyenv/bin/python tools/arte/personajes3d_cenital.py --sheets tools/arte/out/cenital --samples 14   # ~40 min
+python3 tools/arte/recortar_cenital.py tools/arte/out/cenital assets/characters/cenital                  # dice frame_w, frame_h y origen
+```
+
+El tamaño de fotograma y el origen (los pies) que dice `recortar_cenital.py` van en `characters.json`, bloque `cenital`.
+
+| Animación | Filas (abajo, lado, arriba) | Frames | FPS | Bucle |
+|---|---|---|---|---|
+| `idle` | 0, 1, 2 | 8 | 8 | sí |
+| `walk` | 3, 4, 5 | 12 | 16 | sí |
+| `dash` | 6, 7, 8 | 4 | 16 | sí |
+| `hurt` | 9, 10, 11 | 4 | 12 | no |
+| `win` | 12 (solo abajo) | 8 | 10 | sí |
+
+La dirección se elige en `CharacterAnim.direction_for` (`core/character_anim.gd`): hacia donde se mueve, hacia donde
+sale el dash o, parado, hacia donde apunta; con un margen para que en diagonal no cambie en cada fotograma.
+
 ## Archivos
 
 | Archivo | Qué es |

@@ -28,8 +28,8 @@ import bpy  # noqa: E402
 from mathutils import Euler  # noqa: E402
 
 FRAME_W, FRAME_H = P.FRAME_W, P.FRAME_H
-ELEVATION = 55.0
-ORTHO = 2.75
+ELEVATION = 38.0  # (fase 18: a 55° el sombrero del mago le tapaba la cara; a 38° se ve desde arriba y se le ve la cara)
+ORTHO = 2.9
 TARGET_Z = 0.62
 # Hacia dónde mira el muñeco (giro en Z). Su cara está en +X; la cámara mira desde -Y.
 DIRECTIONS = [("down", -90.0), ("side", 0.0), ("up", 90.0)]
@@ -263,8 +263,12 @@ def main():
     parser.add_argument("--skip-existing", action="store_true")
     parser.add_argument("--test", action="store_true")
     parser.add_argument("--recolor", action="store_true", help="solo saca los 4 colores de las hojas base y máscara")
+    parser.add_argument("--elevation", type=float, default=None, help="grados de la cámara sobre el suelo")
+    parser.add_argument("--ortho", type=float, default=None)
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:])
     P.SAMPLES = args.samples
+    if args.elevation is not None: globals()["ELEVATION"] = args.elevation
+    if args.ortho is not None: globals()["ORTHO"] = args.ortho
     os.makedirs(args.sheets, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp_dir:
         if args.test:
