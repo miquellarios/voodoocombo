@@ -2615,7 +2615,8 @@ func _draw() -> void:
 		var animation: Dictionary = character_metadata.get("animations", {}).get(anim_name, {"row": 0, "frames": 1, "fps": 1})
 		var frame_width := int(character_metadata.get("frame_w", 224))
 		var frame_height := int(character_metadata.get("frame_h", 256))
-		var frame := posmod(floori(elapsed * float(animation.get("fps", 6))), int(animation.get("frames", 1)))
+		# Pulido: cada muñeco con su propio desfase, para que no se muevan los cuatro a la vez como robots.
+		var frame := posmod(floori((elapsed + i * 0.37) * float(animation.get("fps", 6))), int(animation.get("frames", 1)))
 		var sheet: Texture2D = character_sheets.get("%s_%s" % [player.character, player.sprite_color])
 		if String(player.item) == "sheep":
 			var sheep_frame := "oveja_a" if player.vel.length() <= 10.0 or floori(elapsed * GameConfig.SPELL_EFFECT_FRAMES_PER_SECOND) % 2 == 0 else "oveja_b"
@@ -3420,17 +3421,17 @@ func _draw_skill_preview(skill: String, origin: Vector2, direction: Vector2, rea
 			points.append(origin)
 			draw_polyline(points, Color(tint, 0.55 * strength), 2.0, true)
 		"roar":
-			draw_arc(origin, SkillRules.range_of(skill), 0.0, TAU, 48, Color(tint, 0.30 * strength), 2.0, true)
+			draw_arc(origin, SkillRules.range_of(skill), 0.0, TAU, 48, Color(tint, 0.2 * strength), 1.5, true)
 		"blink":
-			draw_line(origin + direction * 30.0, target, Color(tint, 0.22 * strength), 2.0, true)
-			draw_arc(target, SkillRules.BLINK_BURST_RADIUS, 0.0, TAU, 40, Color(tint, 0.40 * strength), 2.0, true)
+			draw_line(origin + direction * 30.0, target, Color(tint, 0.14 * strength), 1.5, true)
+			draw_arc(target, SkillRules.BLINK_BURST_RADIUS, 0.0, TAU, 40, Color(tint, 0.22 * strength), 1.5, true)
 			draw_circle(target, 5.0, Color(tint, 0.6 * strength))
 		"mine":
 			draw_arc(target, SkillRules.MINE_TRIGGER_RADIUS, 0.0, TAU, 32, Color(tint, 0.45 * strength), 2.0, true)
 			draw_circle(target, 6.0, Color(tint, 0.55 * strength))
 		"pit":
-			draw_circle(target, SkillRules.PIT_RADIUS, Color(tint, 0.07 * strength))
-			draw_arc(target, SkillRules.PIT_RADIUS, 0.0, TAU, 48, Color(tint, 0.45 * strength), 2.0, true)
+			draw_circle(target, SkillRules.PIT_RADIUS, Color(tint, 0.04 * strength))
+			draw_arc(target, SkillRules.PIT_RADIUS, 0.0, TAU, 48, Color(tint, 0.28 * strength), 1.5, true)
 
 func _draw_aim() -> void:
 	if players.is_empty() or local_player >= players.size(): return
