@@ -573,3 +573,56 @@ Miquel probó el .exe de la fase 17 y lo vio "súper verde, injugable": controle
 **Animaciones:** cada muñeco con su desfase (antes los cuatro se movían a la vez) y sin el bote extra por código, que chocaba con el del andar 3D.
 
 **Pruebas:** `run_tests.gd`, `test-network.sh voodoo ws`, `test-skills-network.sh ws` y capturas a 1920×1080 de todas las pantallas y de las cuatro arenas.
+
+## Registro de Claude (fase 18b: arreglos tras probar en el PC de Miquel, 11/12/2026)
+
+Miquel probó la 0.18 y dijo que era injugable: no entraba nunca en partida, los muñecos no se veían bien y quería
+verlos desde arriba, mirando recto y con animación suave. Claude jugó en su PC (control de pantalla) y en capturas.
+
+**No entraba en partida (arreglado y subido a `main` antes, f0d411f):** al abrir JUGAR se busca el servidor online.
+Si no responde, el aviso de "no hay conexión" borraba también la sala local, y al pulsar ¡LISTO! contra bots te
+devolvía a JUGAR. Ahora ese aviso no toca la sala local (`online_lobby.gd`, `_error`).
+
+**Muñecos vistos desde arriba en la partida:**
+- Hojas nuevas en `assets/characters/cenital/`, de `tools/arte/personajes3d_cenital.py` (mismos muñecos 3D, cámara a 38°;
+  a 55° el sombrero del mago le tapaba la cara). Tres direcciones (abajo, lado y arriba; la izquierda es el lado en espejo),
+  andar con 12 fotogramas a 16 por segundo, y para que no sean 16 renders: un render gris con máscara y se tiñe en 4 colores.
+  `recortar_cenital.py` recorta los fotogramas (224×216) y las hojas van sin mipmaps (no se usan) para gastar menos memoria.
+- `core/character_anim.gd`: fila, fotograma y dirección de cada animación (con margen para que en diagonal no parpadee).
+  El muñeco mira hacia donde va; parado, hacia donde apuntas. Solo se inclina al ir de lado.
+- En menú, sala, podio y taquilla siguen las hojas de 3/4, que de frente se ven mejor.
+
+**Fallos arreglados:**
+- Salía "EL JUEGO SE CERRÓ LA ÚLTIMA VEZ" sin haberse cerrado mal (el candado no se borraba al cerrar con la X).
+  Comprobado en su PC: al salir, el candado desaparece.
+- Aviso de cierre: el título tocaba el borde y sobraba medio panel. Al cerrarlo, el foco vuelve al menú.
+- Sala: las flechas para cambiar de modo eran diminutas y parecían una coma; ahora son botones redondos (solo para quien manda).
+- Cartas de modo: fuera el tooltip que tapaba las reglas.
+- Marcador: al cambiar de puesto, las tarjetas se cruzaban por encima; ahora se dan la vuelta y aparecen en su sitio.
+- Codicia 2v2: las tarjetas iban en una segunda fila tapando la parte de arriba de la arena (y los portales). Ahora van en la
+  misma fila, más estrechas, cada equipo en su lado junto a su marcador.
+- Votación: borde en brasa en vez del marco dorado (regla "sin dorado") y el nombre de la arena cabe en el círculo.
+- Pantalla de carga: los consejos largos ocupaban dos líneas y tapaban los controles.
+- Último en Pie no tiene doblones: los retos de robar, combo y recoger eran imposibles. Allí solo salen hechizos y golpes.
+- Tarjeta de cosmético nuevo en resultados: el nombre tapaba el marco.
+- Taquilla: flechas de la vista previa redondas y grandes.
+- Con el ratón quieto al cambiar de pantalla quedaban dos botones marcados; ahora el ratón se lleva el foco.
+- Globo de combo al lado del cuerpo (tapaba el sombrero visto desde arriba).
+- Rayo de la Biblioteca algo más lento (10 s por vuelta) y con un poco menos de alcance de golpe.
+
+**Bots (Miquel sacó 42 puntos contra 461 en su partida):**
+- Van al 84 % de la velocidad, ceden la moneda que una persona tiene más cerca, fallan más contra personas, la dejan
+  respirar 5 s después de golpearla y no pegan a quien no lleva doblones (salvo en Último en Pie).
+- El bot que va por delante de la mejor persona se para a bailar a ratos ("¡Olé!" y animación de victoria): cuanto más
+  ventaja, más baila. Así no se escapa y no parece tonto.
+- Medido con `tests/fase18/score_probe.gd` (16 partidas): una persona que juega bien gana ~la mitad (6-8 de 16, media
+  ~200 contra ~150 de los bots) y una novata (`-- novato`) queda a ~30 puntos del mejor bot.
+
+**F3** enseña los FPS. En el PC de Miquel (Radeon 860M, en ventana): 60 FPS en menú, sala, votación y partida.
+
+**Pruebas:** `run_tests.gd`, `test-network.sh` (voodoo, survival y greed por WebSocket), `test-skills-network.sh ws`
+(el script esperaba 1,5 s al servidor y a veces no llegaba: ahora 3 s), capturas de todas las pantallas y partidas
+en su PC de los tres modos.
+
+**Pendiente / ideas:** el dash de lado del mago roza el borde del fotograma en un par de fotogramas (casi no se ve);
+la victoria desde arriba solo mira a cámara.

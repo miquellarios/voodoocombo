@@ -61,7 +61,7 @@ const NET_CONNECT_MAX_ATTEMPTS := 3
 const INVITE_ADDRESS_LENGTH := 7
 const UPNP_DISCOVERY_TIMEOUT_MS := 3500
 const ONLINE_HOST := ""
-const PROJECT_VERSION := "0.18.0"
+const PROJECT_VERSION := "0.18.2"
 const HOST_START_TIMEOUT_SECONDS := 5.0
 const NET_CONNECT_TIMEOUT_SECONDS := 6.0
 const NET_WS_PORT := 7780 # servidor online (WebSocket); Caddy lo publica como wss://<dominio>/ws
@@ -227,7 +227,7 @@ const LOADING_SKILL_TEXT_OFFSET := 38.0
 const LOADING_SKILL_TEXT_SIZE := Vector2(434.0, 16.0)
 const LOADING_SKILL_NAME_FONT_SIZE := 15
 const LOADING_SKILL_DESC_FONT_SIZE := 12
-const LOADING_TIP_FONT_SIZE := 24
+const LOADING_TIP_FONT_SIZE := 20  # (fase 18b: a 24 los consejos largos ocupaban 2 líneas y tapaban los controles)
 const LOADING_CONTROLS_Y := 628.0
 const LOADING_CONTROLS_SIZE := Vector2(1048.0, 26.0)
 const LOADING_CONTROLS_FONT_SIZE := 16
@@ -373,7 +373,8 @@ const PICKUP_STREAK_HEIGHT := 92.0
 const PLAYER_NAME_INTRO_SECONDS := 3.0
 const PLAYER_NAME_CROWN_SECONDS := 1.5
 const SCORE_CARD_SLIDE_SECONDS := 0.25
-const SCORE_CARD_LOCAL_WIDTH := 286.0
+const SCORE_CARD_LOCAL_WIDTH := 282.0
+const SCORE_CARD_GREED_WIDTH := 214.0
 const SCORE_CARD_RIVAL_NUMBER_SIZE := 22
 const SPELL_SLOT_RING_WIDTH := 3.0
 const SPELL_SLOT_ICON_PULSE_SPEED := 5.0
@@ -383,10 +384,10 @@ const SPELL_NOTICE_SIZE := Vector2(360.0, 112.0)
 const SPELL_NOTICE_ICON_SIZE := 64.0
 const SPELL_NOTICE_TITLE_SIZE := 22
 const SPELL_NOTICE_BODY_SIZE := 16
-const COMBO_BADGE_RADIUS := 22.0
+const COMBO_BADGE_RADIUS := 20.0
 const COMBO_BADGE_TEXT_SIZE := 18
 const COMBO_BADGE_COUNT_SIZE := 16
-const COMBO_BADGE_OFFSET := Vector2(46.0, -34.0)
+const COMBO_BADGE_OFFSET := Vector2(54.0, -14.0)  # (fase 18: al lado del cuerpo; más arriba tapaba el sombrero del muñeco visto desde arriba)
 const COMBO_NOTICE_POSITION := Vector2(640.0, 160.0)
 const COMBO_BADGE_TEXT_OFFSET_Y := -5.0
 const COMBO_BADGE_DIAMETER_FACTOR := 2.0
@@ -479,18 +480,21 @@ const COIN_RESPAWN_INTERVAL := 1.6
 # Fase 16: menos doblones, en racimos de 4 en arco. Hay menos en el mapa, pero cada racimo se encadena de un tirón.
 const COIN_CLUSTER_SIZE := 4
 const SFX_VOICES := 12
-# Fase 17: personajes en 3D (tools/arte/personajes3d.py). Son más estrechos que los 2D, así que van algo más grandes;
-# el ancla baja para que los pies (y ≈ 237 en la hoja) sigan sobre la sombra, ~26 px por debajo de la posición.
-const PLAYER_SPRITE_SCALE := 0.48
-const PLAYER_SPRITE_ANCHOR := Vector2(112.0, 184.0)
+# Fase 18: en la partida, muñecos vistos desde arriba (assets/characters/cenital, tools/arte/personajes3d_cenital.py).
+# Escala para que ocupen en pantalla lo mismo que los de 3/4 de la fase 17.
+const PLAYER_SPRITE_SCALE := 0.55
+# Los pies del muñeco (su punto de apoyo, "origin" en characters.json) quedan este número de píxeles por debajo de
+# su posición, sobre la sombra.
+const PLAYER_FEET_BELOW := 24.0
 const PLAYER_HEAD_TOP_Y := -50.0 # por si llega un personaje sin medir
-# Altura de la parte de arriba de cada muñeco (sombrero, orejas…) sobre su posición, ya a escala.
-const PLAYER_HEAD_TOPS := {"mago": -74.0, "trol": -61.0, "gnomo": -49.0, "nigro": -73.0}
+# Altura de la parte de arriba de cada muñeco (sombrero, orejas…) sobre su posición, ya a escala:
+# (arriba del muñeco en la hoja − pies) × escala + PLAYER_FEET_BELOW. Medido en las hojas cenitales.
+const PLAYER_HEAD_TOPS := {"mago": -61.0, "trol": -55.0, "gnomo": -53.0, "nigro": -62.0}
 const PLAYER_NAME_HEAD_GAP := 9.0
 const PLAYER_CROWN_SINK := 2.0
 const PLAYER_SHADOW_RECT := Rect2(-25.0, 14.0, 50.0, 16.0)
 const PLAYER_SHADOW_ALPHA := 0.6
-const PLAYER_LEAN_RADIANS := 0.09
+const PLAYER_LEAN_RADIANS := 0.05
 # Pulido: 0. El andar 3D ya trae sus saltitos y este bote, a otro ritmo, hacía temblar al muñeco.
 const PLAYER_BOB_PIXELS := 0.0
 const PLAYER_BOB_SPEED := 15.0
@@ -592,8 +596,8 @@ const PORTAL_RADIUS := 22.0
 const PORTAL_COOLDOWN_SECONDS := 1.0
 const PORTAL_EXIT_DISTANCE := 30.0
 const RAY_LENGTH := 280.0
-const RAY_PERIOD := 8.0
-const RAY_HIT_RADIUS := 32.0
+const RAY_PERIOD := 10.0  # (fase 18: antes 8; más lento se lee mejor y da tiempo a apartarse)
+const RAY_HIT_RADIUS := 26.0
 const ROOTED_SECONDS := 1.0
 const CHEST_OPEN_SECONDS := 0.25
 const COIN_BOB_PIXELS := 2.0
@@ -656,7 +660,7 @@ const TEAM_HIT_DROP_FRACTION := 0.5
 const COIN_PICKUP_RADIUS := 28.0
 const COIN_VACUUM_RADIUS := 66.0
 const COIN_VACUUM_SPEED := 240.0
-const BOT_TRAVEL_DASH_CHANCE := 0.25
+const BOT_TRAVEL_DASH_CHANCE := 0.15
 const BOT_TRAVEL_DASH_DISTANCE := 200.0
 const BOT_DODGE_DISTANCE := 150.0
 const BOT_DODGE_THINK_SECONDS := 0.5
@@ -667,7 +671,7 @@ const BOT_SKILL_GLOBAL_SECONDS := 0.3
 const BOT_AIM_ERROR := 36.0
 # Fase 17: los bots se cortan contra personas (Miquel: "pegan demasiado").
 const BOT_SKILL_GRACE_SECONDS := 4.0          # segundos del principio sin habilidades de bots
-const BOT_FIRE_CHANCE_VS_HUMAN := 0.6         # probabilidad de disparar cuando el objetivo es una persona
+const BOT_FIRE_CHANCE_VS_HUMAN := 0.25        # probabilidad de disparar cuando el objetivo es una persona (fase 18: antes 0,6)
 const BOT_AIM_ERROR_VS_HUMAN_MULT := 1.35     # más error de puntería contra personas
 const BOT_AIM_LEAD := 0.8
 const SOUL_COLOR := Color("9bffb8")
@@ -700,3 +704,13 @@ const LOBBY_DOLL_SCALE := 0.72
 const LOBBY_READY_Y := 584.0
 # Fila (en la hoja de 224×256) donde empieza cada muñeco 3D por arriba; los pies están en y ≈ 237.
 const SPRITE_TOP_Y := {"mago": 29.0, "trol": 51.0, "gnomo": 79.0, "nigro": 30.0}
+
+# Pulido (fase 18): bots más justos contra personas (probado con tests/fase18/score_probe.gd).
+const BOT_SPEED_SCALE := 0.84        # los bots van más lentos que una persona (fase 18b: con 0,92 una persona nueva sacaba la mitad)
+const BOT_AHEAD_SPEED_SCALE := 0.78  # y aún más si van muy por delante de todas las personas
+const BOT_TAUNT_FULL_LEAD := 40.0   # con esta ventaja sobre la mejor persona, baila casi siempre
+const BOT_TAUNT_CHANCE := 0.3      # el bot que va muy por delante se para a bailar (en cada decisión, cada ~0,5 s)
+const BOT_TAUNT_SECONDS := 1.2
+const BOT_CATCHUP_MARGIN := 5        # "muy por delante": más de 5 puntos + 5 % por encima de la mejor persona
+const BOT_YIELD_RATIO := 0.8         # no van a por una moneda que una persona tiene a menos del 80 % de su distancia
+const BOT_SPARE_HUMAN_SECONDS := 5.0  # tras recibir un golpe, los bots no apuntan a esa persona durante este tiempo

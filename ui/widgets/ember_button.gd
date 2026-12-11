@@ -4,7 +4,11 @@ var phase := 0.0
 var feedback_tween: Tween
 
 func _ready() -> void:
-	mouse_entered.connect(func(): _feedback(1.05, 700))
+	# Fase 18b: el ratón encima se lleva el foco. Si no, al cambiar de pantalla con el ratón quieto quedaban
+	# dos botones marcados a la vez (el que tenía el foco y el que estaba bajo el ratón).
+	mouse_entered.connect(func():
+		if focus_mode != Control.FOCUS_NONE and not disabled and not has_focus(): grab_focus()
+		else: _feedback(1.05, 700))
 	focus_entered.connect(func(): _feedback(1.05, 700))
 	mouse_exited.connect(func(): _feedback(1.0, 0))
 	focus_exited.connect(func(): _feedback(1.0, 0))

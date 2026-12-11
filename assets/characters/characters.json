@@ -3,8 +3,9 @@
   "frame_h": 256,
   "origin": {
     "x": 112,
-    "y": 168,
-    "note": "punto del muñeco que corresponde a su posición en el juego (pies en y≈227)"
+    "y": 184,
+    "y_feet": 237,
+    "note": "hojas 3/4 (fase 17): los pies están en y≈237; 'y' es el ancla antigua de la partida"
   },
   "draw_radius_px": 60,
   "files": "assets/characters/<personaje>_<color>.png",
@@ -68,5 +69,74 @@
       "loop": true
     }
   },
-  "facing": "los sprites miran a la derecha; para la izquierda usar flip_h"
+  "facing": "los sprites miran a la derecha; para la izquierda usar flip_h",
+  "cenital": {
+    "note": "Fase 18: hojas de la partida, vistas desde arriba (cámara a 55°). Las de la raíz (3/4) siguen en menús, sala, podio y taquilla.",
+    "files": "assets/characters/cenital/<personaje>_<color>.png",
+    "frame_w": 224,
+    "frame_h": 216,
+    "origin": {
+      "x": 112,
+      "y": 171.1,
+      "note": "pies (punto de apoyo) del muñeco en el fotograma; lo calcula recortar_cenital.py"
+    },
+    "directions": [
+      "down",
+      "side",
+      "up"
+    ],
+    "facing": "'side' mira a la derecha; para la izquierda, en espejo",
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 8,
+        "loop": true,
+        "dirs": {
+          "down": 0,
+          "side": 1,
+          "up": 2
+        }
+      },
+      "walk": {
+        "row": 3,
+        "frames": 12,
+        "fps": 16,
+        "loop": true,
+        "dirs": {
+          "down": 3,
+          "side": 4,
+          "up": 5
+        }
+      },
+      "dash": {
+        "row": 6,
+        "frames": 4,
+        "fps": 16,
+        "loop": true,
+        "dirs": {
+          "down": 6,
+          "side": 7,
+          "up": 8
+        }
+      },
+      "hurt": {
+        "row": 9,
+        "frames": 4,
+        "fps": 12,
+        "loop": false,
+        "dirs": {
+          "down": 9,
+          "side": 10,
+          "up": 11
+        }
+      },
+      "win": {
+        "row": 12,
+        "frames": 8,
+        "fps": 10,
+        "loop": true
+      }
+    }
+  }
 }
