@@ -537,3 +537,39 @@ Rama `fase-17-habilidades`. El detalle de lo que se hizo y por qué está en `do
 - `tools/test-skills-network.sh` en ws y en enet: dos clientes reales se lanzan calavera, fosa, llave y minas por la red, y los proyectiles, minas, fosas y golpes llegan a los dos.
 
 **Sin hacer:** la reconexión automática (15f). No hay nada a medias en el código que haya que esconder: si se cae la conexión, se vuelve al menú como antes.
+
+## Registro de Claude (fase 18: pulido, 11/12/2026)
+
+Miquel probó el .exe de la fase 17 y lo vio "súper verde, injugable": controles torpes, habilidades confusas, cosas encima de otras, nada nítido y tirones. Rama `fase-18-pulido`, versión 0.18.0.
+
+**Tirones y rendimiento** (medido con un perfilador hecho a mano, sin pantalla):
+- El marcador reaplicaba colores y tamaños de letra a todas sus etiquetas en cada fotograma, y Godot recomponía el texto: 4,4 ms por fotograma. Ahora solo cambia lo que cambia. El código de la partida pasa de 4,9 ms a 0,6 ms por fotograma.
+- El parón y el temblor de golpe saltaban en cada golpe entre cualquier pareja (70-80 por partida, también bot contra bot). Ahora solo cuando el golpe va contigo, y el parón congela también la simulación (antes, al acabar, todo pegaba un salto).
+- Los botones sin foco ya no se redibujan en cada fotograma.
+
+**Controles:**
+- En local la simulación va a 60 pasos por segundo (antes 30, con interpolación): la mitad de retraso entre la tecla y el muñeco, y monedas y proyectiles sin saltos. Todo en `MatchSim` usa el tiempo real, así que el equilibrio no cambia. En red sigue a 30.
+- Rozar la esquina de un obstáculo te desliza alrededor en vez de dejarte clavado, si basta con apartarse 10 px o menos (`ArenaPhysics.move_circle`, con test).
+
+**Nitidez y ventana:**
+- Pantalla completa por defecto (también una vez para quien ya tenía ajustes guardados). Antes abría una ventana de 1920×1080 que no cabía en una pantalla de 1920×1080. En ventana, nunca más grande que la pantalla, y centrada.
+- Filtro de texturas lineal sin mipmaps: los muñecos se ven más nítidos (comparado en captura).
+
+**Habilidades que se entienden:**
+- Al apuntar, cada habilidad enseña su forma: trayectoria, cono del hachazo, radio del rugido, destino del salto, mina y fosa.
+- Al empezar la partida, un panel encima de los botones con el nombre y qué hace cada una; se va a los 9 s y se aparta si pasas por debajo.
+- El globo de combo solo sale cuando multiplica (antes ponía "x1").
+- Medallas dentro de su tarjeta del marcador, con su nombre si son tuyas.
+
+**Interfaz:**
+- Menú principal: fondo regenerado sin los muñecos 2D (`export_ui.py`, función `menu_background` sin `draw_hero`) y los cuatro 3D animados en las peanas. La ayuda de controles ya no pisa las velas y menciona las habilidades.
+- JUGAR: Contra bots, Sin internet y Menú son botones con fondo, por encima de las velas; Contra bots es el principal.
+- Sala: cada muñeco de pie en su peana (antes flotaban), nombre sobre la cabeza y peana en verde cuando está listo.
+- Pausa con la arena oscurecida detrás. Avisos grandes centrados.
+- Títulos en Cinzel; el alfiler de foco solo en botones de texto.
+- Taquilla: la estela, como brillo a los pies y muestras con forma de estela.
+- Nombres de rivales que no se pisan y formas de cada jugador en su color.
+
+**Animaciones:** cada muñeco con su desfase (antes los cuatro se movían a la vez) y sin el bote extra por código, que chocaba con el del andar 3D.
+
+**Pruebas:** `run_tests.gd`, `test-network.sh voodoo ws`, `test-skills-network.sh ws` y capturas a 1920×1080 de todas las pantallas y de las cuatro arenas.
