@@ -16,7 +16,39 @@ static func move_circle(position: Vector2, motion: Vector2, radius: float, obsta
 		if _overlaps_rect(y_only, radius, obstacle):
 			y_only.y = position.y
 			break
+	# Pulido: si vas recto contra la esquina de un obstáculo y solo la rozas (basta apartarse CORNER_NUDGE px o
+	# menos para pasar), te desliza para rodearla en vez de dejarte clavado.
+	if y_only == position and motion.length() > 0.01:
+		var horizontal := absf(motion.x) > absf(motion.y) * 2.0
+		var vertical := absf(motion.y) > absf(motion.x) * 2.0
+		if horizontal or vertical:
+			var along := Vector2(signf(motion.x), 0.0) if horizontal else Vector2(0.0, signf(motion.y))
+			var step := motion.length()
+			var ahead := position + along * step
+			var best := 0.0
+			for obstacle: Rect2 in obstacles:
+				if not _overlaps_rect(ahead, radius, obstacle): continue
+				var low: float = obstacle.position.y if horizontal else obstacle.position.x
+				var high: float = obstacle.end.y if horizontal else obstacle.end.x
+				var lateral: float = position.y if horizontal else position.x
+				var up := lateral - (low - radius)     # cuánto hay que ir hacia arriba/izquierda
+				var down := (high + radius) - lateral  # cuánto hacia abajo/derecha
+				var shift := -up if up <= down else down
+				if absf(shift) > CORNER_NUDGE or (best != 0.0 and signf(shift) != signf(best)): return y_only
+				if absf(shift) > absf(best): best = shift
+			if best != 0.0:
+				var side := Vector2(0.0, signf(best)) if horizontal else Vector2(signf(best), 0.0)
+				var slide := position + side * minf(absf(best), step)
+				if not _blocked(slide, radius, obstacles):
+					return Vector2(clampf(slide.x, radius, arena_size.x - radius), clampf(slide.y, radius, arena_size.y - radius))
 	return y_only
+
+const CORNER_NUDGE := 10
+
+static func _blocked(center: Vector2, radius: float, obstacles: Array) -> bool:
+	for obstacle in obstacles:
+		if _overlaps_rect(center, radius, obstacle): return true
+	return false
 
 static func separate_pair(first: Vector2, second: Vector2, radius: float, obstacles: Array, arena_size: Vector2 = GameConfig.ARENA_SIZE) -> Array[Vector2]:
 	var offset := second - first

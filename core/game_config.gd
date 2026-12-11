@@ -61,7 +61,7 @@ const NET_CONNECT_MAX_ATTEMPTS := 3
 const INVITE_ADDRESS_LENGTH := 7
 const UPNP_DISCOVERY_TIMEOUT_MS := 3500
 const ONLINE_HOST := ""
-const PROJECT_VERSION := "0.17.0"
+const PROJECT_VERSION := "0.18.0"
 const HOST_START_TIMEOUT_SECONDS := 5.0
 const NET_CONNECT_TIMEOUT_SECONDS := 6.0
 const NET_WS_PORT := 7780 # servidor online (WebSocket); Caddy lo publica como wss://<dominio>/ws
@@ -89,6 +89,9 @@ const ONLINE_HOSTING_LABEL_SIZE := Vector2(420, 45)
 const NET_MAX_PEERS := 32
 const NET_MAX_ROOMS := 8
 const NET_TICK := 1.0 / 30.0
+# Fase 17 (pulido): en local la simulación va a 60 pasos por segundo (antes 30). La mitad de retraso entre la tecla
+# y el muñeco, y monedas y proyectiles sin saltos. Todo en MatchSim usa delta, así que el equilibrio no cambia.
+const LOCAL_SIM_TICK := 1.0 / 60.0
 # Si un muñeco salta más que esto en un paso (portal, golpe, ronda nueva), se dibuja directamente en su sitio.
 const RENDER_SNAP_DISTANCE := 80.0
 const NET_SNAPSHOT_TICK := 1.0 / 20.0
@@ -299,7 +302,7 @@ const LOCKER_TAB_SPACING := 188.0
 const LOCKER_TAB_SIZE := Vector2(176, 48)
 const LOCKER_TAB_FONT_SIZE := 18
 const LOCKER_PREVIEW_RECT := Rect2(34, 132, 430, 480)
-const LOCKER_TRAIL_RECT := Rect2(138, 318, 150, 12)
+const LOCKER_TRAIL_RECT := Rect2(150, 320, 130, 8)
 const LOCKER_FRAME_RECT := Rect2(126, 110, 174, 174)
 const LOCKER_CHARACTER_RECT := Rect2(90, 65, 250, 280)
 const LOCKER_NAME_RECT := Rect2(18, 368, 394, 40)
@@ -488,7 +491,8 @@ const PLAYER_CROWN_SINK := 2.0
 const PLAYER_SHADOW_RECT := Rect2(-25.0, 14.0, 50.0, 16.0)
 const PLAYER_SHADOW_ALPHA := 0.6
 const PLAYER_LEAN_RADIANS := 0.09
-const PLAYER_BOB_PIXELS := 3.0
+# Pulido: 0. El andar 3D ya trae sus saltitos y este bote, a otro ritmo, hacía temblar al muñeco.
+const PLAYER_BOB_PIXELS := 0.0
 const PLAYER_BOB_SPEED := 15.0
 const PLAYER_CROWN_SIZE := Vector2(32.0, 22.0)
 const PLAYER_CROWN_BOB := 2.5
@@ -674,3 +678,25 @@ const BLAST_SHAKE := 7.0
 const BOMB_ARC_HEIGHT := 90.0
 const SHOT_EXTRAPOLATE_MAX := 0.12
 const HUD_SPELL_X := 158.0
+
+# Pulido: recordatorio de habilidades encima de los botones al empezar la partida.
+const SKILL_INTRO_POSITION := Vector2(14.0, 532.0)
+const SKILL_INTRO_SIZE := Vector2(430.0, 96.0)
+const SKILL_INTRO_SECONDS := 9.0
+const SKILL_INTRO_FADE := 1.2
+
+# Pulido: muñecos 3D animados en el menú principal, de pie en las peanas del fondo (pies en el centro de cada peana).
+const MENU_DOLL_FEET := [Vector2(143.0, 600.0), Vector2(313.0, 600.0), Vector2(960.0, 600.0), Vector2(1133.0, 600.0)]
+const MENU_DOLL_FEET_Y := 237.0
+const MENU_DOLL_SCALE := 0.92
+const MENU_DOLL_FPS := 7.0
+
+# Pulido: fila de botones de la pantalla JUGAR (contra bots, sin internet, menú), por encima de las velas del fondo.
+const LOBBY_ENTRY_BUTTONS_Y := 530.0
+
+# Pulido: sala (lobby) con los muñecos de pie en las peanas del fondo.
+const LOBBY_DOLL_FEET_Y := 566.0
+const LOBBY_DOLL_SCALE := 0.72
+const LOBBY_READY_Y := 584.0
+# Fila (en la hoja de 224×256) donde empieza cada muñeco 3D por arriba; los pies están en y ≈ 237.
+const SPRITE_TOP_Y := {"mago": 29.0, "trol": 51.0, "gnomo": 79.0, "nigro": 30.0}

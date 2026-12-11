@@ -42,7 +42,7 @@ func _draw() -> void:
 	if icon != null:
 		var icon_size := Vector2.ONE * radius * 1.45 * pop
 		draw_texture_rect(icon, Rect2(center - icon_size * 0.5, icon_size), false, Color(1, 1, 1, 1.0 if ready else 0.55))
-	if cooldown_left > 0.0:
+	if cooldown_left > 0.05:
 		var fraction := clampf(cooldown_left / cooldown_total, 0.0, 1.0)
 		var points := PackedVector2Array([center])
 		var steps := 40

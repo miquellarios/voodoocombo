@@ -23,6 +23,7 @@ func _initialize() -> void:
 	_test_invite_codes()
 	_test_quick_match()
 	_test_skills()
+	_test_corner_slide()
 	if failures == 0:
 		print("All VoodooCombo core tests passed")
 		quit(0)
@@ -384,3 +385,14 @@ func _test_skills() -> void:
 	for zone in mine_sim.skill_zones:
 		if String(zone.kind) == "mine" and int(zone.owner) == 0: mines += 1
 	_check(mines == SkillRules.MINE_MAX and SkillRules.MINE_MAX == 2, "a gnome has at most 2 mines")
+
+
+# Pulido: rozar la esquina de un obstáculo te desliza alrededor; empujar contra el centro de una pared no.
+func _test_corner_slide() -> void:
+	var box := Rect2(100.0, 100.0, 100.0, 100.0)
+	var pos := Vector2(80.0, 95.0)
+	for i in 40: pos = ArenaPhysics.move_circle(pos, Vector2(4.6, 0.0), 14.0, [box])
+	_check(pos.x > 110.0, "rozando la esquina el muñeco rodea el obstáculo (x=%.1f)" % pos.x)
+	var wall := Vector2(80.0, 150.0)
+	for i in 20: wall = ArenaPhysics.move_circle(wall, Vector2(4.6, 0.0), 14.0, [box])
+	_check(absf(wall.y - 150.0) < 0.01 and wall.x < 100.0, "contra el centro de la pared se queda quieto")
