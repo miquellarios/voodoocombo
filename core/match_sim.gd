@@ -113,7 +113,7 @@ func setup(config: Dictionary) -> void:
 	for coin_pos in arena.coins:
 		coins.append({"pos": coin_pos, "owner": -1, "lock": 0.0, "phase": rng.randf_range(0.0, TAU)})
 	achievements.setup(players.size())
-	challenges = ChallengeRules.choose(rng)
+	challenges = ChallengeRules.choose(rng, mode)
 	for player in players:
 		player["medals"] = []
 		player["challenges_done"] = []

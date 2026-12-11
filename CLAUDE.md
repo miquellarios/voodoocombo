@@ -36,6 +36,7 @@ Antes de empezar, Codex lee el "Registro de Claude" de `docs/BITACORA.md`.
 | **16 (pulido)** | Hecha por Claude el 04/12/2026: muñecos más grandes y animados, choques, polvo, menos monedas en racimos, sonido con varias voces, marcador simple, suelo limpio y nitidez. Partida rápida quitada de la pantalla. |
 | **17 (final)** | Claude, 09-11/12/2026, fusionada a `main` el 11/12/2026: dos habilidades apuntadas por personaje, dash sin golpe (solo esquiva), más cofres y hechizos nuevos, monedas menos caóticas, personajes en 3D (Blender por código), bots menos agresivos, habilidades en la carga y la taquilla, tests y prueba online. Estado y pendientes en `docs/fase-17/ESTADO.md`. |
 | **18 (pulido)** | Claude, 11/12/2026, fusionada a `main` (v0.18.0): rendimiento (marcador, parones), simulación local a 60 Hz, esquinas que no atascan, pantalla completa y texturas nítidas, vista previa y panel de habilidades, menú con muñecos 3D, sala, JUGAR, pausa y taquilla. Detalle en el "Registro de Claude" de la bitácora. |
+| **18b (arreglos)** | Claude, 11/12/2026, fusionada a `main` (v0.18.2): no entraba en partida, muñecos vistos desde arriba en partida (`assets/characters/cenital`, `core/character_anim.gd`), bots que bailan si van muy por delante, Codicia sin tapar la arena y muchos arreglos de interfaz. Probado en el PC de Miquel. Detalle en la bitácora. |
 
 **Cómo probar el online sin Oracle** (lo que hace Claude):
 - `tools/test-network.sh voodoo ws`: servidor WebSocket + 5 clientes headless.
@@ -112,6 +113,7 @@ Qué trae cada fase:
 - Cada personaje tiene dos habilidades propias que se apuntan con el ratón. Los hechizos solo salen de los cofres.
 - El dash ya no golpea: es solo para moverse y esquivar.
 - Personajes en 3D renderizados a sprites con `tools/arte/personajes3d.py` (Blender por código, sin assets de terceros).
+- En partida se ven desde arriba y miran hacia donde van (`tools/arte/personajes3d_cenital.py`, fase 18b); en menús, de 3/4.
 
 **Trampas, partida y hechizos**
 - Las trampas quitan un 15 % de los doblones (mínimo 2, máximo 10).
@@ -189,6 +191,7 @@ python3 instalar_fuentes.py            # copia las fuentes de assets/fonts a ~/.
 | `trailer.py` | Tráiler, que necesita `ffmpeg` |
 | `personajes3d.py` | Fase 17: personajes en 3D con Blender (`bpy`) y Cycles, renderizados a las mismas hojas de sprites |
 | `export_fase17.py` | Fase 17: iconos de habilidades, hechizos nuevos y proyectiles |
+| `personajes3d_cenital.py` y `recortar_cenital.py` | Fase 18b: muñecos de la partida vistos desde arriba, en 3 direcciones (ver `assets/characters/SPRITES.md`) |
 
 **Cómo se trabaja el arte**
 1. Generar en `out/`, que git ignora.

@@ -872,6 +872,8 @@ func _build_loading() -> void:
 	tip.name = "LoadingTip"
 	tip.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tip.add_theme_constant_override("line_spacing", -4)
+	tip.max_lines_visible = 2
 	var controls := _hud_label(root, Vector2(GameConfig.LOADING_TIP_POSITION.x, GameConfig.LOADING_CONTROLS_Y), GameConfig.LOADING_CONTROLS_SIZE, GameConfig.LOADING_CONTROLS_FONT_SIZE, HORIZONTAL_ALIGNMENT_LEFT)
 	controls.text = I18n.t("loading_controls")
 	controls.add_theme_color_override("font_color", GameConfig.LOADING_MUTED_TEXT)
@@ -3081,11 +3083,11 @@ func _toggle_fps_label() -> void:
 	fps_layer.layer = 120
 	add_child(fps_layer)
 	var label := Label.new()
-	label.position = Vector2(1130, 690)
-	label.size = Vector2(140, 26)
+	label.position = Vector2(1150, 64)
+	label.size = Vector2(124, 22)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	label.add_theme_font_override("font", ThemeBuilder.font("Oswald-Bold.woff2"))
-	label.add_theme_font_size_override("font_size", 18)
+	label.add_theme_font_size_override("font_size", 15)
 	label.add_theme_constant_override("outline_size", 5)
 	label.add_theme_color_override("font_outline_color", Color("0b0710"))
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
