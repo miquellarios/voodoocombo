@@ -510,8 +510,11 @@ Rama `fase-17-habilidades`. El detalle de lo que se hizo y por qué está en `do
 
 **Personajes:**
 - En 3D con Blender por código (`tools/arte/personajes3d.py`, Cycles, 32 muestras), con las mismas hojas de 224×256 que antes.
-- Retratos del marcador sacados de las hojas con `tools/arte/retratos3d.py`.
+- Retratos del marcador sacados de las hojas con `tools/arte/retratos3d.py`, con el encuadre ajustado a cada cara.
 - Nombres en inglés: Ember, Tusk, Sprocket y Hex.
+- Arreglos al revisar el render: el sombrero del mago se salía del frame al saltar en el podio (ahora es un 12 % más bajo y salta menos) y los colmillos del trol parecían lágrimas (ahora salen de una boca, más abajo).
+- En el juego van a escala 0,48 con el ancla en `(112, 184)`: son más estrechos que los 2D y así se leen mejor sin tapar más.
+- El reto "Acierta 3 dashes" ya no se podía cumplir; ahora es "Acierta 3 golpes" (cuenta cualquier golpe de habilidad o hechizo).
 
 **Bots:**
 - Pegaban demasiado. Ahora piensan cada 0,7-1,4 s y tienen 36 px de error. La calavera gira más despacio: 1,6 rad/s.

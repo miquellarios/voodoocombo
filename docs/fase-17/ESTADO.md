@@ -59,11 +59,14 @@ Clic izquierdo = principal, clic derecho = secundaria. Se apuntan con el ratón 
 
 ## Lo que falta (por orden)
 
-> Actualizado el 09/12/2026 (segundo chat): los puntos marcados con ✅ ya están hechos y probados.
+> Actualizado el 11/12/2026: los puntos marcados con ✅ ya están hechos y probados.
 
-1. ⏳ **Personajes 3D** (a medias: el mago ya está renderizado en `tools/arte/out/sheets3d`, que git no guarda; faltan trol, gnomo y nigro. Relanzar con `--only trol,gnomo,nigro`, copiar a `assets/characters/` y sacar los retratos con `python3 tools/arte/retratos3d.py tools/arte/out/sheets3d assets/ui`): renderizar todas las hojas y copiarlas a `assets/characters/` (y los retratos a `assets/ui/retrato_*`). Revisar `PLAYER_HEAD_TOPS`, `PLAYER_SPRITE_SCALE` y `PLAYER_SPRITE_ANCHOR` en `core/game_config.gd` con una captura. Miquel aún no ha dado el visto bueno a la vista previa.
-   - Comando: `/opt/bpyenv/bin/python tools/arte/personajes3d.py --sheets tools/arte/out/sheets3d --samples 32` (≈ 75 min en CPU). `--preview` saca solo la vista previa.
-   - Entorno: Python 3.11 con `bpy` 5.0.1 instalado con `uv` en `/opt/bpyenv`.
+1. ✅ **Personajes 3D** (10-11/12/2026): las 16 hojas y los 4 retratos grandes están renderizados y en `assets/characters/`, y los retratos del marcador en `assets/ui/retrato_*` (encuadre por personaje en `tools/arte/retratos3d.py`).
+   - El mago es un 12 % más bajo y salta menos al ganar: antes el sombrero se salía del frame en la animación del podio.
+   - El trol tiene boca con los colmillos abajo y los ojos más grandes: antes los colmillos, debajo de los ojos, parecían lágrimas.
+   - En el juego: escala 0,48 (antes 0,44, porque los 3D son más estrechos), ancla `(112, 184)` para que los pies sigan sobre la sombra y alturas de cabeza nuevas para la corona y el nombre.
+   - Comprobado en captura: partida, pantalla de carga, taquilla, podio y retratos.
+   - Comando: `/opt/bpyenv/bin/python tools/arte/personajes3d.py --sheets tools/arte/out/sheets3d --samples 32 --skip-existing` (≈ 3 min por hoja en 2 CPU; `--only trol` para repetir uno). Entorno: Python 3.11 con `bpy` 5.0.1 instalado con `uv` en `/opt/bpyenv`.
 2. ✅ **Ajustar bots** (ahora pegan demasiado): bajar `SkillRules.SKULL_TURN` (2,4 → 1,6), subir `BOT_SKILL_MIN/MAX_SECONDS` (0,45-1,0 → 0,7-1,4) y `BOT_AIM_ERROR` (30 → 36). Jugarlo y comprobar que se disfruta.
 3. ✅ **Pantalla de carga**: añadir "TUS HABILIDADES" con los dos iconos y su descripción (las claves `skills_title`, `skill_*` y `skill_desc_*` ya están en `autoload/i18n.gd`). En la taquilla, enseñar las habilidades de cada personaje.
 4. ✅ **Tests** de habilidades en `tests/run_tests.gd`: que el dash no quita doblones, que la bola de brasa golpea, que la fosa roba 2 directos, que la llave devuelve las monedas y que las minas son 2 como máximo.
