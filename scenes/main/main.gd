@@ -133,6 +133,9 @@ var nick_error_label: Label
 var nick_dialog_returns_to_characters := false
 var player_name_font: Font
 var menu_dolls: Array[TextureRect] = []
+var player_facing := {}
+var match_sheets := {}
+var match_metadata := {}
 var menu_doll_time := 0.0
 var floating_coin_font: Font
 var floating_notice_font: Font
@@ -199,11 +202,18 @@ func _begin_online_match(room: Dictionary) -> void:
 	_load_match_art()
 	_build_loading()
 
+## Hoja de la partida (vista desde arriba). Si no existe, la de 3/4 de siempre.
+func _load_match_sheet(key: String) -> Texture2D:
+	var path := "res://assets/characters/cenital/%s.png" % key
+	if ResourceLoader.exists(path): return load(path)
+	return load("res://assets/characters/%s.png" % key)
+
 func _load_match_art() -> void:
 	arena_background = load("res://assets/arenas/" + str(arena.background)) if not str(arena.background).is_empty() else null
 	for player in players:
 		var key := "%s_%s" % [player.character, player.sprite_color]
 		if not character_sheets.has(key): character_sheets[key] = load("res://assets/characters/%s.png" % key)
+		if not match_sheets.has(key): match_sheets[key] = _load_match_sheet(key)
 
 func _network_snapshot(snapshot: Dictionary) -> void:
 	if not network_match or client_match == null or state in ["results", "match_end"]: return
@@ -330,22 +340,26 @@ func _show_crash_notice() -> void:
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(backdrop)
 	var panel := PanelContainer.new()
+	# Centrado y del alto justo de lo que lleva dentro (antes tenía un alto fijo y sobraba medio panel vacío).
+	panel.custom_minimum_size = Vector2(640, 0)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	panel.position = Vector2(-320, -130)
-	panel.size = Vector2(640, 260)
+	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	var panel_style := StyleBoxFlat.new()
 	panel_style.bg_color = Color("241838")
 	panel_style.border_color = GameConfig.EMBER
 	panel_style.set_border_width_all(2)
 	panel_style.set_corner_radius_all(14)
+	# Arreglo (fase 18): el margen va en el estilo del panel (un VBoxContainer no tiene margen y el título
+	# quedaba pegado al borde).
+	panel_style.content_margin_left = 32
+	panel_style.content_margin_right = 32
+	panel_style.content_margin_top = 28
+	panel_style.content_margin_bottom = 26
 	panel.add_theme_stylebox_override("panel", panel_style)
 	layer.add_child(panel)
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 18)
-	content.add_theme_constant_override("margin_left", 24)
-	content.add_theme_constant_override("margin_right", 24)
-	content.add_theme_constant_override("margin_top", 22)
-	content.add_theme_constant_override("margin_bottom", 22)
 	panel.add_child(content)
 	var title := Label.new()
 	title.text = I18n.t("crash_notice_title")
@@ -369,8 +383,11 @@ func _show_crash_notice() -> void:
 	buttons.add_child(open_logs)
 	var close := Button.new()
 	close.text = I18n.t("menu")
-	close.pressed.connect(layer.queue_free)
+	close.pressed.connect(func():
+		layer.queue_free()
+		_focus_first_button())
 	buttons.add_child(close)
+	close.call_deferred("grab_focus")
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST: Net.stop_host_server()
@@ -565,6 +582,7 @@ func _begin_match(arena_id: String = "", overrides: Dictionary = {}) -> void:
 	for player in players:
 		var key := "%s_%s" % [player.character, player.sprite_color]
 		if not character_sheets.has(key): character_sheets[key] = load("res://assets/characters/%s.png" % key)
+		if not match_sheets.has(key): match_sheets[key] = _load_match_sheet(key)
 	floating.clear()
 	_build_loading()
 
@@ -1096,7 +1114,7 @@ func _update_hud() -> void:
 		if notice_press: notice_press.text = I18n.t("press_spell")
 
 func _layout_score_cards(order: Array[int]) -> void:
-	var positions := [8.0, 288.0, 706.0, 992.0]   # la segunda acaba justo donde empieza el reloj (574)
+	var positions := [6.0, 292.0, 706.0, 992.0]   # la propia (282) y la segunda (280) no se tocan; la segunda acaba antes del reloj (574)
 	for player_index in range(score_cards.size()):
 		var visual_slot := order.find(player_index)
 		var active := visual_slot >= 0
@@ -1107,8 +1125,9 @@ func _layout_score_cards(order: Array[int]) -> void:
 		score_cards[player_index].size.x = GameConfig.SCORE_CARD_LOCAL_WIDTH if local else 280.0
 		var target := Vector2(x, 72.0 if mode == "greed" else 8.0)
 		if score_cards[player_index].get_meta("score_layout_target", Vector2(-10000.0, -10000.0)) != target:
+			var first_layout := not score_cards[player_index].has_meta("score_layout_target")
 			score_cards[player_index].set_meta("score_layout_target", target)
-			if Settings.reduce_motion or not score_cards[player_index].is_inside_tree():
+			if Settings.reduce_motion or first_layout or not score_cards[player_index].is_inside_tree():
 				score_cards[player_index].position = target
 			else:
 				if score_cards[player_index].has_meta("score_layout_tween"):
@@ -1116,15 +1135,12 @@ func _layout_score_cards(order: Array[int]) -> void:
 					if is_instance_valid(previous): previous.kill()
 				var card := score_cards[player_index]
 				var slide := card.create_tween()
-				var crosses_timer := (card.position.x < 640.0) != (target.x < 640.0)
-				if crosses_timer:
-					# Si cambia de lado, no pasa por encima del reloj: sube fuera de la pantalla y baja en su sitio.
-					var half := GameConfig.SCORE_CARD_SLIDE_SECONDS * 0.5
-					slide.tween_property(card, "position:y", -card.size.y - 12.0, half).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-					slide.tween_callback(func(): card.position.x = target.x)
-					slide.tween_property(card, "position:y", target.y, half).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-				else:
-					slide.tween_property(card, "position", target, GameConfig.SCORE_CARD_SLIDE_SECONDS).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+				# Arreglo (fase 18): al cambiar de puesto, las tarjetas se cruzaban y se tapaban unas a otras a media
+				# animación. Ahora la tarjeta se "da la vuelta": se pliega, cambia de sitio y se despliega con rebote.
+				card.pivot_offset = card.size * 0.5
+				slide.tween_property(card, "scale:y", 0.0, GameConfig.SCORE_CARD_SLIDE_SECONDS * 0.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+				slide.tween_callback(func(): card.position = target)
+				slide.tween_property(card, "scale:y", 1.0, GameConfig.SCORE_CARD_SLIDE_SECONDS * 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 				card.set_meta("score_layout_tween", slide)
 		_set_label_font_size(score_number_labels[player_index], 32 if local else GameConfig.SCORE_CARD_RIVAL_NUMBER_SIZE)
 		for stitch in GameConfig.SURVIVAL_LIVES:
@@ -1166,7 +1182,7 @@ func _build_menu() -> void:
 		menu_logo_tween.tween_interval(3.5)
 		menu_logo_tween.set_loops()
 	var labels := [I18n.t("play"), I18n.t("characters"), I18n.t("settings"), I18n.t("history"), I18n.t("exit")]
-	var actions: Array[Callable] = [_build_online, _build_characters, _build_settings, _build_history, func(): get_tree().quit()]
+	var actions: Array[Callable] = [_build_online, _build_characters, _build_settings, _build_history, func(): SessionLog.quit_game()]
 	if OS.has_feature("web"):
 		# En el navegador no se puede salir del juego; en su lugar, el enlace al .exe.
 		labels.pop_back()
@@ -1208,7 +1224,7 @@ func _build_menu_dolls(root: Control, background: Control) -> void:
 		doll.texture = atlas
 		doll.size = Vector2(224, 256) * GameConfig.MENU_DOLL_SCALE
 		var feet: Vector2 = GameConfig.MENU_DOLL_FEET[index]
-		doll.position = feet - Vector2(112.0, GameConfig.MENU_DOLL_FEET_Y) * GameConfig.MENU_DOLL_SCALE
+		doll.position = feet - Vector2(112.0, CharacterAnim.feet_y(character_metadata)) * GameConfig.MENU_DOLL_SCALE
 		doll.flip_h = feet.x > 640.0
 		doll.set_meta("phase", index * 0.37)
 		root.add_child(doll)
@@ -1219,8 +1235,8 @@ func _update_menu_dolls(delta: float) -> void:
 	menu_doll_time += delta
 	for doll in menu_dolls:
 		if not is_instance_valid(doll): continue
-		var frame := 0 if Settings.reduce_motion else int((menu_doll_time + float(doll.get_meta("phase", 0.0))) * GameConfig.MENU_DOLL_FPS) % 6
-		(doll.texture as AtlasTexture).region = Rect2(frame * 224, 0, 224, 256)
+		var frame := 0 if Settings.reduce_motion else CharacterAnim.frame_at(character_metadata, "idle", menu_doll_time + float(doll.get_meta("phase", 0.0)))
+		(doll.texture as AtlasTexture).region = Rect2(frame * 224, CharacterAnim.row(character_metadata, "idle", "down") * 256, 224, 256)
 
 func _set_trail_preview_color(color: Color) -> void:
 	if not is_instance_valid(locker_trail_preview): return
@@ -1811,7 +1827,7 @@ func _build_hud() -> void:
 	team_chest_icons.clear()
 	score_values.clear()
 	score_change_times.clear()
-	var card_x := [8.0, 294.0, 706.0, 992.0]
+	var card_x := [6.0, 292.0, 706.0, 992.0]
 	var card_top := 72.0 if mode == "greed" else 8.0
 	for slot in range(4):
 		var card := NinePatchRect.new()
@@ -2629,35 +2645,41 @@ func _draw() -> void:
 			for wisp in 3:
 				var wisp_angle: float = elapsed * 5.0 + wisp * TAU / 3.0
 				draw_circle(pos + Vector2(0, 20) + Vector2(cos(wisp_angle) * 24.0, sin(wisp_angle) * 8.0), 3.5, Color(tint, 0.85))
-		var animation: Dictionary = character_metadata.get("animations", {}).get(anim_name, {"row": 0, "frames": 1, "fps": 1})
-		var frame_width := int(character_metadata.get("frame_w", 224))
-		var frame_height := int(character_metadata.get("frame_h", 256))
-		# Pulido: cada muñeco con su propio desfase, para que no se muevan los cuatro a la vez como robots.
-		var frame := posmod(floori((elapsed + i * 0.37) * float(animation.get("fps", 6))), int(animation.get("frames", 1)))
-		var sheet: Texture2D = character_sheets.get("%s_%s" % [player.character, player.sprite_color])
+		if match_metadata.is_empty(): match_metadata = CharacterAnim.match_metadata()
+		var frame_width := int(match_metadata.get("frame_w", 224))
+		var frame_height := int(match_metadata.get("frame_h", 256))
+		# Fase 18: vistos desde arriba, miran hacia donde van (abajo, lado o arriba; la izquierda en espejo).
+		# Al dash, hacia donde salen; al lanzar una habilidad o parados, hacia donde apuntan.
+		var facing: Vector2 = Vector2(player.dash_dir) if player.dash_left > 0.0 else (Vector2(player.look_dir) if casting or Vector2(player.vel).length() <= 10.0 else Vector2(player.vel))
+		if i == local_player and state == "playing" and player.dash_left <= 0.0 and Vector2(player.vel).length() <= 10.0 and not casting: facing = aim_world - pos
+		var direction := CharacterAnim.direction_for(facing, str(player_facing.get(i, "down")))
+		player_facing[i] = direction
+		var sprite_row := CharacterAnim.row(match_metadata, anim_name, direction)
+		# Cada muñeco con su propio desfase, para que no se muevan los cuatro a la vez como robots.
+		var frame := posmod(floori((elapsed + i * 0.37) * CharacterAnim.fps(match_metadata, anim_name)), CharacterAnim.frames(match_metadata, anim_name))
+		var sheet: Texture2D = match_sheets.get("%s_%s" % [player.character, player.sprite_color])
 		if String(player.item) == "sheep":
 			var sheep_frame := "oveja_a" if player.vel.length() <= 10.0 or floori(elapsed * GameConfig.SPELL_EFFECT_FRAMES_PER_SECOND) % 2 == 0 else "oveja_b"
 			_draw_spell_sprite(sheep_frame, pos, 1.0, GameConfig.SPELL_EFFECT_SCALE, 0.0)
 		elif sheet != null:
 			var sprite_scale := GameConfig.PLAYER_SPRITE_SCALE
 			if mode == "greed": sprite_scale *= TeamRules.scale_for(int(player.coins))
-			# Mira hacia donde se mueve; al lanzar una habilidad o parado, hacia donde apunta.
-			var face_left: bool = player.dash_dir.x < -0.1 if player.dash_left > 0.0 else (Vector2(player.look_dir).x < -0.1 if casting or Vector2(player.vel).length() <= 10.0 else player.vel.x < -0.1)
-			if i == local_player and state == "playing" and player.dash_left <= 0.0 and Vector2(player.vel).length() <= 10.0 and not casting: face_left = aim_world.x < pos.x - 4.0
+			var face_left: bool = direction == "side" and facing.x < 0.0
 			# Al andar se inclina hacia donde va y da saltitos; parado, respira.
 			var speed_ratio := clampf(Vector2(player.vel).length() / GameConfig.PLAYER_SPEED, 0.0, 1.0)
-			var lean := 0.0 if Settings.reduce_motion else clampf(float(player.vel.x) / GameConfig.PLAYER_SPEED, -1.0, 1.0) * GameConfig.PLAYER_LEAN_RADIANS
+			# Fase 18: solo se inclina un poco al ir de lado (de frente o de espaldas iría torcido; "que miren rectos").
+			var lean := 0.0 if Settings.reduce_motion or direction != "side" else clampf(float(player.vel.x) / GameConfig.PLAYER_SPEED, -1.0, 1.0) * GameConfig.PLAYER_LEAN_RADIANS
 			var bob := 0.0 if Settings.reduce_motion else absf(sin(elapsed * GameConfig.PLAYER_BOB_SPEED + i * 1.3)) * GameConfig.PLAYER_BOB_PIXELS * speed_ratio
 			var breathe := Vector2.ONE if Settings.reduce_motion or speed_ratio > 0.1 else Vector2(1.0 - 0.015 * sin(elapsed * 3.0 + i), 1.0 + 0.02 * sin(elapsed * 3.0 + i))
-			var anchor := GameConfig.PLAYER_SPRITE_ANCHOR
+			var anchor := Vector2(frame_width * 0.5, CharacterAnim.feet_y(match_metadata) - GameConfig.PLAYER_FEET_BELOW / sprite_scale)
 			if SpellRules.is_active(player, "boots") and player.vel.length() > 10.0:
 				for ghost_index in GameConfig.SPELL_TRAIL_COUNT:
 					var ghost_alpha := 0.22 - ghost_index * 0.05
 					var ghost_pos: Vector2 = OFFSET + pos - player.vel.normalized() * (ghost_index + 1) * 13.0
 					draw_set_transform(ghost_pos, 0.0, Vector2(-sprite_scale if face_left else sprite_scale, sprite_scale))
-					draw_texture_rect_region(sheet, Rect2(-anchor.x, -anchor.y, frame_width, frame_height), Rect2(frame * frame_width, int(animation.get("row", 0)) * frame_height, frame_width, frame_height), Color(1.0,1.0,1.0,ghost_alpha))
+					draw_texture_rect_region(sheet, Rect2(-anchor.x, -anchor.y, frame_width, frame_height), Rect2(frame * frame_width, sprite_row * frame_height, frame_width, frame_height), Color(1.0,1.0,1.0,ghost_alpha))
 			draw_set_transform(OFFSET + pos + Vector2(0, -bob), lean, Vector2(-sprite_scale if face_left else sprite_scale, sprite_scale) * Fx.squash_scale(i) * breathe)
-			draw_texture_rect_region(sheet, Rect2(-anchor.x, -anchor.y, frame_width, frame_height), Rect2(frame * frame_width, int(animation.get("row", 0)) * frame_height, frame_width, frame_height), Color(1,1,1,0.35) if bool(player.get("ghost",false)) else Color.WHITE)
+			draw_texture_rect_region(sheet, Rect2(-anchor.x, -anchor.y, frame_width, frame_height), Rect2(frame * frame_width, sprite_row * frame_height, frame_width, frame_height), Color(1,1,1,0.35) if bool(player.get("ghost",false)) else Color.WHITE)
 			draw_set_transform(OFFSET)
 		if SpellRules.is_active(player, "cloak"):
 			_draw_spell_sprite("capa", pos, GameConfig.SPELL_EFFECT_SOFT_VISIBILITY_ALPHA, GameConfig.SPELL_EFFECT_SCALE * GameConfig.SPELL_EFFECT_SOFT_VISIBILITY_SCALE, 0.0)
@@ -3014,6 +3036,15 @@ func _button(root: Control, text: String, offset: Vector2, action: Callable) -> 
 		button.grab_focus()
 		root.set_meta("focus_set", true)
 	return button
+
+## Devuelve el foco al primer botón de la pantalla (por ejemplo, al cerrar un aviso), para poder seguir con teclado o mando.
+func _focus_first_button() -> void:
+	if hud_root == null or not is_instance_valid(hud_root): return
+	for node in hud_root.find_children("*", "Button", true, false):
+		var button := node as Button
+		if button.is_visible_in_tree() and button.focus_mode != Control.FOCUS_NONE and not button.disabled:
+			button.grab_focus()
+			return
 
 func _leader_index() -> int:
 	if players.is_empty(): return -1
