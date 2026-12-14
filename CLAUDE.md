@@ -106,7 +106,12 @@ Qué trae cada fase:
 **Puntos**
 - Los bonus de un doblón se suman, con un máximo de 5 por doblón.
 - Combo x2 a partir de 5 y x3 ("¡VOODOO COMBO!") a partir de 12.
-- Cada partida empieza con 16 doblones en racimos de 4 (Miquel pidió menos monedas y más ritmo en la fase 16; antes eran 30).
+- Cada partida empieza con 8 doblones (fase 19: Miquel pidió "muchas menos monedas y más de pegarse"; en la 16 eran 16 y antes 30).
+
+**Vida (fase 19, decidido por Miquel el 11/12/2026)**
+- Tres corazones. Cada golpe de habilidad, trampa o la niebla de la zona quita uno.
+- Al morir sueltas todos tus doblones en el suelo (como mucho 10 monedas que valen entre todas lo que llevabas) y vuelves a los 3 s.
+- Puntos = doblones que llevas + 5 por cada baja. Último en Pie sigue con sus costuras y rondas.
 
 **Personajes y habilidades (fase 17)**
 - Nombres en inglés: Ember (mago), Tusk (trol), Sprocket (gnomo) y Hex (nigromante).
@@ -116,7 +121,7 @@ Qué trae cada fase:
 - En partida se ven desde arriba y miran hacia donde van (`tools/arte/personajes3d_cenital.py`, fase 18b); en menús, de 3/4.
 
 **Trampas, partida y hechizos**
-- Las trampas quitan un 15 % de los doblones (mínimo 2, máximo 10).
+- Las trampas quitan un corazón (fase 19; antes, un 15 % de los doblones).
 - Partidas de 90 s, de 2 a 4 jugadores.
 - La zona se encoge a los 45, 35 y 25 s para que nadie se quede esperando en un sitio.
 - Hay un solo hueco de hechizo, y el hechizo solo se lanza con la tecla E.

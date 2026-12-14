@@ -27,6 +27,10 @@ func update(players: Array[Dictionary], events: Array[Dictionary], time: float) 
 				tracking[attacker].streak += 1
 				if tracking[attacker].streak >= GameConfig.MEDAL_STREAK_HITS: _award(players, awarded, attacker, "racha")
 				if int(event.dropped) >= GameConfig.MEDAL_STEAL_COINS: _award(players, awarded, attacker, "robo_maestro")
+		elif event.type == "player_killed":
+			# Fase 19: los golpes ya no tiran doblones; el "robo maestro" es eliminar a alguien que llevaba muchos.
+			var killer := int(event.attacker)
+			if killer >= 0 and int(event.get("coins", 0)) >= GameConfig.MEDAL_STEAL_COINS: _award(players, awarded, killer, "robo_maestro")
 		elif event.type == "near_miss": _award(players, awarded, int(event.player), "por_los_pelos")
 	var maximum := -1
 	var minimum := 2147483647

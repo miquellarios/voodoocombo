@@ -1,0 +1,78 @@
+{
+ "file": "objetos3d.png",
+ "note": "Rectángulo de cada obstáculo en píxeles del mundo (x, y, ancho, alto); la imagen cubre de (-40,-40) a (1240,640) al doble de resolución.",
+ "obstacles": [
+  {
+   "index": 0,
+   "rect": [
+    157.1,
+    53.6,
+    125.8,
+    106.7
+   ]
+  },
+  {
+   "index": 1,
+   "rect": [
+    157.1,
+    373.6,
+    125.8,
+    106.7
+   ]
+  },
+  {
+   "index": 2,
+   "rect": [
+    917.1,
+    53.6,
+    125.8,
+    106.7
+   ]
+  },
+  {
+   "index": 3,
+   "rect": [
+    917.1,
+    373.6,
+    125.8,
+    106.7
+   ]
+  },
+  {
+   "index": 4,
+   "rect": [
+    363.5,
+    201.6,
+    33.0,
+    72.9
+   ]
+  },
+  {
+   "index": 5,
+   "rect": [
+    363.5,
+    281.6,
+    33.0,
+    72.9
+   ]
+  },
+  {
+   "index": 6,
+   "rect": [
+    803.5,
+    201.6,
+    33.0,
+    72.9
+   ]
+  },
+  {
+   "index": 7,
+   "rect": [
+    803.5,
+    281.6,
+    33.0,
+    72.9
+   ]
+  }
+ ]
+}

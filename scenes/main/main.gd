@@ -140,6 +140,7 @@ var cast_started_at := {}
 var hit_flashes: Array[Dictionary] = []
 var zone_display_rect := Rect2()
 var zone_burn := 0.0
+var zone_edge_strength := 0.25
 var respawn_rings: Array[Dictionary] = []
 var kill_feed_layer: Control = null
 var heart_lost_at := {}
@@ -559,6 +560,9 @@ func _process(delta: float) -> void:
 			var outside := local_player < players.size() and mode == "voodoo" and float(players[local_player].get("dead_left", 0.0)) <= 0.0 and not safe_rect.has_point(players[local_player].pos)
 			zone_burn = move_toward(zone_burn, 1.0 if outside and not Settings.reduce_flashes else 0.0, delta * 3.0)
 			fog_material.set_shader_parameter("burn", zone_burn)
+			# Mientras la zona no se ha empezado a cerrar, el borde brilla poco (si no, parece un marco).
+			zone_edge_strength = move_toward(zone_edge_strength, 0.25 if safe_zone_step <= 0 else 1.0, delta * 1.5)
+			fog_material.set_shader_parameter("edge_strength", zone_edge_strength)
 		var public_players: Array[Dictionary] = []
 		for player in players: public_players.append({"name": player.name, "score": player.score, "combo": player.combo})
 		HttpEndpoint.set_status({"mode": mode, "time": remaining, "players": public_players})
@@ -616,6 +620,7 @@ func _begin_match(arena_id: String = "", overrides: Dictionary = {}) -> void:
 	sim_prev_positions.clear()
 	zone_display_rect = Rect2()
 	zone_burn = 0.0
+	zone_edge_strength = 0.25
 	Fx.clear_text()
 	spell_effects.clear()
 	pin_projectiles.clear()
@@ -2318,7 +2323,7 @@ func _show_results() -> void:
 		else: plaque.position = Vector2(GameConfig.RESULTS_PLAQUE_FOURTH_X, GameConfig.RESULTS_PLAQUE_FOURTH_Y)
 		var style := StyleBoxFlat.new()
 		style.bg_color = Color("241838", 0.94)
-		style.border_color = Color("8a6b45")
+		style.border_color = Color("5c496d")  # (fase 19: sin dorado ni marrón)
 		style.set_border_width_all(2)
 		style.set_corner_radius_all(8)
 		plaque.add_theme_stylebox_override("panel", style)
@@ -2327,6 +2332,12 @@ func _show_results() -> void:
 		name_label.clip_text = true
 		name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		name_label.text = String(player.get("name", ""))
+		# Fase 19: bajas debajo del nombre ("3 KO").
+		if mode == "voodoo" and int(player.get("kills", 0)) > 0:
+			name_label.size.y = 32.0
+			var kills_label := _hud_label(plaque, Vector2(10.0, 27.0), Vector2(112.0, 20.0), 13, HORIZONTAL_ALIGNMENT_LEFT)
+			kills_label.text = "%d KO" % int(player.kills)
+			kills_label.add_theme_color_override("font_color", GameConfig.HEART_COLOR)
 		var medals: Array = player.get("medals", [])
 		var medal_row_width := float(medals.size()) * 24.0
 		for medal_index in medals.size():
@@ -2549,6 +2560,7 @@ func _end_match_cleanup() -> void:
 	Fx.clear_text()
 	zone_display_rect = Rect2()
 	zone_burn = 0.0
+	zone_edge_strength = 0.25
 	respawn_rings.clear()
 	heart_lost_at.clear()
 	players.clear()

@@ -232,7 +232,7 @@ def mat_stone(name, color_a, color_b, scale=3.0, bump=0.4, rough=0.85):
     return mat
 
 
-def mat_tiles(name, color_a, color_b, mortar, tile_w, tile_d, bump=0.6, rough=0.9, moss=None):
+def mat_tiles(name, color_a, color_b, mortar, tile_w, tile_d, bump=0.6, rough=0.9, moss=None, offset=0.0, grain=False, mortar_size=0.05):
     """Suelo de losas: textura de ladrillo sin desplazar (losas en rejilla) del tamaño de una casilla."""
     mat, nodes, links, bsdf = _mat(name)
     coord = nodes.new("ShaderNodeTexCoord")
@@ -240,7 +240,7 @@ def mat_tiles(name, color_a, color_b, mortar, tile_w, tile_d, bump=0.6, rough=0.
     mapping.inputs["Scale"].default_value = (1.0 / tile_w, 1.0 / tile_d, 1.0)
     links.new(coord.outputs["Object"], mapping.inputs["Vector"])
     brick = nodes.new("ShaderNodeTexBrick")
-    brick.offset = 0.0
+    brick.offset = offset
     brick.squash = 1.0
     brick.inputs["Scale"].default_value = 1.0
     brick.inputs["Brick Width"].default_value = 1.0
@@ -248,7 +248,7 @@ def mat_tiles(name, color_a, color_b, mortar, tile_w, tile_d, bump=0.6, rough=0.
     brick.inputs["Mortar Size"].default_value = 0.035
     brick.inputs["Mortar Smooth"].default_value = 0.3
     brick.inputs["Bias"].default_value = 0.0
-    brick.inputs["Mortar Size"].default_value = 0.05
+    brick.inputs["Mortar Size"].default_value = mortar_size
     brick.inputs["Color1"].default_value = color_a
     brick.inputs["Color2"].default_value = color_b
     brick.inputs["Mortar"].default_value = mortar
@@ -263,6 +263,24 @@ def mat_tiles(name, color_a, color_b, mortar, tile_w, tile_d, bump=0.6, rough=0.
     links.new(brick.outputs["Color"], dirt.inputs["Color1"])
     links.new(noise.outputs["Fac"], dirt.inputs["Color2"])
     out_color = dirt.outputs["Color"]
+    if grain:
+        # Vetas de madera a lo largo de las tablas.
+        gmap = nodes.new("ShaderNodeMapping")
+        gmap.inputs["Scale"].default_value = (0.6, 14.0, 1.0)
+        links.new(coord.outputs["Object"], gmap.inputs["Vector"])
+        wave = nodes.new("ShaderNodeTexWave")
+        wave.wave_type = "BANDS"
+        wave.bands_direction = "Y"
+        wave.inputs["Scale"].default_value = 2.0
+        wave.inputs["Distortion"].default_value = 5.0
+        wave.inputs["Detail"].default_value = 3.0
+        links.new(gmap.outputs["Vector"], wave.inputs["Vector"])
+        gmix = nodes.new("ShaderNodeMixRGB")
+        gmix.blend_type = "MULTIPLY"
+        gmix.inputs["Fac"].default_value = 0.35
+        links.new(out_color, gmix.inputs["Color1"])
+        links.new(wave.outputs["Color"], gmix.inputs["Color2"])
+        out_color = gmix.outputs["Color"]
     if moss is not None:
         mnoise = nodes.new("ShaderNodeTexNoise")
         mnoise.inputs["Scale"].default_value = 1.2
@@ -406,7 +424,7 @@ def fog_volume(density=0.012, color=(0.55, 0.5, 0.75), height=3.0):
 
 def puddle(center, rx, ry, rot=0.0):
     """Charco: refleja las velas y los braseros."""
-    water = bpy.data.materials.get("charco") or mat_plain("charco", hexcol("#231d30"), 0.12, 0.0)
+    water = bpy.data.materials.get("charco") or mat_plain("charco", hexcol("#3a3150"), 0.15, 0.0)
     bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=1.0, depth=0.01, location=(center.x, center.y, 0.006))
     obj = bpy.context.active_object
     obj.scale = (rx, ry, 1)
@@ -424,10 +442,11 @@ def broken_tile(center, size, mat, rng):
 
 def rune_circle(center, radius, color, strength=2.5, segments=48):
     """Círculo de runas grabado en el suelo que brilla un poco."""
-    glow = mat_emit("runa_%d" % len(bpy.data.materials), color, strength)
+    # Grabado oscuro con un brillo muy leve (con mucho brillo competía con los muñecos y parecía interfaz).
+    glow = mat_plain("runa_%d" % len(bpy.data.materials), (color[0] * 0.35, color[1] * 0.35, color[2] * 0.35, 1.0), 0.4, 0.6, color, strength * 0.25)
     parts = []
     for r in (radius, radius * 0.86):
-        bpy.ops.mesh.primitive_torus_add(major_radius=r, minor_radius=0.025, major_segments=segments, minor_segments=4, location=(center.x, center.y, 0.005))
+        bpy.ops.mesh.primitive_torus_add(major_radius=r, minor_radius=0.018, major_segments=segments, minor_segments=4, location=(center.x, center.y, 0.005))
         ring = bpy.context.active_object
         ring.scale = (1.0, 1.0 / S, 0.2)   # círculo en el juego (que es vista desde arriba)
         ring.data.materials.append(glow)
@@ -505,9 +524,9 @@ def build_cripta(data):
             light("luz_almas", "POINT", base + Vector((0, -0.4, 1.8)), 90.0, soul[:3], radius=0.3)
         obstacles.append((i, parts))
     # Círculo de runas alrededor del altar (más tenue: que no compita con los muñecos).
-    deco += rune_circle(g(600, 300), 2.7, soul, 0.7)
+    deco += rune_circle(g(600, 300), 2.7, soul, 0.3)
     # Charcos y losas rotas para que el suelo no sea una cuadrícula lisa.
-    for wx, wy, rx, ry in ((150, 300, 0.9, 0.5), (1050, 280, 1.1, 0.6), (520, 520, 0.7, 0.4), (700, 80, 0.8, 0.45), (330, 70, 0.6, 0.35), (870, 540, 0.9, 0.5)):
+    for wx, wy, rx, ry in ((150, 300, 0.7, 0.4), (1050, 280, 0.8, 0.45), (870, 540, 0.6, 0.35)):
         deco.append(puddle(g(wx, wy), rx, ry / S * 0.6, rng.uniform(-0.3, 0.3)))
     for _ in range(14):
         tx, ty = rng.randrange(0, 30) * 40 + 20, rng.randrange(0, 15) * 40 + 20
@@ -597,8 +616,12 @@ def grass_tufts(rng, count, mat, avoid, area=(10, 10, 1190, 590)):
 
 
 def build_cienaga(data):
-    ground = mat_ground("tierra", hexcol("#26331f"), hexcol("#1b2219"), 1.6, 0.6)
-    mud = mat_plain("barro", hexcol("#2e2616"), 0.08)
+    ground = mat_ground("tierra", hexcol("#40532e"), hexcol("#2c3a22"), 1.6, 0.7)
+    dirt = mat_ground("camino", hexcol("#4a4030"), hexcol("#352d22"), 3.0, 0.8)
+    leaf = mat_ground("hojas", hexcol("#36552a"), hexcol("#24391c"), 5.0, 0.6)
+    reed = mat_plain("junco", hexcol("#5f6b33"), 0.8)
+    pebble = mat_stone("guijarro", hexcol("#6d6a72"), hexcol("#4d4a52"), 4.0, 0.5)
+    mud = mat_plain("barro", hexcol("#3b2f1c"), 0.06)
     mud_edge = mat_ground("barro_borde", hexcol("#3b3423"), hexcol("#29261a"), 3.0, 0.8)
     wall = mat_stone("muro_musgo", hexcol("#2f3a2c"), hexcol("#1e251c"), 1.6, 0.7)
     cap = mat_stone("remate_musgo", hexcol("#3d4a37"), hexcol("#2a3427"), 2.0)
@@ -682,9 +705,38 @@ def build_cienaga(data):
             parts += candle_cluster(base + Vector((gw(w) * 0.55, -0.25, 0.0)), flame, 3, rng, 22.0)
             parts += candle_cluster(base + Vector((-gw(w) * 0.55, -0.25, 0.0)), flame, 2, rng, 18.0)
         obstacles.append((i, parts))
+    # Caminos de tierra en cruz (de lado a lado y de arriba abajo) con piedras planas.
+    for k, (wx, wy, ww, wh) in enumerate(((600, 300, 1200, 70), (600, 300, 90, 600))):
+        path = new_box("camino", g(wx, wy, -0.005 + 0.004 * k), (gw(ww), gd(wh), 0.012), dirt, 0)
+        deco.append(path)
+    for k in range(28):
+        horizontal = k % 2 == 0
+        wx = rng.uniform(30, 1170) if horizontal else 600 + rng.uniform(-30, 30)
+        wy = 300 + rng.uniform(-25, 25) if horizontal else rng.uniform(30, 570)
+        if abs(wx - 600) < 90 and abs(wy - 300) < 70: continue
+        deco.append(new_box("losa_camino", g(wx, wy), (rng.uniform(0.25, 0.4), rng.uniform(0.3, 0.5), 0.05), pebble, 0.04, rng.uniform(0, 3)))
     avoid = [(o["hitbox"][0] + o["hitbox"][2] / 2, o["hitbox"][1] + o["hitbox"][3] / 2, 50, 40) for o in data["obstacles"]]
     avoid += [(hz["center"][0], hz["center"][1], hz["radius"][0] + 10, hz["radius"][1] + 10) for hz in data["hazards"] if hz.get("type") == "lodo"]
-    deco += grass_tufts(rng, 70, grass, avoid)
+    deco += grass_tufts(rng, 140, grass, avoid)
+    # Juncos alrededor del lodo y matorrales junto a los muros.
+    for hz in data["hazards"]:
+        if hz.get("type") != "lodo": continue
+        cx, cy = hz["center"]
+        rx, ry = hz["radius"]
+        for k in range(14):
+            ang = rng.uniform(0, math.tau)
+            p = g(cx + math.cos(ang) * (rx + 12), cy + math.sin(ang) * (ry + 10))
+            for r in range(rng.randint(3, 6)):
+                stalk = new_box("junco", p + Vector((rng.uniform(-0.08, 0.08), rng.uniform(-0.08, 0.08), 0)), (0.025, 0.025, rng.uniform(0.35, 0.6)), reed, 0, rng.uniform(0, 3))
+                stalk.rotation_euler.x = rng.uniform(-0.25, 0.25)
+                deco.append(stalk)
+    for _ in range(22):
+        side = rng.choice(["n", "s", "o", "e"])
+        wx = rng.uniform(20, 1180) if side in "ns" else (rng.uniform(10, 30) if side == "o" else rng.uniform(1170, 1190))
+        wy = rng.uniform(20, 580) if side in "oe" else (rng.uniform(8, 24) if side == "n" else rng.uniform(578, 592))
+        p = g(wx, wy)
+        for k in range(rng.randint(2, 4)):
+            deco.append(new_sphere("matorral", p + Vector((rng.uniform(-0.25, 0.25), rng.uniform(-0.2, 0.2), 0.15)), rng.uniform(0.18, 0.32), leaf, (1, 1, 0.75), 10))
     # Setas que brillan y fuegos fatuos: la luz verde de la ciénaga.
     glow_cap = mat_emit("seta_brillo", wisp, 3.0)
     stem = mat_plain("seta_pie", hexcol("#d8d2c0"), 0.7)
@@ -704,16 +756,18 @@ def build_cienaga(data):
         light("luz_fatuo", "POINT", p, 30.0, wisp[:3], radius=0.15)
     for wx, wy in ((-6, -6), (1206, -6), (-6, 606), (1206, 606)):
         deco += brazier(g(wx, wy), flame, 120.0, 1.0)
-    light("luna", "SUN", (0, 0, 10), 1.3, (0.6, 0.72, 1.0), rotation=(40, 15, -25))
-    light("relleno", "AREA", (0, -8, 14), 200, (0.45, 0.7, 0.6), size=30, rotation=(28, 0, 0))
-    deco.append(fog_volume(0.012, (0.7, 0.8, 0.72), 1.4))
+    light("luna", "SUN", (0, 0, 10), 3.2, (0.65, 0.75, 1.0), rotation=(42, 18, -30))
+    light("relleno", "AREA", (0, -8, 14), 520, (0.6, 0.8, 0.7), size=30, rotation=(28, 0, 0))
+    deco.append(fog_volume(0.01, (0.75, 0.85, 0.78), 1.4))
     return obstacles, deco
 
 
 # ---------------------------------------------------------------- Taller Gnómico
 
 def build_taller(data):
-    floor = mat_tiles("tablones", hexcol("#5a3f2c"), hexcol("#4a3324"), hexcol("#1d140f"), gw(120), gd(40), bump=0.5, rough=0.8)
+    floor = mat_tiles("tablones", hexcol("#7a5638"), hexcol("#5e402a"), hexcol("#2a1d14"), gw(160), gd(20), bump=0.5, rough=0.7, offset=0.5, grain=True, mortar_size=0.018)
+    grate = mat_plain("rejilla", hexcol("#6a6672"), 0.35, 0.9)
+    barrel_wood = mat_wood("barril_madera", hexcol("#7a4f2e"), hexcol("#5a371f"), 9.0, 0.7)
     wall = mat_tiles("ladrillo", hexcol("#5c3b2f"), hexcol("#4a2f26"), hexcol("#211612"), gw(40), 0.3, bump=0.8)
     cap = mat_plain("remate_metal", hexcol("#3a3640"), 0.4, 0.8)
     metal = mat_plain("hierro", hexcol("#3e3b46"), 0.35, 0.9)
@@ -736,14 +790,19 @@ def build_taller(data):
             deco.append(new_box("chapa_cinta", g((x0 + x1) / 2, y0 + 20, 0.0), (gw(x1 - x0 + 16), gd(52), 0.03), plate, 0.01))
         elif hz.get("type") == "vapor":
             cx, cy = hz["center"]
-            deco.append(new_cylinder("base_vapor", g(cx, cy), gw(34), 0.03, metal_dark, 24, 0.01))
+            ring = new_cylinder("base_vapor", g(cx, cy), gw(36), 0.05, grate, 24, 0.01)
+            ring.scale.y = 1.0 / S
+            deco.append(ring)
+            for k in range(5):
+                bar = new_box("rejilla_barra", g(cx, cy - 24 + k * 12, 0.05), (gw(52), 0.05, 0.03), metal_dark, 0)
+                deco.append(bar)
     for i, ob in enumerate(data["obstacles"]):
         x, y, w, h = ob["hitbox"]
         cx, cy = x + w / 2, y + h / 2
         base = g(cx, cy)
         parts = []
         if ob["kind"] == "crate":
-            size = (gw(w) * 1.05, gd(h) * 0.95, 0.75)
+            size = (gw(w) * 1.1, gd(h) * 1.0, 0.85)
             parts.append(new_box("caja", base, size, crate_wood, 0.04))
             for dz in (0.05, 0.62):
                 parts.append(new_box("caja_fleje", base + Vector((0, 0, dz)), (size[0] + 0.02, size[1] + 0.02, 0.07), metal_dark, 0.01))
@@ -793,13 +852,29 @@ def build_taller(data):
         if abs(wx - 600) < 120 and abs(wy - 300) < 120: continue
         gear = new_cylinder("engranaje", g(wx, wy), rng.uniform(0.08, 0.18), 0.04, brass if rng.random() < 0.5 else metal, 10, 0.01)
         deco.append(gear)
+    # Bancos de trabajo, barriles y tuberías pegados a los muros.
+    for wx in (180, 420, 780, 1020):
+        bench = new_box("banco", g(wx, 14), (gw(110), gd(26), 0.55), barrel_wood, 0.03)
+        deco.append(bench)
+        for k in range(3):
+            deco.append(new_box("herramienta", g(wx - 40 + k * 35, 12, 0.55), (0.2, 0.08, 0.06), metal, 0.01, rng.uniform(-0.4, 0.4)))
+    for wx, wy in ((20, 120), (20, 480), (1180, 120), (1180, 480), (80, 585), (1120, 585)):
+        b = new_cylinder("barril", g(wx, wy), 0.3, 0.75, barrel_wood, 18, 0.03)
+        deco.append(b)
+        for z in (0.12, 0.6):
+            deco.append(new_cylinder("barril_aro", g(wx, wy, z), 0.31, 0.05, metal_dark, 18, 0.005))
+    for wy in (60, 540):
+        pipe = new_cylinder("tuberia", g(600, wy), 0.09, gw(1180), brass, 12, 0)
+        pipe.rotation_euler = (0, math.radians(90), 0)
+        pipe.location = g(600, -10 if wy == 60 else 612, 0.7)
+        deco.append(pipe)
     # Lámparas colgadas (luz cálida) y braseros de forja en las esquinas.
     for wx, wy in ((300, 140), (900, 140), (300, 460), (900, 460)):
         light("luz_lampara", "POINT", g(wx, wy, 2.4), 110.0, lamp[:3], radius=0.4)
     for wx, wy in ((-6, -6), (1206, -6), (-6, 606), (1206, 606)):
         deco += brazier(g(wx, wy), glow, 130.0, 1.0)
-    light("luna", "SUN", (0, 0, 10), 1.0, (0.85, 0.8, 1.0), rotation=(40, 15, -25))
-    light("relleno", "AREA", (0, -8, 14), 220, (1.0, 0.75, 0.55), size=30, rotation=(28, 0, 0))
+    light("luna", "SUN", (0, 0, 10), 2.4, (0.9, 0.85, 1.0), rotation=(42, 18, -30))
+    light("relleno", "AREA", (0, -8, 14), 420, (1.0, 0.8, 0.6), size=30, rotation=(28, 0, 0))
     deco.append(fog_volume(0.015, (0.8, 0.7, 0.6), 2.5))
     return obstacles, deco
 
@@ -824,7 +899,7 @@ def build_biblioteca(data):
     deco.append(new_box("alfombra", g(600, 300, 0.0), (gw(960), gd(90), 0.025), carpet, 0.005))
     for dy in (-45, 45):
         deco.append(new_box("alfombra_ribete", g(600, 300 + dy, 0.0), (gw(964), gd(5), 0.03), trim, 0.002))
-    deco += rune_circle(g(600, 300), 2.2, arcane, 0.9)
+    deco += rune_circle(g(600, 300), 2.2, arcane, 0.35)
     for i, ob in enumerate(data["obstacles"]):
         x, y, w, h = ob["hitbox"]
         cx, cy = x + w / 2, y + h / 2

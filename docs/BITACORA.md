@@ -626,3 +626,45 @@ en su PC de los tres modos.
 
 **Pendiente / ideas:** el dash de lado del mago roza el borde del fotograma en un par de fotogramas (casi no se ve);
 la victoria desde arriba solo mira a cámara.
+
+## Registro de Claude (fase 19: más pelea, vida y mapas en 3D, 11-18/12/2026)
+
+Miquel, tras probar la 0.18.2: "sigue verde: más animaciones, mapas más inmersivos, muchas menos monedas y más
+de pegarse; que tengan vida, que pierdan vida, estén un rato sin aparecer y se queden sin monedas si les matan;
+habilidades con mejor diseño; no puede ser muñecos 3D y el mapa como un dibujo". Decidió (preguntado): 3 corazones,
+gana quien tenga más doblones + puntos por baja, las trampas quitan un corazón, y primero el combate.
+
+**Combate (`core/match_sim.gd`):**
+- Tres corazones (`PLAYER_HEARTS`). Cada golpe de habilidad, trampa o la niebla de la zona quita uno; los golpes ya
+  no tiran doblones. Al llegar a cero (`_kill`): sueltas todos los doblones (como mucho 10 monedas que valen entre
+  todas exactamente lo que llevabas, y quien las coge no las multiplica por su combo; si no, los doblones se
+  multiplicaban de muerte en muerte y la partida se colgaba con cientos de monedas), desapareces 3 s y vuelves
+  (`_respawn`) en la salida más lejos de los rivales, con 1,5 s sin que te puedan dar.
+- Puntos = doblones + 5 por baja (`KILL_POINTS`). Si te remata una trampa o la zona hasta 4 s después de que alguien
+  te diera, la baja es suya.
+- Muchas menos monedas: 8 al empezar (antes 16), aparecen de 4 en 4 cada 3 s cuando quedan pocas.
+- Fuera de la zona se pierde un corazón cada 2,5 s (antes, doblones).
+- Codicia también usa corazones; Último en Pie sigue con costuras y rondas.
+- En red, el muerto no se mueve en la predicción del cliente (`net/client_match.gd`).
+
+**Pantalla (`scenes/main/main.gd`):** corazones sobre cada muñeco (el que se pierde da un saltito), "¡KO!" con
+estallido de luz, aviso arriba de quién eliminó a quién, "TE HAN ELIMINADO · Vuelves en 3" si caes tú, lápida con
+cuenta atrás y un alma que sube, y anillo de luz al volver. En resultados, "3 KO" debajo del nombre.
+
+**Mapas en 3D (`tools/arte/arenas3d.py`):** las cuatro arenas montadas en Blender por código con la misma cámara que
+los muñecos (38°), renderizadas con Cycles a `assets/arenas/<arena>/fondo3d.png`. La profundidad del suelo se estira
+para que cada punto caiga en el mismo píxel que en el juego (vista desde arriba). Losas, tierra, tablones o parqué
+con relieve, muros, braseros, velas, niebla baja, charcos, huesos, setas que brillan, juncos, bancos de trabajo,
+estanterías con libros... Una segunda pasada (`objetos3d.png` + `.json`) guarda solo los obstáculos: el juego los
+vuelve a pintar encima de un muñeco que pasa por detrás, así lo tapan como en 3D.
+
+**Zona (`assets/ui/safe_zone_fog.gdshader`):** niebla en dos capas que se mueven, borde que respira y brilla como
+una pared de magia (suave mientras no se cierra), cierre progresivo en vez de saltos, y viñeta roja que late si estás
+fuera.
+
+**Habilidades:** capa de luz con mezcla aditiva (`GlowLayer`): bolas de fuego con núcleo blanco y estela de llamas,
+calaveras con estela de almas, chispas de la llave, destellos al golpear, ondas del rugido, estallidos de minas,
+almas que suben de la fosa y fogonazos del salto de llama.
+
+**Animaciones:** dos filas nuevas en las hojas cenitales (`personajes3d_cenital.py --append cast,death`): lanzar
+(prepara, golpea y vuelve, en las 3 direcciones) y caer al morir.
