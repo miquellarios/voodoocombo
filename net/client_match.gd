@@ -77,6 +77,8 @@ func predict(move: Vector2, delta: float, dash: bool) -> void:
 
 func _move(position: Vector2, move: Vector2, delta: float, dashing: bool) -> Vector2:
 	var player: Dictionary = state.players[player_index]
+	# Fase 19: muerto, esperando a volver: no se mueve (al volver, el servidor lo pone en su sitio).
+	if float(player.get("dead_left", 0.0)) > 0.0: return position
 	if bool(player.get("ghost",false)):
 		return (position + move.limit_length() * delta * GameConfig.PLAYER_SPEED * GameConfig.SURVIVAL_GHOST_SPEED).clamp(Vector2.ZERO,GameConfig.ARENA_SIZE)
 	if float(player.stun) > 0 or float(player.rooted_left) > 0: move = Vector2.ZERO

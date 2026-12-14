@@ -124,6 +124,14 @@ func setup(config: Dictionary) -> void:
 		player["ghost"] = false
 		player["round_wins"] = 0
 		player["life_drain"] = GameConfig.SURVIVAL_DRAIN_SECONDS
+		# Fase 19: corazones, bajas y muertes.
+		player["hp"] = GameConfig.PLAYER_HEARTS
+		player["kills"] = 0
+		player["deaths"] = 0
+		player["dead_left"] = 0.0
+		player["last_attacker"] = -1
+		player["last_hit_at"] = -100.0
+		player["zone_drain_left"] = GameConfig.ZONE_DAMAGE_SECONDS
 	if mode == "survival":
 		coins.clear()
 		remaining = GameConfig.SURVIVAL_ROUND_SECONDS
@@ -138,7 +146,7 @@ func step(delta: float, inputs: Array[Dictionary]) -> void:
 	current_inputs = inputs.duplicate(true)
 	if not sudden_death: delta = minf(delta, remaining)
 	for index in players.size():
-		if bool(players[index].ghost) and not bool(players[index].get("disconnected", false)):
+		if bool(players[index].ghost) and not bool(players[index].get("disconnected", false)) and float(players[index].get("dead_left", 0.0)) <= 0.0:
 			players[index].pos += _input_move(index) * GameConfig.PLAYER_SPEED * GameConfig.SURVIVAL_GHOST_SPEED * delta
 			players[index].pos = players[index].pos.clamp(Vector2.ZERO, GameConfig.ARENA_SIZE)
 	for index in range(players.size()):
@@ -164,6 +172,7 @@ func step(delta: float, inputs: Array[Dictionary]) -> void:
 	if mode == "voodoo" and int(elapsed / GameConfig.COIN_RESPAWN_INTERVAL) != int((elapsed - delta) / GameConfig.COIN_RESPAWN_INTERVAL) and coins.size() < target: _spawn_coin_cluster(GameConfig.COIN_CLUSTER_SIZE)
 	if mode == "greed" and coins.size() < GameConfig.TEAM_RESPAWN_THRESHOLD and int(elapsed / GameConfig.TEAM_RESPAWN_SECONDS) != int((elapsed - delta) / GameConfig.TEAM_RESPAWN_SECONDS): _spawn_coin()
 	for coin in coins: coin.lock = maxf(0.0, coin.lock - delta)
+	if _uses_hearts(): _update_dead(delta)
 	_update_opened_chests(delta)
 	var chest_interval := GameConfig.SURVIVAL_CHEST_SECONDS if mode == "survival" else GameConfig.CHEST_SPAWN_SECONDS
 	if int(elapsed / chest_interval) != int((elapsed - delta) / chest_interval) and chests.size() < GameConfig.CHEST_MAX:
@@ -361,8 +370,10 @@ func _update_bot(index: int, delta: float) -> void:
 	# partida con unas notas). Así una persona nueva puede alcanzarlo sin que el bot parezca tonto.
 	if float(player.get("bot_taunt_left", 0.0)) > 0.0:
 		player.bot_taunt_left = float(player.bot_taunt_left) - delta
-		player.vel = Vector2.ZERO
-		return
+		if _bot_ray_escape(index) != Vector2.ZERO or _bot_spike_escape(index) != Vector2.ZERO: player.bot_taunt_left = 0.0   # fase 19: no baila delante del rayo ni encima de pinchos
+		else:
+			player.vel = Vector2.ZERO
+			return
 	var coin_positions: Array[Vector2] = []
 	# Pulido (fase 18): los bots no disputan una moneda que una persona tiene claramente más cerca.
 	for coin in coins:
@@ -416,7 +427,7 @@ func _update_bot(index: int, delta: float) -> void:
 	player.bot_action_left = float(player.bot_action_left) - delta
 	if player.bot_action_left <= 0.0:
 		player.bot_action_left = rng.randf_range(GameConfig.BOT_DECISION_MIN_SECONDS, GameConfig.BOT_DECISION_MAX_SECONDS)
-		if _bot_far_ahead(index) and player.dash_left <= 0.0 and rng.randf() < _bot_taunt_chance(index):
+		if mode == "voodoo" and _bot_far_ahead(index) and player.dash_left <= 0.0 and rng.randf() < _bot_taunt_chance(index):
 			player.bot_taunt_left = GameConfig.BOT_TAUNT_SECONDS
 			player.vel = Vector2.ZERO
 			events.append({"type": "bot_taunt", "player": index, "pos": player.pos})
@@ -426,6 +437,17 @@ func _update_bot(index: int, delta: float) -> void:
 		var dash_chance := GameConfig.BOT_TRAVEL_DASH_CHANCE * (0.4 if _bot_far_ahead(index) else 1.0)
 		if player.dash_cd <= 0.0 and direction.length() > 0.5 and rng.randf() < dash_chance and _bot_goal_distance(index) > GameConfig.BOT_TRAVEL_DASH_DISTANCE:
 			_bot_dash(index, direction.normalized())
+	var ray_escape := _bot_ray_escape(index)
+	if ray_escape != Vector2.ZERO: direction = ray_escape
+	else: direction = _bot_ray_no_cross(index, direction)
+	var spike_escape := _bot_spike_escape(index)
+	if spike_escape != Vector2.ZERO: direction = spike_escape
+	var steam_escape := _bot_steam_escape(index)
+	if steam_escape != Vector2.ZERO: direction = steam_escape
+	var barrel_escape := _bot_barrel_escape(index)
+	if barrel_escape != Vector2.ZERO: direction = barrel_escape
+	var ghost_escape := _bot_ghost_escape(index)
+	if ghost_escape != Vector2.ZERO: direction = (direction * 0.3 + ghost_escape).normalized()
 	_bot_dodge(index, delta)
 	_bot_skills(index, delta)
 	if direction.length() > 0.1 and float(player.cast_left) <= 0.0: player.look_dir = direction.normalized()
@@ -449,6 +471,114 @@ func _update_bot(index: int, delta: float) -> void:
 		for coin in coins:
 			if player.pos.distance_to(coin.pos) < GameConfig.SPELL_MAGNET_RADIUS:
 				coin.pos = coin.pos.move_toward(player.pos, 260.0 * delta)
+
+# Fase 19: si el rayo de la biblioteca le va a pasar por encima, el bot corre por delante del rayo y hacia fuera.
+func _bot_ray_escape(index: int) -> Vector2:
+	var position: Vector2 = players[index].pos
+	var omega := TAU / GameConfig.RAY_PERIOD
+	for hazard in arena.get("hazards", []):
+		if String(hazard.get("type", "")) != "rayo": continue
+		var center := _json_point(hazard.get("center", []))
+		var offset := position - center
+		if offset.length() > GameConfig.RAY_LENGTH + GameConfig.RAY_HIT_RADIUS: continue
+		var beam := elapsed * omega
+		# El orbe del centro toca siempre los dos brazos: el bot se aparta en perpendicular al rayo.
+		if offset.length() < GameConfig.RAY_HIT_RADIUS + GameConfig.BOT_RAY_CORE_MARGIN:
+			var side := Vector2.RIGHT.rotated(beam).orthogonal()
+			return side if offset.dot(side) >= 0.0 else -side
+		for arm in [beam, beam + PI]:
+			var ahead := wrapf(offset.angle() - float(arm), -PI, PI)
+			# Margen por el ancho del rayo: cuanto más cerca del centro, más ángulo ocupa.
+			var margin := atan2(GameConfig.RAY_HIT_RADIUS + 14.0, offset.length())
+			if ahead > -margin * 0.5 and (ahead - margin) / omega < GameConfig.BOT_RAY_ESCAPE_SECONDS:
+				var outward := offset.normalized()
+				return (outward.rotated(PI / 2.0) + outward * 0.7).normalized()
+	return Vector2.ZERO
+
+# Fase 19: justo después de pasar el rayo, el bot no corre detrás de él (lo alcanzaría y le daría).
+func _bot_ray_no_cross(index: int, direction: Vector2) -> Vector2:
+	var position: Vector2 = players[index].pos
+	var omega := TAU / GameConfig.RAY_PERIOD
+	for hazard in arena.get("hazards", []):
+		if String(hazard.get("type", "")) != "rayo": continue
+		var offset := position - _json_point(hazard.get("center", []))
+		if offset.length() > GameConfig.RAY_LENGTH + GameConfig.RAY_HIT_RADIUS or offset.length() < 1.0: continue
+		var margin := atan2(GameConfig.RAY_HIT_RADIUS + 14.0, offset.length())
+		var tangent := offset.normalized().rotated(PI / 2.0)
+		for arm in [elapsed * omega, elapsed * omega + PI]:
+			var behind := wrapf(float(arm) - offset.angle(), -PI, PI)
+			if behind > 0.0 and behind < margin * 3.0 and direction.dot(tangent) > 0.0:
+				direction -= tangent * direction.dot(tangent)
+	return direction
+
+# Fase 19: si está encima de unos pinchos que avisan (o van a avisar enseguida), sale por el lado más corto.
+func _bot_spike_escape(index: int) -> Vector2:
+	var position: Vector2 = players[index].pos
+	for hazard in arena.get("hazards", []):
+		if String(hazard.get("type", "")) != "pinchos": continue
+		var down := float(hazard.get("down", GameConfig.SPIKE_DOWN_SECONDS))
+		var length := down + float(hazard.get("warn", GameConfig.SPIKE_WARN_SECONDS)) + float(hazard.get("up", GameConfig.SPIKE_UP_SECONDS))
+		var cycle := fposmod(elapsed + float(hazard.get("phase", 0.0)), length)
+		if cycle < down - GameConfig.BOT_SPIKE_ESCAPE_SECONDS: continue
+		var rects: Array[Rect2] = []
+		for tile in hazard.get("tiles", []): rects.append(_tile_rect(tile).grow(GameConfig.PLAYER_RADIUS + 10.0))
+		if not _point_in_rects(position, rects): continue
+		var best := Vector2.ZERO
+		var best_distance := INF
+		for exit in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+			var distance := 4.0
+			while distance < 160.0 and _point_in_rects(position + exit * distance, rects): distance += 4.0
+			if distance < best_distance and not _point_blocked(position + exit * distance):
+				best_distance = distance
+				best = exit
+		return best
+	return Vector2.ZERO
+
+# Fase 19: sale de la rejilla de vapor del taller cuando avisa (o va a avisar enseguida).
+func _bot_steam_escape(index: int) -> Vector2:
+	var soon := HazardRules.steam_state(elapsed + GameConfig.BOT_SPIKE_ESCAPE_SECONDS, GameConfig.STEAM_PERIOD, GameConfig.STEAM_WARN_SECONDS, GameConfig.STEAM_BLAST_SECONDS)
+	var now := HazardRules.steam_state(elapsed, GameConfig.STEAM_PERIOD, GameConfig.STEAM_WARN_SECONDS, GameConfig.STEAM_BLAST_SECONDS)
+	if now == "idle" and soon == "idle": return Vector2.ZERO
+	var position: Vector2 = players[index].pos
+	for hazard in arena.get("hazards", []):
+		if String(hazard.get("type", "")) != "vapor": continue
+		var away := position - _json_point(hazard.get("center", []))
+		if away.length() < GameConfig.STEAM_RADIUS + GameConfig.PLAYER_RADIUS:
+			return away.normalized() if away.length() > 0.5 else Vector2.DOWN
+	return Vector2.ZERO
+
+# Fase 19: huye del barril que tiene la mecha encendida.
+func _bot_barrel_escape(index: int) -> Vector2:
+	var position: Vector2 = players[index].pos
+	var hazards: Array = arena.get("hazards", [])
+	for hazard_index in range(mini(hazards.size(), hazard_runtime.size())):
+		if String(hazards[hazard_index].get("type", "")) != "barril": continue
+		if String(hazard_runtime[hazard_index].get("barrel_state", "")) != "fusing": continue
+		var away := position - _json_point(hazards[hazard_index].get("center", []))
+		if away.length() < GameConfig.BARREL_RADIUS + GameConfig.PLAYER_RADIUS:
+			return away.normalized() if away.length() > 0.5 else Vector2.DOWN
+	return Vector2.ZERO
+
+# Fase 19: se aparta del fantasma de la cripta cuando lo tiene encima.
+func _bot_ghost_escape(index: int) -> Vector2:
+	var position: Vector2 = players[index].pos
+	for hazard in arena.get("hazards", []):
+		if String(hazard.get("type", "")) != "fantasma": continue
+		var away := position - _ghost_position(hazard)
+		if away.length() < float(hazard.get("radius", 22.0)) + GameConfig.PLAYER_RADIUS + GameConfig.BOT_GHOST_MARGIN:
+			return away.normalized() if away.length() > 0.5 else Vector2.DOWN
+	return Vector2.ZERO
+
+func _point_in_rects(point: Vector2, rects: Array[Rect2]) -> bool:
+	for rect in rects:
+		if rect.has_point(point): return true
+	return false
+
+func _point_blocked(point: Vector2) -> bool:
+	if not Rect2(Vector2.ZERO, GameConfig.ARENA_SIZE).grow(-GameConfig.PLAYER_RADIUS).has_point(point): return true
+	for rect in obstacle_rects:
+		if rect.grow(GameConfig.PLAYER_RADIUS).has_point(point): return true
+	return false
 
 # Pulido (fase 18): ayudas para que una persona pueda ganar a los bots sin que se vean tontos.
 func _human_owns_coin(coin_pos: Vector2, bot_pos: Vector2) -> bool:
@@ -507,8 +637,9 @@ func _update_pickups() -> void:
 			player.max_combo = maxi(player.max_combo, player.combo)
 			value = Scoring.coin_value(player.combo, remaining <= GameConfig.FRENZY_SECONDS, SpellRules.is_active(player, "ring"))
 			if mode == "greed": value = TeamRules.coin_value(remaining <= GameConfig.FRENZY_SECONDS, SpellRules.is_active(player,"ring"))
+			if coin.has("value"): value = int(coin.value)
 			player.coins += value
-			player.score = player.coins
+			_refresh_score(i)
 			player.last_pickup = elapsed
 			if player.combo == 12:
 				_pop(_message("voodoo_combo"), GameConfig.COMBO_NOTICE_POSITION, GameConfig.EMBER, i)
@@ -871,7 +1002,7 @@ func _open_pit(owner: int, position: Vector2) -> void:
 	for target in players.size():
 		if not _is_enemy(owner, target) or _dodging(target): continue
 		if Vector2(players[target].pos).distance_to(position) > SkillRules.PIT_RADIUS + GameConfig.PLAYER_RADIUS * 0.5: continue
-		var result := _apply_hit(target, owner, 0.0, SkillRules.PIT_STEAL, SkillRules.PIT_STEAL, 0.0, "skill_pit", true)
+		var result := _apply_hit(target, owner, 0.0, SkillRules.PIT_STEAL, SkillRules.PIT_STEAL, 0.0, "skill_pit", mode == "survival")
 		if bool(result.get("applied", false)):
 			players[target].rooted_left = SkillRules.PIT_ROOT_SECONDS
 			events.append({"type": "skill_hit", "skill": "pit", "owner": owner, "target": target, "pos": players[target].pos, "dir": Vector2.ZERO, "stolen": int(result.dropped)})
@@ -1038,15 +1169,15 @@ func _update_safe_zone(delta: float) -> void:
 		if bool(players[index].get("disconnected", false)) or bool(players[index].get("ghost", false)): continue
 		var player: Dictionary = players[index]
 		if safe_rect.has_point(player.pos):
-			player.zone_drain_left = GameConfig.ZONE_DRAIN_INTERVAL
+			player.zone_drain_left = GameConfig.ZONE_DAMAGE_SECONDS
 			continue
-		var drain := ZoneRules.advance_drain(float(player.zone_drain_left), delta, GameConfig.ZONE_DRAIN_INTERVAL)
+		# Fase 19: fuera de la zona se pierde vida (antes, doblones): un corazón cada ZONE_DAMAGE_SECONDS.
+		var drain := ZoneRules.advance_drain(float(player.zone_drain_left), delta, GameConfig.ZONE_DAMAGE_SECONDS)
 		player.zone_drain_left = float(drain.remaining)
 		for _tick in range(int(drain.ticks)):
-			if int(player.coins) <= 0: continue
-			player.coins -= 1
-			player.score = player.coins
-			_pop("-1", player.pos + OFFSET, GameConfig.ZONE_DRAIN_COLOR, index)
+			if bool(player.get("ghost", false)): break
+			player.invuln = 0.0
+			_apply_hit(index, -1, 0.0, 0, 0, 0.0, "zone_hurt")
 
 func _random_position_in_safe_zone() -> Vector2:
 	var safe_rect := ZoneRules.safe_rect(safe_zone_step)
@@ -1065,12 +1196,14 @@ func _random_position_in_safe_zone() -> Vector2:
 
 func _apply_hit(victim_index: int, attacker_index: int, fraction: float, minimum: int, maximum: int, stun_seconds: float, text_key: String = "trap_zap", steal_direct: bool = false) -> Dictionary:
 	if bool(players[victim_index].get("ghost", false)): return {"applied":false,"blocked":false}
-	if mode == "greed":
-		if attacker_index >= 0 and players[victim_index].team == players[attacker_index].team: return {"applied":false,"blocked":false}
-		# Fase 17: con habilidades a distancia, perder todo de un golpe era demasiado; ahora se pierde la mitad.
-		fraction = GameConfig.TEAM_HIT_DROP_FRACTION
-		minimum = mini(1, int(players[victim_index].coins))
-		maximum = int(players[victim_index].coins)
+	if mode == "greed" and attacker_index >= 0 and players[victim_index].team == players[attacker_index].team: return {"applied":false,"blocked":false}
+	# Fase 19: en Voodoo Combo y Codicia los golpes ya no tiran doblones: quitan un corazón. Al quedarte sin
+	# corazones mueres, sueltas todos los doblones y vuelves al rato (_kill y _respawn).
+	var uses_hearts := _uses_hearts()
+	if uses_hearts:
+		fraction = 0.0
+		minimum = 0
+		maximum = 0
 	var previous_combo := int(players[victim_index].combo)
 	var result := HazardRules.resolve_hit(players[victim_index], fraction, minimum, maximum, stun_seconds)
 	if result.blocked:
@@ -1081,6 +1214,10 @@ func _apply_hit(victim_index: int, attacker_index: int, fraction: float, minimum
 	if not result.applied:
 		return result
 	players[victim_index] = result.victim
+	if uses_hearts:
+		players[victim_index].hp = maxi(0, int(players[victim_index].get("hp", GameConfig.PLAYER_HEARTS)) - 1)
+		_refresh_score(victim_index)
+		if attacker_index >= 0 and attacker_index != victim_index: players[victim_index].last_attacker = attacker_index
 	if mode == "survival":
 		players[victim_index].lives = maxi(0, int(players[victim_index].lives) - 1)
 		if players[victim_index].lives == 0:
@@ -1089,12 +1226,12 @@ func _apply_hit(victim_index: int, attacker_index: int, fraction: float, minimum
 			events.append({"type":"eliminated","player":victim_index,"pos":players[victim_index].pos})
 	if previous_combo > 0: events.append({"type": "combo_lost", "player": victim_index, "combo": previous_combo, "pos": players[victim_index].pos})
 	var dropped := int(result.dropped)
-	events.append({"type": "player_hit", "victim": victim_index, "attacker": attacker_index, "dropped": dropped, "direct": steal_direct})
+	events.append({"type": "player_hit", "victim": victim_index, "attacker": attacker_index, "dropped": dropped, "direct": steal_direct, "hp": int(players[victim_index].get("hp", 0)), "by": text_key})
 	# Pulido (fase 18): tras un golpe, los bots dejan respirar a la persona unos segundos.
 	if not bool(players[victim_index].get("is_bot", false)): players[victim_index].bot_spare_until = elapsed + GameConfig.BOT_SPARE_HUMAN_SECONDS
 	if steal_direct and attacker_index >= 0:
 		players[attacker_index].coins += dropped
-		players[attacker_index].score = players[attacker_index].coins
+		_refresh_score(attacker_index)
 	else:
 		_drop_coins(victim_index, dropped)
 	if attacker_index >= 0:
@@ -1103,13 +1240,96 @@ func _apply_hit(victim_index: int, attacker_index: int, fraction: float, minimum
 	_hit_feedback()
 	# Fase 17: solo un número corto sobre el que pierde ("-3"); el nombre de la trampa ya se ve en el dibujo.
 	if dropped > 0: _pop("-%d" % dropped, players[victim_index].pos + OFFSET, GameConfig.LOSS_TEXT, victim_index)
-	elif attacker_index < 0 and mode != "survival": _pop(_message(text_key), players[victim_index].pos + OFFSET, GameConfig.LOSS_TEXT, victim_index)
+	if uses_hearts and int(players[victim_index].hp) <= 0:
+		# Si te remata una trampa o la zona poco después de que alguien te diera, la baja es suya.
+		var killer := attacker_index
+		if killer < 0 and int(players[victim_index].get("last_attacker", -1)) >= 0 and elapsed - float(players[victim_index].get("last_hit_at", -100.0)) < GameConfig.KILL_ASSIST_SECONDS:
+			killer = int(players[victim_index].last_attacker)
+		_kill(victim_index, killer)
+	elif uses_hearts and attacker_index >= 0:
+		players[victim_index].last_hit_at = elapsed
 	return result
 
+## Fase 19: Voodoo Combo y Codicia usan corazones; Último en Pie sigue con sus costuras y rondas.
+func _uses_hearts() -> bool:
+	return mode != "survival"
 
-func _drop_coins(victim_index: int, count: int) -> void:
+## Puntos: doblones que llevas más los puntos por cada baja (en Codicia cuenta lo guardado en el cofre).
+func _refresh_score(index: int) -> void:
+	var player: Dictionary = players[index]
+	player.score = int(player.coins) + (int(player.get("kills", 0)) * GameConfig.KILL_POINTS if mode == "voodoo" else 0)
+
+func _kill(victim_index: int, killer_index: int) -> void:
+	var victim: Dictionary = players[victim_index]
+	var carried := int(victim.coins)
+	victim.coins = 0
+	victim.combo = 0
+	victim.deaths = int(victim.get("deaths", 0)) + 1
+	_refresh_score(victim_index)
+	_drop_coins(victim_index, carried, carried)
+	if killer_index >= 0 and killer_index != victim_index and killer_index < players.size():
+		players[killer_index].kills = int(players[killer_index].get("kills", 0)) + 1
+		players[killer_index].stolen += carried
+		_refresh_score(killer_index)
+	victim.ghost = true
+	victim.dead_left = GameConfig.RESPAWN_SECONDS
+	victim.vel = Vector2.ZERO
+	victim.dash_left = 0.0
+	victim.recoil_left = 0.0
+	victim.rooted_left = 0.0
+	victim.slow_left = 0.0
+	victim.stun = 0.0
+	victim.last_attacker = -1
+	events.append({"type": "player_killed", "victim": victim_index, "attacker": killer_index, "pos": victim.pos, "coins": carried})
+	_tone(180.0, 0.25)
+
+func _update_dead(delta: float) -> void:
+	for index in players.size():
+		var player: Dictionary = players[index]
+		if float(player.get("dead_left", 0.0)) <= 0.0 or bool(player.get("disconnected", false)): continue
+		player.dead_left = maxf(0.0, float(player.dead_left) - delta)
+		if player.dead_left <= 0.0: _respawn(index)
+
+## Vuelve en el sitio de salida que quede dentro de la zona y más lejos de los rivales vivos.
+func _respawn(index: int) -> void:
+	var player: Dictionary = players[index]
+	var candidates: Array[Vector2] = []
+	var safe_rect := ZoneRules.safe_rect(safe_zone_step) if mode == "voodoo" else Rect2(Vector2.ZERO, GameConfig.ARENA_SIZE)
+	if mode == "greed":
+		# En Codicia vuelves junto al cofre de tu equipo (tu salida de siempre).
+		candidates.append(Vector2(arena.spawns[index % arena.spawns.size()]))
+	else:
+		for spawn: Vector2 in arena.spawns:
+			if safe_rect.has_point(spawn): candidates.append(spawn)
+		for _attempt in 6: candidates.append(_random_position_in_safe_zone() if mode == "voodoo" else _random_position())
+	var best: Vector2 = candidates[0]
+	var best_score := -INF
+	for candidate in candidates:
+		var nearest := 2000.0
+		for other in players.size():
+			if other == index or bool(players[other].get("ghost", false)) or not _is_enemy(index, other): continue
+			nearest = minf(nearest, candidate.distance_to(players[other].pos))
+		if nearest > best_score:
+			best_score = nearest
+			best = candidate
+	player.pos = best
+	player.ghost = false
+	player.hp = GameConfig.PLAYER_HEARTS
+	player.invuln = GameConfig.RESPAWN_INVULN_SECONDS
+	player.zone_drain_left = GameConfig.ZONE_DAMAGE_SECONDS
+	events.append({"type": "respawned", "player": index, "pos": best})
+
+
+## total_value >= 0 (fase 19, al morir): se sueltan como mucho DEATH_DROP_MAX_COINS doblones que valen entre todos
+## lo que llevabas. Quien los recoge se lleva ese valor tal cual, sin multiplicar por su combo (si no, los
+## doblones se multiplicaban de muerte en muerte).
+func _drop_coins(victim_index: int, count: int, total_value: int = -1) -> void:
 	if count <= 0:
 		return
+	var values: Array[int] = []
+	if total_value >= 0:
+		count = mini(count, GameConfig.DEATH_DROP_MAX_COINS)
+		for coin_index in count: values.append(total_value / count + (1 if coin_index < total_value % count else 0))
 	for coin_index in range(count):
 		var base_angle := rng.randf_range(0.0, TAU)
 		var distance := rng.randf_range(GameConfig.DROPPED_COIN_MIN_DISTANCE, GameConfig.DROPPED_COIN_MAX_DISTANCE)
@@ -1121,7 +1341,9 @@ func _drop_coins(victim_index: int, count: int) -> void:
 			position = players[victim_index].pos + Vector2.RIGHT.rotated(base_angle) * distance
 		if not _coin_position_is_clear(position):
 			position = _random_position()
-		coins.append({"pos": position, "owner": victim_index, "lock": GameConfig.DROPPED_COIN_LOCK_SECONDS, "phase": rng.randf_range(0.0, TAU)})
+		var coin := {"pos": position, "owner": victim_index, "lock": GameConfig.DROPPED_COIN_LOCK_SECONDS, "phase": rng.randf_range(0.0, TAU)}
+		if not values.is_empty(): coin["value"] = values[coin_index]
+		coins.append(coin)
 
 
 func _initialize_hazard_runtime() -> void:
@@ -1319,8 +1541,9 @@ func _update_ray(hazard: Dictionary) -> void:
 			if HazardRules.ray_hits(players[player_index].pos, center, endpoint, GameConfig.RAY_HIT_RADIUS):
 				hit = true
 				break
-		if hit:
-			_apply_hit(player_index, -1, GameConfig.TRAP_DROP_PCT, GameConfig.TRAP_DROP_MIN, GameConfig.TRAP_DROP_MAX, GameConfig.HIT_STUN_SECONDS, "trap_ray")
+		if hit and elapsed - float(players[player_index].get("ray_hit_at", -100.0)) >= GameConfig.RAY_HIT_COOLDOWN:
+			var outcome := _apply_hit(player_index, -1, GameConfig.TRAP_DROP_PCT, GameConfig.TRAP_DROP_MIN, GameConfig.TRAP_DROP_MAX, GameConfig.HIT_STUN_SECONDS, "trap_ray")
+			if bool(outcome.get("applied", false)): players[player_index]["ray_hit_at"] = elapsed
 
 
 func _start_roll(index: int) -> void:
@@ -1754,7 +1977,7 @@ func _deposit(delta: float) -> void:
 		while player.deposit_left <= 0 and player.coins > 0:
 			player.deposit_left += GameConfig.TEAM_DEPOSIT_SECONDS
 			player.coins -= 1
-			player.score = player.coins
+			_refresh_score(index)
 			player.deposited += 1
 			team_scores[int(player.team)] += 1
 			events.append({"type":"deposit","player":index,"team":player.team,"pos":player.pos,"base":base,"value":1})

@@ -39,6 +39,9 @@ ANIMATIONS = [  # nombre, fotogramas, fps, bucle, con direcciones
     ("dash", 4, 16, True, True),
     ("hurt", 4, 12, False, True),
     ("win", 8, 10, True, False),
+    # Fase 19: lanzar una habilidad (prepara, golpea y vuelve) y caer al morir.
+    ("cast", 6, 18, False, True),
+    ("death", 8, 12, False, False),
 ]
 
 
@@ -109,6 +112,39 @@ def pose(d, anim, frame, frames, yaw):
         d.arm_l.rotation_euler = Euler((math.radians(-150 - 15 * c), 0, 0))
         d.arm_r.rotation_euler = Euler((math.radians(150 + 15 * c), 0, 0))
         d.head.rotation_euler = Euler((math.radians(-8), 0, 0))
+    elif anim == "cast":
+        # 0-0,3 prepara (brazo atrás), 0,3-0,5 golpe (brazo y cuerpo adelante), luego vuelve.
+        u = frame / max(1, frames - 1)
+        if u < 0.3:
+            k = u / 0.3
+            arm, lean, squash = 75 * k, -10 * k, 0.04 * k
+        elif u < 0.5:
+            k = (u - 0.3) / 0.2
+            arm, lean, squash = 75 - 180 * k, -10 + 34 * k, 0.04 - 0.1 * k
+        else:
+            k = (u - 0.5) / 0.5
+            arm, lean, squash = -105 * (1 - k), 24 * (1 - k), -0.06 * (1 - k)
+        d.root.scale = (1.0 - squash * 0.5, 1.0 - squash * 0.5, 1.0 + squash)
+        d.body.rotation_euler = Euler((0, math.radians(lean), math.radians(-0.25 * lean)))
+        d.head.rotation_euler = Euler((0, math.radians(-0.4 * lean), 0))
+        d.arm_r.rotation_euler = Euler((math.radians(30), math.radians(arm), 0))
+        d.arm_l.rotation_euler = Euler((math.radians(-30), math.radians(-0.3 * arm), 0))
+        d.leg_l.rotation_euler = Euler((0, math.radians(-0.25 * lean), 0))
+        d.leg_r.rotation_euler = Euler((0, math.radians(0.4 * lean), 0))
+    elif anim == "death":
+        # Da un respingo, cae de espaldas, rebota un poco contra el suelo y se queda tendido.
+        u = frame / max(1, frames - 1)
+        fall = min(1.0, u / 0.6)
+        fall = fall * fall * (3 - 2 * fall)
+        bounce = math.sin(max(0.0, (u - 0.6) / 0.4) * math.pi) * 0.08 if u > 0.6 else 0.0
+        d.root.rotation_euler = Euler((0, math.radians(-86 * fall + 8 * bounce * 10), math.radians(yaw)))
+        d.root.location = (0, 0, 0.12 * math.sin(min(1.0, u / 0.25) * math.pi) * (1 - fall) + bounce)
+        d.root.scale = (1.0, 1.0, 1.0 - 0.08 * fall)
+        d.arm_l.rotation_euler = Euler((math.radians(-60 - 70 * fall), 0, 0))
+        d.arm_r.rotation_euler = Euler((math.radians(60 + 70 * fall), 0, 0))
+        d.head.rotation_euler = Euler((0, math.radians(-15 * fall), 0))
+        d.leg_l.rotation_euler = Euler((0, math.radians(25 * fall), 0))
+        d.leg_r.rotation_euler = Euler((0, math.radians(-10 * fall), 0))
     k = d.size
     if k != 1.0:
         sx, sy, sz = d.root.scale
@@ -196,6 +232,35 @@ def render_base_and_mask(character, out_dir, tmp_dir):
         sheet.save(os.path.join(out_dir, f"{character}_{kind}.png"))
 
 
+def append_rows(character, out_dir, tmp_dir, anims):
+    """Fase 19: renderiza solo algunas animaciones nuevas y las pega debajo de las hojas _base y _mask que
+    ya existen (así no hay que volver a renderizar las 13 filas de antes)."""
+    from PIL import Image
+    scene, doll = build_neutral(character)
+    layout = rows()
+    yaws = dict(DIRECTIONS)
+    targets = [(i, r) for i, r in enumerate(layout) if r[0] in anims]
+    columns = max(r[2] for r in layout)
+    for kind in ("base", "mask"):
+        if kind == "mask":
+            _to_mask_materials()
+        path_sheet = os.path.join(out_dir, f"{character}_{kind}.png")
+        old_sheet = Image.open(path_sheet).convert("RGBA")
+        sheet = Image.new("RGBA", (max(old_sheet.width, FRAME_W * columns), FRAME_H * len(layout)), (0, 0, 0, 0))
+        sheet.alpha_composite(old_sheet.crop((0, 0, old_sheet.width, min(old_sheet.height, FRAME_H * len(layout)))), (0, 0))
+        for row, (anim, direction, frames, _fps, _loop) in targets:
+            sheet.paste((0, 0, 0, 0), (0, row * FRAME_H, sheet.width, (row + 1) * FRAME_H))
+            for frame in range(frames):
+                pose(doll, anim, frame, frames, yaws[direction])
+                bpy.context.view_layer.update()
+                path = os.path.join(tmp_dir, f"{character}_{kind}_{anim}_{direction}_{frame}.png")
+                P.render_to(path)
+                P.downscale(path, (FRAME_W, FRAME_H))
+                sheet.alpha_composite(Image.open(path), (frame * FRAME_W, row * FRAME_H))
+            print(f"  {character} {kind}: {anim} {direction}", flush=True)
+        sheet.save(path_sheet)
+
+
 def build_neutral(character):
     scene = P.reset_scene()
     P.setup_studio()
@@ -263,6 +328,7 @@ def main():
     parser.add_argument("--skip-existing", action="store_true")
     parser.add_argument("--test", action="store_true")
     parser.add_argument("--recolor", action="store_true", help="solo saca los 4 colores de las hojas base y máscara")
+    parser.add_argument("--append", default="", help="solo estas animaciones (p. ej. cast,death), pegadas a las hojas que ya hay")
     parser.add_argument("--elevation", type=float, default=None, help="grados de la cámara sobre el suelo")
     parser.add_argument("--ortho", type=float, default=None)
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:])
@@ -273,6 +339,11 @@ def main():
     with tempfile.TemporaryDirectory() as tmp_dir:
         if args.test:
             test(args.sheets, tmp_dir)
+            return
+        if args.append:
+            for character in [c for c in P.BUILDERS if not args.only or c in args.only.split(",")]:
+                append_rows(character, args.sheets, tmp_dir, args.append.split(","))
+            recolor(args.sheets)
             return
         if not args.recolor:
             characters = [c for c in P.BUILDERS if not args.only or c in args.only.split(",")]

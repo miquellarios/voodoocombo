@@ -136,6 +136,23 @@
         "frames": 8,
         "fps": 10,
         "loop": true
+      },
+      "cast": {
+        "row": 13,
+        "frames": 6,
+        "fps": 18,
+        "loop": false,
+        "dirs": {
+          "down": 13,
+          "side": 14,
+          "up": 15
+        }
+      },
+      "death": {
+        "row": 16,
+        "frames": 8,
+        "fps": 12,
+        "loop": false
       }
     }
   }

@@ -158,17 +158,32 @@ static func _apply_hazard_costs(grid: AStarGrid2D, hazards: Array, elapsed: floa
 		if kind == "pinchos":
 			var cycle_length := float(hazard.get("down", 2.0)) + float(hazard.get("warn", 0.6)) + float(hazard.get("up", 1.0))
 			var cycle := fposmod(elapsed + float(hazard.get("phase", 0.0)), cycle_length)
-			if cycle >= float(hazard.get("down", 2.0)):
+			# Fase 19 (los pinchos quitan un corazón): casi sólidos mientras avisan o están arriba, y algo caros
+			# poco antes de subir, para no entrar justo cuando van a salir.
+			var down := float(hazard.get("down", 2.0))
+			var cost := GameConfig.BOT_SPIKE_COST if cycle >= down else (GameConfig.BOT_HAZARD_COST if cycle >= down - GameConfig.BOT_SPIKE_EARLY_SECONDS else 0.0)
+			if cost > 0.0:
 				for tile in hazard.get("tiles", []):
-					var rect := _tile_rect(tile)
-					_set_rect_cost(grid, rect, GameConfig.BOT_HAZARD_COST)
+					# Crecido como en la simulación: el pincho te da en cuanto lo toca tu cuerpo, no tu centro.
+					var rect := _tile_rect(tile).grow(GameConfig.PLAYER_RADIUS * 0.6)
+					_set_rect_cost(grid, rect, cost)
 		elif kind == "barril":
+			# Fase 19: el barril quieto no hace nada si no lo embistes; solo se evita tocarlo (si está a punto de
+			# explotar, el bot huye en match_sim._bot_barrel_escape). Antes un círculo de 110 tapaba el camino a
+			# las bases de Codicia en el taller.
 			var center := _point(hazard.get("center", []))
-			_set_circle_cost(grid, center, float(hazard.get("radius", 110.0)), GameConfig.BOT_HAZARD_COST)
+			_set_circle_cost(grid, center, GameConfig.BARREL_CONTACT_RADIUS + GameConfig.PLAYER_RADIUS, GameConfig.BOT_HAZARD_COST)
+		elif kind == "cinta":
+			# Fase 19: la cinta te arrastra; con doblones a cuestas (Codicia) un bot no podía andar contra ella.
+			for tile in hazard.get("tiles", []):
+				_set_rect_cost(grid, _tile_rect(tile), GameConfig.BOT_CONVEYOR_COST)
 		elif kind == "rayo":
 			var center := _point(hazard.get("center", []))
-			var angle := elapsed * TAU / maxf(0.01, float(hazard.get("period", 8.0)))
-			_set_ray_cost(grid, center, angle, float(hazard.get("length", 280.0)), GameConfig.BOT_RAY_AVOID_DEGREES, GameConfig.BOT_HAZARD_COST)
+			# Fase 19: el mismo giro y largo que usa la simulación (antes leía el "period" del json, 8 s, y el rayo
+			# real gira cada GameConfig.RAY_PERIOD: los bots esquivaban un rayo que no estaba ahí).
+			var angle := elapsed * TAU / GameConfig.RAY_PERIOD
+			_set_ray_cost(grid, center, angle, GameConfig.RAY_LENGTH, GameConfig.BOT_RAY_AVOID_DEGREES, GameConfig.BOT_HAZARD_COST)
+			_set_circle_cost(grid, center, GameConfig.RAY_HIT_RADIUS + GameConfig.BOT_RAY_CORE_MARGIN, GameConfig.BOT_SPIKE_COST)
 
 static func _set_rect_cost(grid: AStarGrid2D, rect: Rect2, cost: float) -> void:
 	var start := _world_to_cell(rect.position)

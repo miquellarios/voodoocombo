@@ -37,6 +37,7 @@ Antes de empezar, Codex lee el "Registro de Claude" de `docs/BITACORA.md`.
 | **17 (final)** | Claude, 09-11/12/2026, fusionada a `main` el 11/12/2026: dos habilidades apuntadas por personaje, dash sin golpe (solo esquiva), más cofres y hechizos nuevos, monedas menos caóticas, personajes en 3D (Blender por código), bots menos agresivos, habilidades en la carga y la taquilla, tests y prueba online. Estado y pendientes en `docs/fase-17/ESTADO.md`. |
 | **18 (pulido)** | Claude, 11/12/2026, fusionada a `main` (v0.18.0): rendimiento (marcador, parones), simulación local a 60 Hz, esquinas que no atascan, pantalla completa y texturas nítidas, vista previa y panel de habilidades, menú con muñecos 3D, sala, JUGAR, pausa y taquilla. Detalle en el "Registro de Claude" de la bitácora. |
 | **18b (arreglos)** | Claude, 11/12/2026, fusionada a `main` (v0.18.2): no entraba en partida, muñecos vistos desde arriba en partida (`assets/characters/cenital`, `core/character_anim.gd`), bots que bailan si van muy por delante, Codicia sin tapar la arena y muchos arreglos de interfaz. Probado en el PC de Miquel. Detalle en la bitácora. |
+| **19 (combate)** | Claude, 11-14/12/2026 (v0.19.0): tres corazones, bajas que dan 5 puntos y sueltan los doblones, vuelta a los 3 s, 8 monedas, zona que quita corazones, arenas en 3D (`tools/arte/arenas3d.py`), niebla de la zona nueva, capa de luz para habilidades, animaciones de lanzar y morir. Detalle en la bitácora. |
 
 **Cómo probar el online sin Oracle** (lo que hace Claude):
 - `tools/test-network.sh voodoo ws`: servidor WebSocket + 5 clientes headless.
@@ -106,7 +107,12 @@ Qué trae cada fase:
 **Puntos**
 - Los bonus de un doblón se suman, con un máximo de 5 por doblón.
 - Combo x2 a partir de 5 y x3 ("¡VOODOO COMBO!") a partir de 12.
-- Cada partida empieza con 16 doblones en racimos de 4 (Miquel pidió menos monedas y más ritmo en la fase 16; antes eran 30).
+- Cada partida empieza con 8 doblones (fase 19: Miquel pidió "muchas menos monedas y más de pegarse"; en la 16 eran 16 y antes 30).
+
+**Vida (fase 19, decidido por Miquel el 11/12/2026)**
+- Tres corazones. Cada golpe de habilidad, trampa o la niebla de la zona quita uno.
+- Al morir sueltas todos tus doblones en el suelo (como mucho 10 monedas que valen entre todas lo que llevabas) y vuelves a los 3 s.
+- Puntos = doblones que llevas + 5 por cada baja. Último en Pie sigue con sus costuras y rondas.
 
 **Personajes y habilidades (fase 17)**
 - Nombres en inglés: Ember (mago), Tusk (trol), Sprocket (gnomo) y Hex (nigromante).
@@ -116,7 +122,7 @@ Qué trae cada fase:
 - En partida se ven desde arriba y miran hacia donde van (`tools/arte/personajes3d_cenital.py`, fase 18b); en menús, de 3/4.
 
 **Trampas, partida y hechizos**
-- Las trampas quitan un 15 % de los doblones (mínimo 2, máximo 10).
+- Las trampas quitan un corazón (fase 19; antes, un 15 % de los doblones).
 - Partidas de 90 s, de 2 a 4 jugadores.
 - La zona se encoge a los 45, 35 y 25 s para que nadie se quede esperando en un sitio.
 - Hay un solo hueco de hechizo, y el hechizo solo se lanza con la tecla E.
@@ -192,6 +198,7 @@ python3 instalar_fuentes.py            # copia las fuentes de assets/fonts a ~/.
 | `personajes3d.py` | Fase 17: personajes en 3D con Blender (`bpy`) y Cycles, renderizados a las mismas hojas de sprites |
 | `export_fase17.py` | Fase 17: iconos de habilidades, hechizos nuevos y proyectiles |
 | `personajes3d_cenital.py` y `recortar_cenital.py` | Fase 18b: muñecos de la partida vistos desde arriba, en 3 direcciones (ver `assets/characters/SPRITES.md`) |
+| `arenas3d.py` | Fase 19: las cuatro arenas en 3D con Blender (`fondo3d.png`, `objetos3d.png/json`; ver `assets/arenas/ARENAS.md`) |
 
 **Cómo se trabaja el arte**
 1. Generar en `out/`, que git ignora.

@@ -35,6 +35,9 @@ python3 tools/arte/recortar_cenital.py tools/arte/out/cenital assets/characters/
 
 El tamaño de fotograma y el origen (los pies) que dice `recortar_cenital.py` van en `characters.json`, bloque `cenital`.
 
+Para añadir animaciones sin renderizar todo otra vez (fase 19): se añaden al final de `ANIMATIONS` y
+`--append cast,death` renderiza solo esas filas y las pega debajo de las hojas `_base` y `_mask` que ya hay.
+
 | Animación | Filas (abajo, lado, arriba) | Frames | FPS | Bucle |
 |---|---|---|---|---|
 | `idle` | 0, 1, 2 | 8 | 8 | sí |
@@ -42,6 +45,8 @@ El tamaño de fotograma y el origen (los pies) que dice `recortar_cenital.py` va
 | `dash` | 6, 7, 8 | 4 | 16 | sí |
 | `hurt` | 9, 10, 11 | 4 | 12 | no |
 | `win` | 12 (solo abajo) | 8 | 10 | sí |
+| `cast` | 13, 14, 15 | 6 | 18 | no (fase 19: lanzar una habilidad) |
+| `death` | 16 (solo abajo) | 8 | 12 | no (fase 19: caer al morir) |
 
 La dirección se elige en `CharacterAnim.direction_for` (`core/character_anim.gd`): hacia donde se mueve, hacia donde
 sale el dash o, parado, hacia donde apunta; con un margen para que en diagonal no cambie en cada fotograma.

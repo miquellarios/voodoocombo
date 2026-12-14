@@ -83,3 +83,21 @@ Integra las arenas de assets/arenas según ARENAS.md y arenas.json:
   de pinchos y vapor en varios tiempos.
 Actualiza docs/BITACORA.md y haz commit.
 ```
+
+## Arenas en 3D (fase 19)
+
+`tools/arte/arenas3d.py` monta cada arena en Blender con la cámara de los muñecos (38°) y saca en cada carpeta:
+
+- `fondo3d.png` (2560×1360): suelo, muros, obstáculos y decoración. Si existe, el juego lo usa en vez de `fondo.png`.
+- `objetos3d.png` + `objetos3d.json`: solo los obstáculos y su rectángulo en pantalla. El juego vuelve a pintar ese
+  trozo encima de un muñeco que tiene los pies más arriba que la base del obstáculo (así lo tapa).
+
+Las trampas siguen siendo los dibujos de siempre, pintados encima. Dentro de la zona de juego solo hay decoración
+plana o pequeña: algo alto sin colisión engañaría (se podría atravesar). Las miniaturas `assets/ui/arena_<id>_mini.png`
+(votación y carga) se sacan del propio juego sin muñecos (`debug_hide_actors`).
+
+```bash
+/opt/bpyenv/bin/python tools/arte/arenas3d.py --only cripta --preview --samples 10 --out /tmp/a3d   # prueba rápida
+/opt/bpyenv/bin/python tools/arte/arenas3d.py --only cripta,cienaga,taller,biblioteca --samples 24  # ~10 min cada una
+```
+
