@@ -5,6 +5,8 @@ extends SceneTree
 # Con "-- novato": una persona nueva, que tarda más en reaccionar, apunta peor y a ratos se queda parada.
 func _initialize() -> void:
 	var novice := "novato" in OS.get_cmdline_user_args()
+	# Fase 19: con "-- luchador" la persona además dispara la bola de fuego al rival más cercano (apuntando regular).
+	var fighter := "luchador" in OS.get_cmdline_user_args()
 	var arenas := ["cripta", "cienaga", "taller", "biblioteca"]
 	var human_total := 0
 	var bot_total := 0
@@ -41,7 +43,17 @@ func _initialize() -> void:
 					move = (best - me).normalized() if best_d < INF else Vector2.ZERO
 					move = move.rotated(rng.randf_range(-0.6, 0.6) if novice else rng.randf_range(-0.25, 0.25))
 					if novice and rng.randf() < 0.15: move = Vector2.ZERO
-				var inputs: Array[Dictionary] = [{"move": move}, {}, {}, {}]
+				var mine: Dictionary = {"move": move}
+				if fighter and float(sim.players[0].get("s1_cd", 0.0)) <= 0.0 and rng.randf() < 0.05:
+					var me2: Vector2 = sim.players[0].pos
+					var target := Vector2.INF
+					for other in range(1, 4):
+						if bool(sim.players[other].get("ghost", false)): continue
+						if me2.distance_to(sim.players[other].pos) < 320.0 and (target == Vector2.INF or me2.distance_to(sim.players[other].pos) < me2.distance_to(target)): target = sim.players[other].pos
+					if target != Vector2.INF:
+						mine["aim"] = target + Vector2(rng.randf_range(-40, 40), rng.randf_range(-40, 40))
+						mine["skill1"] = true
+				var inputs: Array[Dictionary] = [mine, {}, {}, {}]
 				sim.step(dt, inputs)
 				for event in sim.pop_events():
 					if str(event.type) == "player_hit" and int(event.get("victim", -1)) == 0:

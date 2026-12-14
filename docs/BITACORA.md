@@ -680,5 +680,17 @@ almas que suben de la fosa y fogonazos del salto de llama.
   los bancos y lámparas van pegados a los muros por lo mismo.
 - En Codicia vuelves junto al cofre de tu equipo, no en cualquier sitio.
 
+**Trampas y bots (14/12, probado en el PC de Miquel):** con corazones, las trampas mataban más que los golpes.
+`tests/fase19/ray_probe.gd` (4 bots solos, 4 semillas por arena) lo mide:
+- El rayo giraba cada 10 s, pero los bots esquivaban uno que giraba cada 8 s (leían el `period` del json): ahora usan
+  `GameConfig.RAY_PERIOD`. Además el rayo gira más despacio (14 s), solo quita un corazón por pasada
+  (`RAY_HIT_COOLDOWN`), y los bots se apartan del orbe del centro, corren por delante del rayo cuando les va a llegar
+  y no lo persiguen justo después de que pase. Golpes de rayo por partida: 25 → 14.
+- Pinchos: el bot los evitaba solo por el centro de la casilla y el pincho te da en cuanto lo toca el cuerpo; ahora
+  cuestan casi como una pared mientras avisan o están arriba, y si está encima sale por el lado más corto. 32 → 4.
+- Fantasma y vapor: el bot se aparta. Fantasma 8 → 1,5; vapor 11 → 1.
+- Ningún bot baila delante del rayo ni encima de pinchos.
+- Persona novata que además dispara (`score_probe.gd -- novato luchador`): media 53 frente al mejor bot 57, gana 6 de 16.
+
 **Pruebas:** `tests/run_tests.gd` (corazones, bajas, monedas que suelta el muerto, vuelta, fosa, Codicia),
 `tools/test-network.sh voodoo|survival|greed ws` y `tools/test-skills-network.sh ws`.

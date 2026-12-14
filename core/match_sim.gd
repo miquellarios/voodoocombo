@@ -370,8 +370,10 @@ func _update_bot(index: int, delta: float) -> void:
 	# partida con unas notas). Así una persona nueva puede alcanzarlo sin que el bot parezca tonto.
 	if float(player.get("bot_taunt_left", 0.0)) > 0.0:
 		player.bot_taunt_left = float(player.bot_taunt_left) - delta
-		player.vel = Vector2.ZERO
-		return
+		if _bot_ray_escape(index) != Vector2.ZERO or _bot_spike_escape(index) != Vector2.ZERO: player.bot_taunt_left = 0.0   # fase 19: no baila delante del rayo ni encima de pinchos
+		else:
+			player.vel = Vector2.ZERO
+			return
 	var coin_positions: Array[Vector2] = []
 	# Pulido (fase 18): los bots no disputan una moneda que una persona tiene claramente más cerca.
 	for coin in coins:
@@ -435,6 +437,15 @@ func _update_bot(index: int, delta: float) -> void:
 		var dash_chance := GameConfig.BOT_TRAVEL_DASH_CHANCE * (0.4 if _bot_far_ahead(index) else 1.0)
 		if player.dash_cd <= 0.0 and direction.length() > 0.5 and rng.randf() < dash_chance and _bot_goal_distance(index) > GameConfig.BOT_TRAVEL_DASH_DISTANCE:
 			_bot_dash(index, direction.normalized())
+	var ray_escape := _bot_ray_escape(index)
+	if ray_escape != Vector2.ZERO: direction = ray_escape
+	else: direction = _bot_ray_no_cross(index, direction)
+	var spike_escape := _bot_spike_escape(index)
+	if spike_escape != Vector2.ZERO: direction = spike_escape
+	var steam_escape := _bot_steam_escape(index)
+	if steam_escape != Vector2.ZERO: direction = steam_escape
+	var ghost_escape := _bot_ghost_escape(index)
+	if ghost_escape != Vector2.ZERO: direction = (direction * 0.3 + ghost_escape).normalized()
 	_bot_dodge(index, delta)
 	_bot_skills(index, delta)
 	if direction.length() > 0.1 and float(player.cast_left) <= 0.0: player.look_dir = direction.normalized()
@@ -458,6 +469,102 @@ func _update_bot(index: int, delta: float) -> void:
 		for coin in coins:
 			if player.pos.distance_to(coin.pos) < GameConfig.SPELL_MAGNET_RADIUS:
 				coin.pos = coin.pos.move_toward(player.pos, 260.0 * delta)
+
+# Fase 19: si el rayo de la biblioteca le va a pasar por encima, el bot corre por delante del rayo y hacia fuera.
+func _bot_ray_escape(index: int) -> Vector2:
+	var position: Vector2 = players[index].pos
+	var omega := TAU / GameConfig.RAY_PERIOD
+	for hazard in arena.get("hazards", []):
+		if String(hazard.get("type", "")) != "rayo": continue
+		var center := _json_point(hazard.get("center", []))
+		var offset := position - center
+		if offset.length() > GameConfig.RAY_LENGTH + GameConfig.RAY_HIT_RADIUS: continue
+		var beam := elapsed * omega
+		# El orbe del centro toca siempre los dos brazos: el bot se aparta en perpendicular al rayo.
+		if offset.length() < GameConfig.RAY_HIT_RADIUS + GameConfig.BOT_RAY_CORE_MARGIN:
+			var side := Vector2.RIGHT.rotated(beam).orthogonal()
+			return side if offset.dot(side) >= 0.0 else -side
+		for arm in [beam, beam + PI]:
+			var ahead := wrapf(offset.angle() - float(arm), -PI, PI)
+			# Margen por el ancho del rayo: cuanto más cerca del centro, más ángulo ocupa.
+			var margin := atan2(GameConfig.RAY_HIT_RADIUS + 14.0, offset.length())
+			if ahead > -margin * 0.5 and (ahead - margin) / omega < GameConfig.BOT_RAY_ESCAPE_SECONDS:
+				var outward := offset.normalized()
+				return (outward.rotated(PI / 2.0) + outward * 0.7).normalized()
+	return Vector2.ZERO
+
+# Fase 19: justo después de pasar el rayo, el bot no corre detrás de él (lo alcanzaría y le daría).
+func _bot_ray_no_cross(index: int, direction: Vector2) -> Vector2:
+	var position: Vector2 = players[index].pos
+	var omega := TAU / GameConfig.RAY_PERIOD
+	for hazard in arena.get("hazards", []):
+		if String(hazard.get("type", "")) != "rayo": continue
+		var offset := position - _json_point(hazard.get("center", []))
+		if offset.length() > GameConfig.RAY_LENGTH + GameConfig.RAY_HIT_RADIUS or offset.length() < 1.0: continue
+		var margin := atan2(GameConfig.RAY_HIT_RADIUS + 14.0, offset.length())
+		var tangent := offset.normalized().rotated(PI / 2.0)
+		for arm in [elapsed * omega, elapsed * omega + PI]:
+			var behind := wrapf(float(arm) - offset.angle(), -PI, PI)
+			if behind > 0.0 and behind < margin * 3.0 and direction.dot(tangent) > 0.0:
+				direction -= tangent * direction.dot(tangent)
+	return direction
+
+# Fase 19: si está encima de unos pinchos que avisan (o van a avisar enseguida), sale por el lado más corto.
+func _bot_spike_escape(index: int) -> Vector2:
+	var position: Vector2 = players[index].pos
+	for hazard in arena.get("hazards", []):
+		if String(hazard.get("type", "")) != "pinchos": continue
+		var down := float(hazard.get("down", GameConfig.SPIKE_DOWN_SECONDS))
+		var length := down + float(hazard.get("warn", GameConfig.SPIKE_WARN_SECONDS)) + float(hazard.get("up", GameConfig.SPIKE_UP_SECONDS))
+		var cycle := fposmod(elapsed + float(hazard.get("phase", 0.0)), length)
+		if cycle < down - GameConfig.BOT_SPIKE_ESCAPE_SECONDS: continue
+		var rects: Array[Rect2] = []
+		for tile in hazard.get("tiles", []): rects.append(_tile_rect(tile).grow(GameConfig.PLAYER_RADIUS + 10.0))
+		if not _point_in_rects(position, rects): continue
+		var best := Vector2.ZERO
+		var best_distance := INF
+		for exit in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+			var distance := 4.0
+			while distance < 160.0 and _point_in_rects(position + exit * distance, rects): distance += 4.0
+			if distance < best_distance and not _point_blocked(position + exit * distance):
+				best_distance = distance
+				best = exit
+		return best
+	return Vector2.ZERO
+
+# Fase 19: sale de la rejilla de vapor del taller cuando avisa (o va a avisar enseguida).
+func _bot_steam_escape(index: int) -> Vector2:
+	var soon := HazardRules.steam_state(elapsed + GameConfig.BOT_SPIKE_ESCAPE_SECONDS, GameConfig.STEAM_PERIOD, GameConfig.STEAM_WARN_SECONDS, GameConfig.STEAM_BLAST_SECONDS)
+	var now := HazardRules.steam_state(elapsed, GameConfig.STEAM_PERIOD, GameConfig.STEAM_WARN_SECONDS, GameConfig.STEAM_BLAST_SECONDS)
+	if now == "idle" and soon == "idle": return Vector2.ZERO
+	var position: Vector2 = players[index].pos
+	for hazard in arena.get("hazards", []):
+		if String(hazard.get("type", "")) != "vapor": continue
+		var away := position - _json_point(hazard.get("center", []))
+		if away.length() < GameConfig.STEAM_RADIUS + GameConfig.PLAYER_RADIUS:
+			return away.normalized() if away.length() > 0.5 else Vector2.DOWN
+	return Vector2.ZERO
+
+# Fase 19: se aparta del fantasma de la cripta cuando lo tiene encima.
+func _bot_ghost_escape(index: int) -> Vector2:
+	var position: Vector2 = players[index].pos
+	for hazard in arena.get("hazards", []):
+		if String(hazard.get("type", "")) != "fantasma": continue
+		var away := position - _ghost_position(hazard)
+		if away.length() < float(hazard.get("radius", 22.0)) + GameConfig.PLAYER_RADIUS + GameConfig.BOT_GHOST_MARGIN:
+			return away.normalized() if away.length() > 0.5 else Vector2.DOWN
+	return Vector2.ZERO
+
+func _point_in_rects(point: Vector2, rects: Array[Rect2]) -> bool:
+	for rect in rects:
+		if rect.has_point(point): return true
+	return false
+
+func _point_blocked(point: Vector2) -> bool:
+	if not Rect2(Vector2.ZERO, GameConfig.ARENA_SIZE).grow(-GameConfig.PLAYER_RADIUS).has_point(point): return true
+	for rect in obstacle_rects:
+		if rect.grow(GameConfig.PLAYER_RADIUS).has_point(point): return true
+	return false
 
 # Pulido (fase 18): ayudas para que una persona pueda ganar a los bots sin que se vean tontos.
 func _human_owns_coin(coin_pos: Vector2, bot_pos: Vector2) -> bool:
@@ -1105,7 +1212,7 @@ func _apply_hit(victim_index: int, attacker_index: int, fraction: float, minimum
 			events.append({"type":"eliminated","player":victim_index,"pos":players[victim_index].pos})
 	if previous_combo > 0: events.append({"type": "combo_lost", "player": victim_index, "combo": previous_combo, "pos": players[victim_index].pos})
 	var dropped := int(result.dropped)
-	events.append({"type": "player_hit", "victim": victim_index, "attacker": attacker_index, "dropped": dropped, "direct": steal_direct, "hp": int(players[victim_index].get("hp", 0))})
+	events.append({"type": "player_hit", "victim": victim_index, "attacker": attacker_index, "dropped": dropped, "direct": steal_direct, "hp": int(players[victim_index].get("hp", 0)), "by": text_key})
 	# Pulido (fase 18): tras un golpe, los bots dejan respirar a la persona unos segundos.
 	if not bool(players[victim_index].get("is_bot", false)): players[victim_index].bot_spare_until = elapsed + GameConfig.BOT_SPARE_HUMAN_SECONDS
 	if steal_direct and attacker_index >= 0:
@@ -1420,8 +1527,9 @@ func _update_ray(hazard: Dictionary) -> void:
 			if HazardRules.ray_hits(players[player_index].pos, center, endpoint, GameConfig.RAY_HIT_RADIUS):
 				hit = true
 				break
-		if hit:
-			_apply_hit(player_index, -1, GameConfig.TRAP_DROP_PCT, GameConfig.TRAP_DROP_MIN, GameConfig.TRAP_DROP_MAX, GameConfig.HIT_STUN_SECONDS, "trap_ray")
+		if hit and elapsed - float(players[player_index].get("ray_hit_at", -100.0)) >= GameConfig.RAY_HIT_COOLDOWN:
+			var outcome := _apply_hit(player_index, -1, GameConfig.TRAP_DROP_PCT, GameConfig.TRAP_DROP_MIN, GameConfig.TRAP_DROP_MAX, GameConfig.HIT_STUN_SECONDS, "trap_ray")
+			if bool(outcome.get("applied", false)): players[player_index]["ray_hit_at"] = elapsed
 
 
 func _start_roll(index: int) -> void:
