@@ -700,3 +700,33 @@ almas que suben de la fosa y fogonazos del salto de llama.
 
 **Pruebas:** `tests/run_tests.gd` (corazones, bajas, monedas que suelta el muerto, vuelta, fosa, Codicia),
 `tools/test-network.sh voodoo|survival|greed ws` y `tools/test-skills-network.sh ws`.
+
+## Registro de Claude (fase 20: sensación de juego, 14/12/2026)
+
+Miquel, tras la 0.19.2: "que tenga mejor sensación de juego, que no sea tan caótico, que se sienta mejor
+moviéndote; mejores animaciones de habilidades, de los muñecos al moverse y al esquivar, mejores dibujos de las
+habilidades, y textos que no distraigan".
+
+**Menos caos (`scenes/main/main.gd`, `core/game_config.gd`):**
+- El marcador ya no se reordena cuando cambian los puntos: tú a la izquierda y los demás en su sitio; quién va
+  primero lo dice la corona.
+- Fuera textos que distraían: el "¡Olé!" de los bots, los nombres que salían cada vez que cambiaba el líder, el
+  anillo de combo de los rivales. El "¡KO!" grande solo si la baja va contigo; las demás, un destello pequeño.
+- Medallas y retos van debajo del reloj (`NOTICE_TOAST_POSITION`), no encima del muñeco. Textos flotantes más
+  pequeños (monedas 24, avisos 30, avisos grandes 40 en vez de 64) y como mucho 5 a la vez.
+- Aviso de bajas arriba a la derecha, más pequeño y de 2 líneas. Ficha de habilidades del principio, 6 s.
+- Guías de apuntado más discretas. Rugido con dos ondas finas; salto de llama y explosiones con menos destello.
+- Los bots lanzan habilidades con menos frecuencia (1,3-2,6 s; 0,8 s entre bots): menos proyectiles a la vez.
+- Arreglado un error al lanzar un hechizo sin objetivo (`int(null)` en `_spawn_spell_effect`).
+
+**Moverse (`core/move_rules.gd`):** arrancar y frenar ya no son instantáneos (0,08 s y 0,06 s): el muñeco tiene
+algo de peso y los giros salen redondos. Lo usan la simulación (personas y bots) y la predicción del cliente en red;
+`tests/fase20/prediction_probe.gd` comprueba que no se separan (0,02 px).
+
+**Animación de los muñecos (en código, sobre las hojas):** se estira al arrancar y se aplasta al frenar, gira como
+una carta al darse la vuelta, pellizco al cambiar de dibujo (frente/lado/espalda), las piernas van al ritmo de lo
+que avanza (no patina), tiembla un momento al recibir un golpe y parpadea a medias. Al esquivar (dash) se estira
+hacia donde va y deja tres siluetas de su color.
+
+**Habilidades en 3D (`tools/arte/proyectiles3d.py`):** bola de brasa, calavera con almas, llave, bomba y mina
+renderizadas en Blender (192 px por fotograma) en vez de los dibujos planos; el juego las dibuja al mismo tamaño.
