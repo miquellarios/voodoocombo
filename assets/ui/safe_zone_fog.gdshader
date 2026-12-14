@@ -16,6 +16,7 @@ uniform vec4 fog_light : source_color = vec4(0.42, 0.22, 0.62, 1.0);
 uniform vec4 edge_color : source_color = vec4(0.78, 0.42, 1.0, 1.0);
 uniform float edge_width = 34.0;
 uniform float burn = 0.0;
+uniform float edge_strength = 1.0;
 
 float hash(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
@@ -59,7 +60,7 @@ void fragment() {
 	float density = clamp(layer_a * 0.7 + layer_b * 0.5, 0.0, 1.0);
 	vec3 fog = mix(fog_dark.rgb, fog_light.rgb, density * density);
 	// Brillo de la pared de magia justo en el borde, con chispas que parpadean.
-	float edge = exp(-abs(dist - 4.0) / 9.0) * step(-30.0, dist);
+	float edge = exp(-abs(dist - 4.0) / 9.0) * step(-30.0, dist) * edge_strength;
 	float sparks = step(0.985, noise(point / 3.0 + vec2(0.0, -scroll_time * 0.6))) * edge * 2.0;
 	vec3 color = fog + edge_color.rgb * (edge * 0.9 + sparks);
 	float alpha = outside * fog_alpha * (0.72 + density * 0.38) + edge * 0.55;

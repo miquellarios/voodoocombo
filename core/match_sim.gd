@@ -425,7 +425,7 @@ func _update_bot(index: int, delta: float) -> void:
 	player.bot_action_left = float(player.bot_action_left) - delta
 	if player.bot_action_left <= 0.0:
 		player.bot_action_left = rng.randf_range(GameConfig.BOT_DECISION_MIN_SECONDS, GameConfig.BOT_DECISION_MAX_SECONDS)
-		if _bot_far_ahead(index) and player.dash_left <= 0.0 and rng.randf() < _bot_taunt_chance(index):
+		if mode == "voodoo" and _bot_far_ahead(index) and player.dash_left <= 0.0 and rng.randf() < _bot_taunt_chance(index):
 			player.bot_taunt_left = GameConfig.BOT_TAUNT_SECONDS
 			player.vel = Vector2.ZERO
 			events.append({"type": "bot_taunt", "player": index, "pos": player.pos})

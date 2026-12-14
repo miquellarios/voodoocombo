@@ -136,6 +136,8 @@ var nick_dialog_returns_to_characters := false
 var player_name_font: Font
 var menu_dolls: Array[TextureRect] = []
 var player_facing := {}
+## Solo para sacar las miniaturas de las arenas (tools): la partida sin muñecos ni punto de mira.
+var hide_actors := false
 var cast_started_at := {}
 var hit_flashes: Array[Dictionary] = []
 var zone_display_rect := Rect2()
@@ -261,6 +263,9 @@ func _draw_arena_occluders() -> void:
 		if behind:
 			var source := Rect2((rect.position.x + 40.0) * scale_x, (rect.position.y + 40.0) * scale_y, rect.size.x * scale_x, rect.size.y * scale_y)
 			draw_texture_rect_region(arena_objects, rect, source)
+
+func debug_hide_actors(value: bool) -> void:
+	hide_actors = value
 
 func _load_match_art() -> void:
 	_load_arena_background()
@@ -1198,6 +1203,8 @@ func _update_hud() -> void:
 		if not players.is_empty() and local_player < players.size():
 			var me_screen: Vector2 = OFFSET + Vector2(players[local_player].pos)
 			if Rect2(skill_intro.position, skill_intro.size).grow(40.0).has_point(me_screen): intro_alpha = minf(intro_alpha, 0.2)
+		# Fase 19: si sale el aviso de hechizo nuevo (en el mismo sitio), el panel de habilidades se esconde.
+		if spell_notice_time > 0.0: intro_alpha = 0.0
 		skill_intro.modulate.a = intro_alpha
 		skill_intro.visible = intro_alpha > 0.0 and state in ["countdown", "playing"]
 	var spell_icon := hud_root.get_node_or_null("SpellIcon") as TextureRect
@@ -1231,11 +1238,13 @@ func _update_hud() -> void:
 	var notice := hud_root.get_node_or_null("SpellNotice") as Control
 	if notice:
 		notice.visible = spell_notice_time > 0.0
-		var notice_icon := hud_root.get_node_or_null("SpellNoticeIcon") as TextureRect
-		var notice_name := hud_root.get_node_or_null("SpellNoticeName") as Label
-		var notice_text := hud_root.get_node_or_null("SpellNoticeText") as Label
-		var notice_key := hud_root.get_node_or_null("SpellNoticeKey") as TextureRect
-		var notice_press := hud_root.get_node_or_null("SpellNoticePress") as Label
+		# Arreglo (fase 19): el icono y los textos son hijos del panel, no del HUD; antes no se encontraban y el
+		# aviso de hechizo nuevo salía vacío.
+		var notice_icon := notice.get_node_or_null("SpellNoticeIcon") as TextureRect
+		var notice_name := notice.get_node_or_null("SpellNoticeName") as Label
+		var notice_text := notice.get_node_or_null("SpellNoticeText") as Label
+		var notice_key := notice.get_node_or_null("SpellNoticeKey") as TextureRect
+		var notice_press := notice.get_node_or_null("SpellNoticePress") as Label
 		var notice_index := ITEMS.find(spell_notice_item)
 		if notice_icon and notice_index >= 0: notice_icon.texture = spell_atlases[notice_index]
 		if notice_name: notice_name.text = I18n.t("spell_" + spell_notice_item)
@@ -2720,7 +2729,7 @@ func _draw() -> void:
 			draw_texture_rect_region(chest,Rect2(base - Vector2(44,54),Vector2(88,88)),Rect2(Vector2(frame_size.x if depositing else 0,0),frame_size))
 	_draw_world_dust()
 	# Sombras de los muñecos: los asientan en el suelo.
-	for shadow_player in players:
+	for shadow_player in (players if not hide_actors else []):
 		if bool(shadow_player.get("disconnected", false)) or float(shadow_player.get("dead_left", 0.0)) > 0.0: continue
 		var shadow_alpha := GameConfig.PLAYER_SHADOW_ALPHA * (0.35 if bool(shadow_player.get("ghost", false)) else 1.0)
 		var shadow_rect := Rect2(Vector2(shadow_player.pos) + GameConfig.PLAYER_SHADOW_RECT.position, GameConfig.PLAYER_SHADOW_RECT.size)
@@ -2766,6 +2775,7 @@ func _draw() -> void:
 	for i in range(players.size()):
 		if bool(players[i].get("disconnected", false)): continue
 		var player: Dictionary = players[i]
+		if hide_actors: continue
 		# Fase 19: muerto, en vez del muñeco se ve su lápida con la cuenta atrás para volver.
 		if float(player.get("dead_left", 0.0)) > 0.0:
 			_draw_dead_marker(i, player)
@@ -2956,7 +2966,7 @@ func _draw() -> void:
 		_draw_strip_frame(SPELL_TEXTURE, spell_size, roll_frame, players[roll_player].pos + Vector2(0.0, _head_top(players[roll_player]) - GameConfig.PLAYER_ROLL_ICON_GAP), 0.5, ITEMS.size())
 	if mode == "voodoo" and remaining <= 15.0:
 		draw_rect(Rect2(Vector2.ZERO, GameConfig.ARENA_SIZE), Color(1.0, 0.72, 0.12, 0.035 + 0.025 * sin(elapsed * 8.0)), false, 7.0)
-	if state == "playing": _draw_aim()
+	if state == "playing" and not hide_actors: _draw_aim()
 	draw_set_transform(Vector2.ZERO)
 	for effect in floating:
 		var duration := float(effect.duration)
