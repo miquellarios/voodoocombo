@@ -4052,7 +4052,8 @@ func _draw_skill_fx() -> void:
 # Mira del ratón y puntos hacia donde saldrá la habilidad principal.
 func _draw_skill_preview(skill: String, origin: Vector2, direction: Vector2, ready: bool, primary: bool) -> void:
 	var tint := (GameConfig.EMBER if primary else GameConfig.BONE_TEXT) if ready else Color("8f80aa")
-	var strength := (1.0 if primary else 0.7) * (1.0 if ready else 0.45)
+	# Fase 20: guía más discreta (antes la del clic derecho siempre a 0,7 y llenaba la pantalla de círculos).
+	var strength := (0.8 if primary else 0.4) * (1.0 if ready else 0.45)
 	var target := SkillRules.clamp_target(origin, aim_world, skill)
 	match skill:
 		"ember", "skull", "wrench":
