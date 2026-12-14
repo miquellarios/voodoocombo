@@ -85,6 +85,8 @@ var roll_player := -1
 var roll_result := ""
 var frenzy_notified := false
 var arena_background: Texture2D
+var arena_objects: Texture2D
+var arena_object_rects: Array[Dictionary] = []
 var character_metadata: Dictionary = {}
 var loading_metadata: Dictionary = {}
 var character_sheets: Dictionary = {}
@@ -134,6 +136,10 @@ var nick_dialog_returns_to_characters := false
 var player_name_font: Font
 var menu_dolls: Array[TextureRect] = []
 var player_facing := {}
+var cast_started_at := {}
+var hit_flashes: Array[Dictionary] = []
+var zone_display_rect := Rect2()
+var zone_burn := 0.0
 var respawn_rings: Array[Dictionary] = []
 var kill_feed_layer: Control = null
 var heart_lost_at := {}
@@ -213,8 +219,50 @@ func _load_match_sheet(key: String) -> Texture2D:
 	if ResourceLoader.exists(path): return load(path)
 	return load("res://assets/characters/%s.png" % key)
 
+## Fase 19: si la arena tiene su versión en 3D (tools/arte/arenas3d.py), se usa esa, con la capa de obstáculos
+## que se vuelve a pintar encima del muñeco que pasa por detrás.
+func _load_arena_background() -> void:
+	arena_background = null
+	arena_objects = null
+	arena_object_rects.clear()
+	if str(arena.background).is_empty(): return
+	var folder := "res://assets/arenas/" + str(arena.background).get_base_dir() + "/"
+	if ResourceLoader.exists(folder + "fondo3d.png"):
+		arena_background = load(folder + "fondo3d.png")
+		if ResourceLoader.exists(folder + "objetos3d.png") and FileAccess.file_exists(folder + "objetos3d.json"):
+			arena_objects = load(folder + "objetos3d.png")
+			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder + "objetos3d.json"))
+			if parsed is Dictionary:
+				for entry: Dictionary in parsed.get("obstacles", []):
+					var index := int(entry.get("index", -1))
+					var r: Array = entry.get("rect", [])
+					if index < 0 or index >= arena.obstacles.size() or r.size() < 4: continue
+					var hitbox: Array = arena.obstacles[index].get("hitbox", arena.obstacles[index].get("rect", [0, 0, 0, 0]))
+					arena_object_rects.append({"rect": Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3])), "base_y": float(hitbox[1]) + float(hitbox[3])})
+	else:
+		arena_background = load("res://assets/arenas/" + str(arena.background))
+
+## Vuelve a pintar los obstáculos que tienen un muñeco detrás (con los pies más arriba que su base), para que
+## lo tapen como en 3D. La capa de obstáculos es igual que el fondo, así que no se nota la costura.
+func _draw_arena_occluders() -> void:
+	if arena_objects == null or arena_object_rects.is_empty(): return
+	var scale_x := float(arena_objects.get_width()) / 1280.0
+	var scale_y := float(arena_objects.get_height()) / 680.0
+	for entry in arena_object_rects:
+		var rect: Rect2 = entry.rect
+		var behind := false
+		for player in players:
+			if bool(player.get("disconnected", false)) or float(player.get("dead_left", 0.0)) > 0.0: continue
+			var feet: Vector2 = Vector2(player.pos) + Vector2(0, GameConfig.PLAYER_FEET_BELOW * 0.5)
+			if feet.y >= float(entry.base_y): continue
+			var body := Rect2(feet + Vector2(-34, -110), Vector2(68, 116))
+			if body.intersects(rect): behind = true
+		if behind:
+			var source := Rect2((rect.position.x + 40.0) * scale_x, (rect.position.y + 40.0) * scale_y, rect.size.x * scale_x, rect.size.y * scale_y)
+			draw_texture_rect_region(arena_objects, rect, source)
+
 func _load_match_art() -> void:
-	arena_background = load("res://assets/arenas/" + str(arena.background)) if not str(arena.background).is_empty() else null
+	_load_arena_background()
 	for player in players:
 		var key := "%s_%s" % [player.character, player.sprite_color]
 		if not character_sheets.has(key): character_sheets[key] = load("res://assets/characters/%s.png" % key)
@@ -269,6 +317,7 @@ func _ready() -> void:
 	)
 	Net.pong_received.connect(func(stamp: int): ping_ms = Time.get_ticks_msec() - stamp)
 	get_window().title = "VoodooCombo " + GameConfig.PROJECT_VERSION
+	_setup_glow_layer()
 	Settings.apply_display()
 	player_name_font = ThemeBuilder.font("Oswald-Medium.woff2")
 	floating_coin_font = ThemeBuilder.font("Oswald-Bold.woff2")
@@ -448,8 +497,12 @@ func _process(delta: float) -> void:
 		_update_skill_fx(delta)
 	_update_cursor()
 	if state in ["playing", "countdown"]: _update_world_fx(delta)
+	if state in ["playing", "countdown", "match_end"]: _update_glow_particles(delta)
 	if state == "playing":
 		_update_dash_trails(delta)
+		for flash_index in range(hit_flashes.size() - 1, -1, -1):
+			hit_flashes[flash_index].time = float(hit_flashes[flash_index].time) + delta
+			if float(hit_flashes[flash_index].time) >= 0.25: hit_flashes.remove_at(flash_index)
 		for ring_index in range(respawn_rings.size() - 1, -1, -1):
 			respawn_rings[ring_index].time = float(respawn_rings[ring_index].time) + delta
 			if float(respawn_rings[ring_index].time) >= 0.6: respawn_rings.remove_at(ring_index)
@@ -496,9 +549,16 @@ func _process(delta: float) -> void:
 			_add_dash_trail(players[local_player].pos, players[local_player].color)
 			dash_trail_emit = GameConfig.DASH_TRAIL_INTERVAL
 		if fog_material != null:
+			# Fase 19: la zona se cierra poco a poco (antes saltaba de golpe) y quema en rojo si estás fuera.
 			var safe_rect := ZoneRules.safe_rect(safe_zone_step)
-			fog_material.set_shader_parameter("safe_bounds", Vector4(OFFSET.x + safe_rect.position.x, OFFSET.y + safe_rect.position.y, OFFSET.x + safe_rect.end.x, OFFSET.y + safe_rect.end.y))
+			if zone_display_rect.size == Vector2.ZERO or Settings.reduce_motion: zone_display_rect = safe_rect
+			var close_step := minf(1.0, delta * GameConfig.ZONE_CLOSE_SPEED)
+			zone_display_rect = Rect2(zone_display_rect.position.lerp(safe_rect.position, close_step), zone_display_rect.size.lerp(safe_rect.size, close_step))
+			fog_material.set_shader_parameter("safe_bounds", Vector4(OFFSET.x + zone_display_rect.position.x, OFFSET.y + zone_display_rect.position.y, OFFSET.x + zone_display_rect.end.x, OFFSET.y + zone_display_rect.end.y))
 			fog_material.set_shader_parameter("scroll_time", 0.0 if Settings.reduce_motion else elapsed * GameConfig.ZONE_FOG_SCROLL_SPEED)
+			var outside := local_player < players.size() and mode == "voodoo" and float(players[local_player].get("dead_left", 0.0)) <= 0.0 and not safe_rect.has_point(players[local_player].pos)
+			zone_burn = move_toward(zone_burn, 1.0 if outside and not Settings.reduce_flashes else 0.0, delta * 3.0)
+			fog_material.set_shader_parameter("burn", zone_burn)
 		var public_players: Array[Dictionary] = []
 		for player in players: public_players.append({"name": player.name, "score": player.score, "combo": player.combo})
 		HttpEndpoint.set_status({"mode": mode, "time": remaining, "players": public_players})
@@ -554,6 +614,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _begin_match(arena_id: String = "", overrides: Dictionary = {}) -> void:
 	sim_prev_positions.clear()
+	zone_display_rect = Rect2()
+	zone_burn = 0.0
 	Fx.clear_text()
 	spell_effects.clear()
 	pin_projectiles.clear()
@@ -592,7 +654,7 @@ func _begin_match(arena_id: String = "", overrides: Dictionary = {}) -> void:
 	selected_arena_id = previous_arena_id
 	Profile.last_arena_id = previous_arena_id
 	Profile.save()
-	arena_background = load("res://assets/arenas/" + str(arena.background)) if not str(arena.background).is_empty() else null
+	_load_arena_background()
 	for player in players:
 		var key := "%s_%s" % [player.character, player.sprite_color]
 		if not character_sheets.has(key): character_sheets[key] = load("res://assets/characters/%s.png" % key)
@@ -702,6 +764,10 @@ func _handle_events(events: Array) -> void:
 					Fx.pop(I18n.t("bot_taunt"), Vector2(event.pos) + OFFSET + Vector2(0, -108), Color("efe7da"))  # por encima del nombre
 			"player_hit":
 				heart_lost_at[int(event.victim)] = elapsed
+				if int(event.victim) < players.size():
+					var hit_at: Vector2 = Vector2(players[int(event.victim)].pos) + Vector2(0, -24)
+					hit_flashes.append({"pos": hit_at, "time": 0.0, "color": GameConfig.HEART_COLOR if int(event.attacker) >= 0 else Color(0.8, 0.6, 1.0)})
+					_glow_burst(hit_at, Color(1.0, 0.55, 0.3, 0.9), 10, 260.0, 7.0, 0.35)
 				Sfx.play("hit", randf_range(0.92, 1.08), 1.0 if int(event.victim) == local_player or int(event.attacker) == local_player else 0.5)
 			"deposit":
 				if int(event.team) >= 0 and int(event.team) < team_scores.size(): team_scores[int(event.team)] += int(event.value)
@@ -725,6 +791,8 @@ func _handle_events(events: Array) -> void:
 				_emit_stars(Vector2(event.pos) + Vector2(0, -20), 8, 1.4)
 				_emit_dust(Vector2(event.pos), Vector2.UP, 12, 140.0)
 				Fx.pop(I18n.t("ko"), at + Vector2(0, -70), GameConfig.HEART_COLOR)
+				_glow_burst(Vector2(event.pos) + Vector2(0, -20), GameConfig.HEART_COLOR, 26, 380.0, 10.0, 0.6)
+				_glow_burst(Vector2(event.pos) + Vector2(0, -20), Color(1.0, 0.85, 0.4, 1.0), 14, 220.0, 8.0, 0.5)
 				Sfx.play("thud", 0.7, 1.0 if victim == local_player or killer == local_player else 0.5)
 				if victim == local_player or killer == local_player:
 					if not Settings.reduce_motion:
@@ -736,6 +804,7 @@ func _handle_events(events: Array) -> void:
 				var spawn_at: Vector2 = Vector2(event.pos)
 				_emit_dust(spawn_at, Vector2.UP, 10, 90.0)
 				Fx.sparks(spawn_at + OFFSET, players[int(event.player)].color if int(event.player) < players.size() else GameConfig.BONE_TEXT, 18)
+				_glow_burst(spawn_at + Vector2(0, -20), Color(0.75, 0.6, 1.0, 0.9), 18, 200.0, 8.0, 0.5)
 				respawn_rings.append({"pos": spawn_at, "time": 0.0, "color": players[int(event.player)].color if int(event.player) < players.size() else GameConfig.BONE_TEXT})
 				if int(event.player) == local_player: Sfx.play_tone(660, 0.12)
 			"challenge":
@@ -2478,6 +2547,10 @@ func _add_unlock_card(root: Control, unlock: Dictionary) -> void:
 
 func _end_match_cleanup() -> void:
 	Fx.clear_text()
+	zone_display_rect = Rect2()
+	zone_burn = 0.0
+	respawn_rings.clear()
+	heart_lost_at.clear()
 	players.clear()
 	coins.clear()
 	chests.clear()
@@ -2711,6 +2784,12 @@ func _draw() -> void:
 					draw_circle(pos + Vector2.from_angle(angle) * 32, 3, Color("b06bff", 0.6))
 		var casting := float(player.get("cast_left", 0.0)) > 0.0
 		var anim_name := "hurt" if player.stun > 0.0 else ("dash" if player.dash_left > 0.0 or casting else ("walk" if player.vel.length() > 10.0 else "idle"))
+		# Fase 19: al lanzar una habilidad, animación de lanzar (prepara, golpea y vuelve) si la hoja la tiene.
+		var anim_time := elapsed + i * 0.37
+		var since_cast := elapsed - float(cast_started_at.get(i, -10.0))
+		if player.stun <= 0.0 and player.dash_left <= 0.0 and since_cast < GameConfig.CAST_ANIM_SECONDS and CharacterAnim.animation(CharacterAnim.match_metadata(), "cast").has("dirs"):
+			anim_name = "cast"
+			anim_time = since_cast
 		# Fase 18b: el bot que va muy por delante se para a bailar (animación de victoria, mirando a cámara).
 		if float(player.get("bot_taunt_left", 0.0)) > 0.0 and player.stun <= 0.0: anim_name = "win"
 		if float(player.get("slow_left", 0.0)) > 0.0 or float(player.get("rooted_left", 0.0)) > 0.0:
@@ -2731,7 +2810,7 @@ func _draw() -> void:
 		player_facing[i] = direction
 		var sprite_row := CharacterAnim.row(match_metadata, anim_name, direction)
 		# Cada muñeco con su propio desfase, para que no se muevan los cuatro a la vez como robots.
-		var frame := posmod(floori((elapsed + i * 0.37) * CharacterAnim.fps(match_metadata, anim_name)), CharacterAnim.frames(match_metadata, anim_name))
+		var frame := CharacterAnim.frame_at(match_metadata, anim_name, anim_time) if anim_name == "cast" else posmod(floori(anim_time * CharacterAnim.fps(match_metadata, anim_name)), CharacterAnim.frames(match_metadata, anim_name))
 		var sheet: Texture2D = match_sheets.get("%s_%s" % [player.character, player.sprite_color])
 		if String(player.item) == "sheep":
 			var sheep_frame := "oveja_a" if player.vel.length() <= 10.0 or floori(elapsed * GameConfig.SPELL_EFFECT_FRAMES_PER_SECOND) % 2 == 0 else "oveja_b"
@@ -2802,6 +2881,7 @@ func _draw() -> void:
 			var crown_bob := 0.0 if Settings.reduce_motion else sin(elapsed * 4.0) * GameConfig.PLAYER_CROWN_BOB
 			var crown_rect := Rect2(pos + Vector2(-GameConfig.PLAYER_CROWN_SIZE.x * 0.5, _head_top(player) - hearts_lift - GameConfig.PLAYER_CROWN_SIZE.y + GameConfig.PLAYER_CROWN_SINK + crown_bob), GameConfig.PLAYER_CROWN_SIZE)
 			draw_texture_rect(CROWN_TEXTURE, crown_rect, false)
+	_draw_arena_occluders()
 	for name_draw in name_draws:
 		draw_string_outline(name_draw.font, name_draw.pos, name_draw.text, HORIZONTAL_ALIGNMENT_CENTER, GameConfig.PLAYER_NAME_WIDTH, GameConfig.PLAYER_NAME_FONT_SIZE, GameConfig.PLAYER_NAME_OUTLINE_SIZE, GameConfig.PLAYER_NAME_OUTLINE_COLOR)
 		draw_string(name_draw.font, name_draw.pos, name_draw.text, HORIZONTAL_ALIGNMENT_CENTER, GameConfig.PLAYER_NAME_WIDTH, GameConfig.PLAYER_NAME_FONT_SIZE, name_draw.color)
@@ -3097,6 +3177,131 @@ func _draw_respawn_rings() -> void:
 		draw_arc(Vector2(ring.pos) + Vector2(0, 20), lerpf(10.0, 60.0, t), 0.0, TAU, 40, Color(ring.color, 1.0 - t), 4.0 * (1.0 - t) + 1.0, true)
 		draw_circle(Vector2(ring.pos) + Vector2(0, -10), lerpf(30.0, 4.0, t), Color(1, 1, 1, 0.35 * (1.0 - t)))
 
+
+# ---------------------------------------------------------------------------------------------
+# Fase 19: capa de luz (mezcla aditiva) para que las habilidades brillen de verdad: bolas de fuego con
+# núcleo blanco y estela de llamas, almas con estela verde, chispas, ondas y destellos al golpear.
+# ---------------------------------------------------------------------------------------------
+var glow_layer: Node2D
+var glow_texture: Texture2D
+var glow_particles: Array[Dictionary] = []
+
+func _setup_glow_layer() -> void:
+	glow_layer = Node2D.new()
+	glow_layer.name = "GlowLayer"
+	var additive := CanvasItemMaterial.new()
+	additive.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	glow_layer.material = additive
+	glow_layer.z_index = 1
+	glow_layer.position = OFFSET
+	add_child(glow_layer)
+	glow_layer.draw.connect(_draw_glow_layer)
+	var gradient := Gradient.new()
+	gradient.set_color(0, Color(1, 1, 1, 1))
+	gradient.set_color(1, Color(1, 1, 1, 0))
+	gradient.add_point(0.35, Color(1, 1, 1, 0.45))
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.fill = GradientTexture2D.FILL_RADIAL
+	texture.fill_from = Vector2(0.5, 0.5)
+	texture.fill_to = Vector2(1.0, 0.5)
+	texture.width = 128
+	texture.height = 128
+	glow_texture = texture
+
+func _glow(center: Vector2, radius: float, color: Color) -> void:
+	glow_layer.draw_texture_rect(glow_texture, Rect2(center - Vector2.ONE * radius, Vector2.ONE * radius * 2.0), false, color)
+
+func _spawn_glow(position: Vector2, velocity: Vector2, life: float, size: float, color: Color, drag: float = 2.0, grow: float = 0.0) -> void:
+	if glow_particles.size() >= GameConfig.GLOW_PARTICLE_MAX: glow_particles.pop_front()
+	glow_particles.append({"pos": position, "vel": velocity, "life": life, "max": life, "size": size, "color": color, "drag": drag, "grow": grow})
+
+func _glow_burst(position: Vector2, color: Color, count: int, speed: float, size: float = 6.0, life: float = 0.45) -> void:
+	if Settings.reduce_motion: count = count / 3
+	for k in count:
+		var dir := Vector2.from_angle(randf() * TAU)
+		_spawn_glow(position, dir * randf_range(speed * 0.35, speed), randf_range(life * 0.6, life), randf_range(size * 0.6, size), color, 3.5)
+
+func _update_glow_particles(delta: float) -> void:
+	for index in range(glow_particles.size() - 1, -1, -1):
+		var particle: Dictionary = glow_particles[index]
+		particle.life = float(particle.life) - delta
+		if float(particle.life) <= 0.0:
+			glow_particles.remove_at(index)
+			continue
+		particle.pos = Vector2(particle.pos) + Vector2(particle.vel) * delta
+		particle.vel = Vector2(particle.vel) * maxf(0.0, 1.0 - float(particle.drag) * delta)
+		particle.size = float(particle.size) + float(particle.grow) * delta
+	# Estelas: las bolas de fuego y las calaveras van soltando llamas por detrás.
+	if state == "playing" and not Settings.reduce_motion:
+		for shot in skill_shots:
+			var direction: Vector2 = shot.get("dir", Vector2.RIGHT)
+			var at: Vector2 = shot.pos
+			match str(shot.kind):
+				"ember":
+					for k in 2: _spawn_glow(at - direction * randf_range(4.0, 14.0) + Vector2(randf_range(-4, 4), randf_range(-4, 4)), -direction * randf_range(30.0, 90.0) + Vector2(0, -20), randf_range(0.18, 0.35), randf_range(7.0, 12.0), Color(1.0, 0.45, 0.12, 0.85), 3.0, -14.0)
+				"skull":
+					_spawn_glow(at - direction * 10.0 + Vector2(randf_range(-5, 5), randf_range(-5, 5)), -direction * 40.0 + Vector2(0, -30), randf_range(0.3, 0.5), randf_range(6.0, 10.0), Color(GameConfig.SOUL_COLOR, 0.8), 2.0, -8.0)
+				"wrench":
+					if randf() < 0.5: _spawn_glow(at + Vector2(randf_range(-10, 10), randf_range(-10, 10)), Vector2.ZERO, 0.15, 5.0, Color(0.7, 0.85, 1.0, 0.7), 1.0, -10.0)
+	if glow_layer != null: glow_layer.queue_redraw()
+
+func _draw_glow_layer() -> void:
+	if not state in ["playing", "countdown", "match_end"]: return
+	for particle in glow_particles:
+		var t := float(particle.life) / float(particle.max)
+		var color: Color = particle.color
+		color.a *= t
+		_glow(particle.pos, maxf(1.0, float(particle.size)), color)
+	var extrapolate := minf(shots_age, GameConfig.SHOT_EXTRAPOLATE_MAX)
+	for shot in skill_shots:
+		var direction: Vector2 = shot.get("dir", Vector2.RIGHT)
+		var position: Vector2 = Vector2(shot.pos) + direction * float(shot.get("speed", 0.0)) * extrapolate
+		match str(shot.kind):
+			"ember":
+				var flicker := 1.0 + sin(elapsed * 40.0) * 0.08
+				_glow(position, 46.0 * flicker, Color(1.0, 0.35, 0.08, 0.55))
+				_glow(position, 22.0 * flicker, Color(1.0, 0.75, 0.35, 0.9))
+				_glow(position, 9.0, Color(1.0, 1.0, 0.9, 1.0))
+			"skull":
+				_glow(position, 40.0, Color(GameConfig.SOUL_COLOR, 0.5))
+				_glow(position, 16.0, Color(0.85, 1.0, 0.9, 0.6))
+			"wrench":
+				_glow(position, 28.0, Color(0.6, 0.8, 1.0, 0.35))
+	for zone in skill_zones:
+		var at: Vector2 = zone.pos
+		match str(zone.kind):
+			"mine":
+				var blink := 0.5 + 0.5 * sin(elapsed * 8.0)
+				_glow(at, 14.0 + blink * 6.0, Color(1.0, 0.3, 0.2, 0.25 + 0.35 * blink))
+			"pit":
+				var warn := 1.0 - clampf(float(zone.get("timer", 0.0)) / maxf(0.01, SkillRules.PIT_WARN_SECONDS), 0.0, 1.0)
+				_glow(at, SkillRules.PIT_RADIUS * (1.2 + 0.1 * sin(elapsed * 10.0)), Color(GameConfig.SOUL_COLOR, 0.18 + 0.25 * warn))
+	for effect in skill_fx:
+		var t := clampf(float(effect.age) / float(effect.dur), 0.0, 1.0)
+		var fade := 1.0 - t
+		match str(effect.kind):
+			"burst":
+				_glow(effect.pos, float(effect.radius) * lerpf(0.6, 1.6, t), Color(effect.color, 0.6 * fade))
+				_glow(effect.pos, float(effect.radius) * 0.5, Color(1, 1, 1, 0.7 * fade * fade))
+			"roar":
+				_glow(effect.pos, SkillRules.range_of("roar") * lerpf(0.3, 1.0, t), Color(1.0, 0.45, 0.15, 0.35 * fade))
+			"blink":
+				_glow(effect.to, 60.0 * fade + 10.0, Color(1.0, 0.5, 0.15, 0.7 * fade))
+				_glow(effect.from, 40.0 * fade, Color(1.0, 0.4, 0.1, 0.5 * fade))
+			"cleave":
+				var player_index := int(effect.player)
+				var center: Vector2 = players[player_index].pos if player_index < players.size() else Vector2(effect.pos)
+				var direction: Vector2 = effect.dir
+				var reach := SkillRules.range_of("cleave")
+				for step in 6:
+					var a := direction.angle() - SkillRules.CLEAVE_HALF_ANGLE + SkillRules.CLEAVE_HALF_ANGLE * 2.0 * step / 5.0
+					_glow(center + Vector2.from_angle(a) * reach * 0.85, 26.0, Color(1.0, 0.95, 0.85, 0.4 * fade))
+	for flash in hit_flashes:
+		var t := float(flash.time) / 0.25
+		_glow(flash.pos, lerpf(20.0, 70.0, t), Color(flash.color, 0.9 * (1.0 - t)))
+		_glow(flash.pos, 18.0 * (1.0 - t), Color(1, 1, 1, 1.0 - t))
+
 # ---------------------------------------------------------------------------------------------
 # Fase 19: corazones, lápida al morir y efecto al volver.
 # ---------------------------------------------------------------------------------------------
@@ -3135,6 +3340,21 @@ func _draw_heart_row(center: Vector2, hp: int, player_index: int) -> void:
 func _draw_dead_marker(index: int, player: Dictionary) -> void:
 	var pos: Vector2 = player.pos
 	var left := float(player.get("dead_left", 0.0))
+	# Fase 19: primero cae (animación de muerte, si la hoja la tiene) y luego aparece la lápida.
+	var since_death := GameConfig.RESPAWN_SECONDS - left
+	var meta := CharacterAnim.match_metadata()
+	var sheet: Texture2D = match_sheets.get("%s_%s" % [player.character, player.sprite_color])
+	if since_death < GameConfig.DEATH_ANIM_SECONDS and sheet != null and CharacterAnim.animation(meta, "death").has("row"):
+		var frame_size := CharacterAnim.frame_size(meta)
+		var frame := CharacterAnim.frame_at(meta, "death", since_death)
+		var row := CharacterAnim.row(meta, "death", "down")
+		var sprite_scale := GameConfig.PLAYER_SPRITE_SCALE
+		var anchor := Vector2(CharacterAnim.feet_x(meta), CharacterAnim.feet_y(meta) - GameConfig.PLAYER_FEET_BELOW / sprite_scale)
+		var fade := clampf(1.0 - (since_death - GameConfig.DEATH_ANIM_SECONDS * 0.7) / (GameConfig.DEATH_ANIM_SECONDS * 0.3), 0.0, 1.0)
+		draw_set_transform(OFFSET + pos, 0.0, Vector2(sprite_scale, sprite_scale))
+		draw_texture_rect_region(sheet, Rect2(-anchor.x, -anchor.y, frame_size.x, frame_size.y), Rect2(frame * frame_size.x, row * frame_size.y, frame_size.x, frame_size.y), Color(1, 1, 1, fade))
+		draw_set_transform(OFFSET)
+		return
 	var progress := 1.0 - left / GameConfig.RESPAWN_SECONDS
 	var color: Color = player.color
 	# Lápida pequeña con la forma del jugador, y un anillo que se llena hasta que vuelve.
@@ -3535,8 +3755,12 @@ func _skill_event(event: Dictionary) -> void:
 			var sounds := {"ember": "fire", "skull": "hiss", "wrench": "throw", "cleave": "swing", "roar": "roar", "blink": "poof", "mine": "click", "pit": "hiss"}
 			Sfx.play(str(sounds.get(skill, "throw")), randf_range(0.94, 1.06) * (0.7 if skill == "pit" else 1.0), volume)
 			Fx.squash[int(event.player)] = GameConfig.JUICE_SQUASH_SECONDS
+			cast_started_at[int(event.player)] = elapsed
 			if skill in ["ember", "skull", "wrench"]:
 				Fx.sparks(origin + OFFSET + direction * 28.0, _skill_color(skill), 5)
+				_glow_burst(origin + direction * 26.0 + Vector2(0, -20), _skill_color(skill), 8, 160.0, 7.0, 0.3)
+			if skill == "roar": _glow_burst(origin, Color(1.0, 0.5, 0.2, 0.8), 24, 420.0, 9.0, 0.45)
+			if skill == "cleave": _glow_burst(origin + direction * 40.0, Color(1.0, 0.95, 0.85, 0.8), 12, 260.0, 6.0, 0.25)
 			if skill == "cleave":
 				skill_fx.append({"kind": "cleave", "pos": origin, "dir": direction, "age": 0.0, "dur": 0.24, "player": int(event.player)})
 			if skill == "roar":
@@ -3567,10 +3791,14 @@ func _skill_event(event: Dictionary) -> void:
 			_emit_dust(Vector2(event.from) + Vector2(0, 20), Vector2.ZERO, 8, 80.0)
 			_emit_dust(Vector2(event.to) + Vector2(0, 20), Vector2.ZERO, 8, 80.0)
 			Fx.sparks(Vector2(event.to) + OFFSET, GameConfig.EMBER, 10)
+			_glow_burst(Vector2(event.to) + Vector2(0, -20), Color(1.0, 0.5, 0.15, 1.0), 20, 280.0, 9.0, 0.45)
+			_glow_burst(Vector2(event.from) + Vector2(0, -20), Color(1.0, 0.4, 0.1, 0.8), 12, 160.0, 8.0, 0.4)
 		"blast":
 			var blast_pos: Vector2 = event.pos
 			skill_fx.append({"kind": "blast", "pos": blast_pos, "radius": float(event.radius), "age": 0.0, "dur": 0.5, "color": _skill_color(str(event.kind))})
 			_emit_dust(blast_pos + Vector2(0, 10), Vector2.ZERO, 14, 160.0)
+			_glow_burst(blast_pos, Color(1.0, 0.55, 0.2, 1.0), 30, float(event.radius) * 4.0, 12.0, 0.55)
+			hit_flashes.append({"pos": blast_pos, "time": 0.0, "color": Color(1.0, 0.6, 0.25)})
 			_emit_stars(blast_pos, 8, 1.2)
 			var near := not players.is_empty() and Vector2(players[local_player].pos).distance_to(blast_pos) < 260.0
 			Sfx.play("boom", randf_range(0.92, 1.05), 1.0 if near or mine_event else 0.45)
@@ -3579,6 +3807,7 @@ func _skill_event(event: Dictionary) -> void:
 			skill_fx.append({"kind": "pit", "pos": event.pos, "radius": float(event.radius), "age": 0.0, "dur": 0.8})
 			Sfx.play("rumble", 1.0, volume)
 			Fx.sparks(Vector2(event.pos) + OFFSET, GameConfig.SOUL_COLOR, 12)
+			for soul in 12: _spawn_glow(Vector2(event.pos) + Vector2(randf_range(-30, 30), randf_range(-14, 14)), Vector2(randf_range(-20, 20), randf_range(-120, -60)), randf_range(0.5, 0.9), randf_range(6, 10), Color(GameConfig.SOUL_COLOR, 0.85), 1.0, -6.0)
 		"mine_armed":
 			Sfx.play("click", 1.0, 0.5 if mine_event else 0.15)
 		"coin_grabbed":
