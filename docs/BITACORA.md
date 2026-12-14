@@ -690,6 +690,12 @@ almas que suben de la fosa y fogonazos del salto de llama.
   cuestan casi como una pared mientras avisan o están arriba, y si está encima sale por el lado más corto. 32 → 4.
 - Fantasma y vapor: el bot se aparta. Fantasma 8 → 1,5; vapor 11 → 1.
 - Ningún bot baila delante del rayo ni encima de pinchos.
+- Codicia en el taller se atascaba (un equipo llegaba al final con 30-40 doblones sin guardar): con muchos doblones
+  vas más lento que la cinta y el bot andaba contra ella; además el barril quieto tapaba con un círculo de 110 el
+  camino a la base. Ahora los bots rodean las cintas, solo evitan tocar el barril y huyen de él si tiene la mecha
+  encendida.
+- Resultados de Codicia: "¡GANA EL EQUIPO AZUL!" con el marcador de equipos, y el número de cada uno es lo que ha
+  guardado (antes salía "gana" una persona y lo que llevaba encima).
 - Persona novata que además dispara (`score_probe.gd -- novato luchador`): media 53 frente al mejor bot 57, gana 6 de 16.
 
 **Pruebas:** `tests/run_tests.gd` (corazones, bajas, monedas que suelta el muerto, vuelta, fosa, Codicia),

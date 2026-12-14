@@ -2306,8 +2306,14 @@ func _show_results() -> void:
 	podium.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	podium.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(podium)
-	_label(root, I18n.t("winner_named") % String(results_ranking[0].get("name", "")), Vector2(0, 26), 44, GameConfig.BONE_TEXT, true)
-	if bool(results_ranking[0].get("last_at_half", false)): _label(root, I18n.t("comeback"), Vector2(0,90),30,GameConfig.EMBER,true)
+	if mode == "greed":
+		# Fase 19: en Codicia gana un equipo, no una persona; el número de cada uno es lo que ha guardado.
+		var title := I18n.t("team_draw") if team_scores[0] == team_scores[1] else I18n.t("team_wins_%d" % (0 if team_scores[0] > team_scores[1] else 1))
+		_label(root, title, Vector2(0, 26), 44, GameConfig.BONE_TEXT, true)
+		_label(root, I18n.t("team_result") % [team_scores[0], team_scores[1]], Vector2(0, 168), 26, GameConfig.EMBER, true)
+	else:
+		_label(root, I18n.t("winner_named") % String(results_ranking[0].get("name", "")), Vector2(0, 26), 44, GameConfig.BONE_TEXT, true)
+	if mode != "greed" and bool(results_ranking[0].get("last_at_half", false)): _label(root, I18n.t("comeback"), Vector2(0,90),30,GameConfig.EMBER,true)
 	var podium_rank_for_player: Array[int] = []
 	for place_index in range(results_ranking.size()):
 		var player: Dictionary = results_ranking[place_index]
@@ -2374,7 +2380,7 @@ func _show_results() -> void:
 		coin_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		plaque.add_child(coin_icon)
 		var score_label := _hud_label(plaque, Vector2(146.0, 1.0), Vector2(32.0, 48.0), 18, HORIZONTAL_ALIGNMENT_RIGHT)
-		score_label.text = str(int(player.get("score", 0)))
+		score_label.text = str(int(player.get("deposited", 0)) if mode == "greed" else int(player.get("score", 0)))
 		score_label.add_theme_color_override("font_color", GameConfig.BONE_TEXT)
 		if place == 1:
 			var crown := TextureRect.new()

@@ -168,8 +168,15 @@ static func _apply_hazard_costs(grid: AStarGrid2D, hazards: Array, elapsed: floa
 					var rect := _tile_rect(tile).grow(GameConfig.PLAYER_RADIUS * 0.6)
 					_set_rect_cost(grid, rect, cost)
 		elif kind == "barril":
+			# Fase 19: el barril quieto no hace nada si no lo embistes; solo se evita tocarlo (si está a punto de
+			# explotar, el bot huye en match_sim._bot_barrel_escape). Antes un círculo de 110 tapaba el camino a
+			# las bases de Codicia en el taller.
 			var center := _point(hazard.get("center", []))
-			_set_circle_cost(grid, center, float(hazard.get("radius", 110.0)), GameConfig.BOT_HAZARD_COST)
+			_set_circle_cost(grid, center, GameConfig.BARREL_CONTACT_RADIUS + GameConfig.PLAYER_RADIUS, GameConfig.BOT_HAZARD_COST)
+		elif kind == "cinta":
+			# Fase 19: la cinta te arrastra; con doblones a cuestas (Codicia) un bot no podía andar contra ella.
+			for tile in hazard.get("tiles", []):
+				_set_rect_cost(grid, _tile_rect(tile), GameConfig.BOT_CONVEYOR_COST)
 		elif kind == "rayo":
 			var center := _point(hazard.get("center", []))
 			# Fase 19: el mismo giro y largo que usa la simulación (antes leía el "period" del json, 8 s, y el rayo

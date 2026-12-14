@@ -444,6 +444,8 @@ func _update_bot(index: int, delta: float) -> void:
 	if spike_escape != Vector2.ZERO: direction = spike_escape
 	var steam_escape := _bot_steam_escape(index)
 	if steam_escape != Vector2.ZERO: direction = steam_escape
+	var barrel_escape := _bot_barrel_escape(index)
+	if barrel_escape != Vector2.ZERO: direction = barrel_escape
 	var ghost_escape := _bot_ghost_escape(index)
 	if ghost_escape != Vector2.ZERO: direction = (direction * 0.3 + ghost_escape).normalized()
 	_bot_dodge(index, delta)
@@ -542,6 +544,18 @@ func _bot_steam_escape(index: int) -> Vector2:
 		if String(hazard.get("type", "")) != "vapor": continue
 		var away := position - _json_point(hazard.get("center", []))
 		if away.length() < GameConfig.STEAM_RADIUS + GameConfig.PLAYER_RADIUS:
+			return away.normalized() if away.length() > 0.5 else Vector2.DOWN
+	return Vector2.ZERO
+
+# Fase 19: huye del barril que tiene la mecha encendida.
+func _bot_barrel_escape(index: int) -> Vector2:
+	var position: Vector2 = players[index].pos
+	var hazards: Array = arena.get("hazards", [])
+	for hazard_index in range(mini(hazards.size(), hazard_runtime.size())):
+		if String(hazards[hazard_index].get("type", "")) != "barril": continue
+		if String(hazard_runtime[hazard_index].get("barrel_state", "")) != "fusing": continue
+		var away := position - _json_point(hazards[hazard_index].get("center", []))
+		if away.length() < GameConfig.BARREL_RADIUS + GameConfig.PLAYER_RADIUS:
 			return away.normalized() if away.length() > 0.5 else Vector2.DOWN
 	return Vector2.ZERO
 

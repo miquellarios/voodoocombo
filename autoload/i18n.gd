@@ -96,6 +96,10 @@ func _init() -> void:
 	strings.es.merge({"ko": "¡KO!", "kill_feed": "%s eliminó a %s", "kill_feed_self": "%s cayó", "you_died": "TE HAN ELIMINADO", "respawn_in": "Vuelves en %d", "zone_hurt": "¡La niebla quema!"}, true)
 	strings.ca.merge({"ko": "KO!", "kill_feed": "%s ha eliminat %s", "kill_feed_self": "%s ha caigut", "you_died": "T'HAN ELIMINAT", "respawn_in": "Tornes en %d", "zone_hurt": "La boira crema!"}, true)
 	strings.en.merge({"ko": "KO!", "kill_feed": "%s took out %s", "kill_feed_self": "%s fell", "you_died": "YOU WERE TAKEN OUT", "respawn_in": "Back in %d", "zone_hurt": "The fog burns!"}, true)
+	# Fase 19: resultados de Codicia por equipos.
+	strings.es.merge({"team_wins_0": "¡GANA EL EQUIPO CORAL!", "team_wins_1": "¡GANA EL EQUIPO AZUL!", "team_draw": "¡EMPATE!", "team_result": "Coral %d · %d Azul"}, true)
+	strings.ca.merge({"team_wins_0": "GUANYA L'EQUIP CORALL!", "team_wins_1": "GUANYA L'EQUIP BLAU!", "team_draw": "EMPAT!", "team_result": "Corall %d · %d Blau"}, true)
+	strings.en.merge({"team_wins_0": "CORAL TEAM WINS!", "team_wins_1": "BLUE TEAM WINS!", "team_draw": "DRAW!", "team_result": "Coral %d · %d Blue"}, true)
 	# Fase 18b: lo que dice el bot que va muy por delante cuando se para a bailar.
 	strings.es.merge({"bot_taunt": "¡Olé!"}, true)
 	strings.ca.merge({"bot_taunt": "Olé!"}, true)
