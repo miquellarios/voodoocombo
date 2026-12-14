@@ -50,7 +50,10 @@ const TEAM_CARRY_SLOW := 0.02
 const TEAM_CARRY_SLOW_MAX := 0.4
 const TEAM_CARRY_GROW := 0.01
 const TEAM_CARRY_GROW_MAX := 0.2
-const MODES := ["voodoo","survival","greed"]
+# Fase 20 (Miquel, 14/12/2026): de momento solo Voodoo Combo, bien hecho. Último en Pie y Codicia 2v2 se quedan
+# en el código (MODES_GUARDADOS) para recuperarlos más adelante: basta con volver a ponerlos en MODES.
+const MODES := ["voodoo"]
+const MODES_GUARDADOS := ["survival", "greed"]
 const MATCH_DURATIONS := [60,90,120]
 
 # Red autoritativa.
@@ -382,11 +385,13 @@ const SCORE_CARD_RIVAL_NUMBER_SIZE := 22
 const SPELL_SLOT_RING_WIDTH := 3.0
 const SPELL_SLOT_ICON_PULSE_SPEED := 5.0
 const SPELL_SLOT_ICON_PULSE_AMOUNT := 0.06
-const SPELL_NOTICE_POSITION := Vector2(18.0, 496.0)
-const SPELL_NOTICE_SIZE := Vector2(360.0, 112.0)
-const SPELL_NOTICE_ICON_SIZE := 64.0
-const SPELL_NOTICE_TITLE_SIZE := 22
-const SPELL_NOTICE_BODY_SIZE := 16
+# Fase 20: el aviso del hechizo nuevo es una pastilla pequeña justo encima del hueco del hechizo (antes un panel
+# de 360×112 que tapaba la esquina de la arena).
+const SPELL_NOTICE_POSITION := Vector2(150.0, 600.0)
+const SPELL_NOTICE_SIZE := Vector2(310.0, 46.0)
+const SPELL_NOTICE_ICON_SIZE := 34.0
+const SPELL_NOTICE_TITLE_SIZE := 17
+const SPELL_NOTICE_BODY_SIZE := 12
 const COMBO_BADGE_RADIUS := 20.0
 const COMBO_BADGE_TEXT_SIZE := 18
 const COMBO_BADGE_COUNT_SIZE := 16
@@ -500,6 +505,7 @@ const PLAYER_SHADOW_RECT := Rect2(-25.0, 14.0, 50.0, 16.0)
 const PLAYER_SHADOW_ALPHA := 0.6
 const PLAYER_LEAN_RADIANS := 0.05
 # Fase 20: animación de movimiento hecha en código.
+const PUPPET_SCALE := 0.42                    # fase 20: tamaño del muñeco por piezas (lienzo de 320 px)
 const MOVE_KICK_SPEED := 60.0
 const WALK_STRIDE_PIXELS := 200.0             # lo que avanza un paso completo (12 fotogramas) a ritmo normal                 # a partir de esta velocidad cuenta como "andando"
 const MOVE_KICK_SECONDS := 0.18
@@ -667,10 +673,10 @@ const SPELL_PIN_SPAWN_OFFSET := 24.0
 const SPELL_PIN_PUSH_DISTANCE := 60.0
 const SPELL_CAST_EFFECT_SECONDS := 0.5
 const SPELL_RUNE_SECONDS := 0.25
-const SPELL_FROST_WAVE_SECONDS := 0.3
+const SPELL_FROST_WAVE_SECONDS := 0.45
 const SPELL_EFFECT_SCALE := 0.5
 const SPELL_EFFECT_SOFT_VISIBILITY_SCALE := 1.25
-const SPELL_EFFECT_SOFT_VISIBILITY_ALPHA := 0.85
+const SPELL_EFFECT_SOFT_VISIBILITY_ALPHA := 0.6   # fase 20: imán y anillo, que no tapen al muñeco
 const SPELL_EFFECT_FRAME_SIZE := 192
 const SPELL_EFFECT_FRAMES_PER_SECOND := 6.0
 const SPELL_FROST_MAX_SCALE := 1.9
@@ -692,7 +698,7 @@ const SPELL_ICON_RISE_PIXELS := 40.0
 const SPELL_TRAIL_COUNT := 3
 const SPELL_CRYSTAL_COUNT := 10
 const SPELL_SMOKE_PARTICLES := 14
-const SPELL_NOTICE_SECONDS := 2.0
+const SPELL_NOTICE_SECONDS := 1.8
 
 # Fase 17: habilidades por personaje, más cofres y recoger doblones con un pequeño imán.
 const CHEST_SPAWN_SECONDS := 5.0

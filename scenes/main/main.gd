@@ -139,7 +139,8 @@ var player_facing := {}
 # Fase 20: pequeñas animaciones hechas en código sobre las hojas: arrancar/frenar, darse la vuelta y cambiar
 # de dirección (índice del jugador → momento y tipo).
 var move_kicks := {}
-var walk_cycles := {}   # fase 20: las piernas van al ritmo de lo que avanza el muñeco (no patina)
+var walk_cycles := {}
+var puppet_facing := {}   # fase 20: 1 mirando a la derecha, -1 a la izquierda (el títere solo se ve de lado)   # fase 20: las piernas van al ritmo de lo que avanza el muñeco (no patina)
 var was_moving := {}
 var facing_signs := {}
 var facing_flip_at := {}
@@ -265,7 +266,7 @@ func _draw_arena_occluders() -> void:
 		var behind := false
 		for player in players:
 			if bool(player.get("disconnected", false)) or float(player.get("dead_left", 0.0)) > 0.0: continue
-			var feet: Vector2 = Vector2(player.pos) + Vector2(0, GameConfig.PLAYER_FEET_BELOW * 0.5)
+			var feet: Vector2 = Vector2(player.pos) + Vector2(0, GameConfig.PLAYER_FEET_BELOW)   # fase 20: los pies de verdad del títere
 			if feet.y >= float(entry.base_y): continue
 			var body := Rect2(feet + Vector2(-34, -110), Vector2(68, 116))
 			if body.intersects(rect): behind = true
@@ -1252,6 +1253,7 @@ func _update_hud() -> void:
 	var notice := hud_root.get_node_or_null("SpellNotice") as Control
 	if notice:
 		notice.visible = spell_notice_time > 0.0
+		notice.modulate.a = clampf(spell_notice_time / 0.3, 0.0, 1.0)
 		# Arreglo (fase 19): el icono y los textos son hijos del panel, no del HUD; antes no se encontraban y el
 		# aviso de hechizo nuevo salía vacío.
 		var notice_icon := notice.get_node_or_null("SpellNoticeIcon") as TextureRect
@@ -1264,7 +1266,7 @@ func _update_hud() -> void:
 		if notice_name: notice_name.text = I18n.t("spell_" + spell_notice_item)
 		if notice_text: notice_text.text = I18n.t("spell_desc_" + spell_notice_item)
 		if notice_key: notice_key.texture = SPELL_KEY_B_TEXTURE if last_input_controller else SPELL_KEY_E_TEXTURE
-		if notice_press: notice_press.text = I18n.t("press_spell")
+		if notice_press: notice_press.text = ""
 
 func _layout_score_cards(order: Array[int]) -> void:
 	var positions := [6.0, 292.0, 706.0, 992.0]   # la propia (282) y la segunda (280) no se tocan; la segunda acaba antes del reloj (574)
@@ -2167,10 +2169,10 @@ func _build_hud() -> void:
 	notice.position = GameConfig.SPELL_NOTICE_POSITION
 	notice.size = GameConfig.SPELL_NOTICE_SIZE
 	var notice_style := StyleBoxFlat.new()
-	notice_style.bg_color = Color("241838")
-	notice_style.border_color = GameConfig.EMBER
-	notice_style.set_border_width_all(2)
-	notice_style.set_corner_radius_all(8)
+	notice_style.bg_color = Color("241838", 0.86)
+	notice_style.border_color = Color(GameConfig.EMBER, 0.8)
+	notice_style.set_border_width_all(1)
+	notice_style.set_corner_radius_all(23)
 	notice.add_theme_stylebox_override("panel", notice_style)
 	notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	notice.visible = false
@@ -2178,29 +2180,31 @@ func _build_hud() -> void:
 	var notice_icon := TextureRect.new()
 	notice_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	notice_icon.name = "SpellNoticeIcon"
-	notice_icon.position = Vector2(10, 12)
+	notice_icon.position = Vector2(7, 6)
 	notice_icon.size = Vector2(GameConfig.SPELL_NOTICE_ICON_SIZE, GameConfig.SPELL_NOTICE_ICON_SIZE)
 	notice_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	notice_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	notice.add_child(notice_icon)
-	var notice_name := _hud_label(notice, Vector2(86, 5), Vector2(262, 31), GameConfig.SPELL_NOTICE_TITLE_SIZE, HORIZONTAL_ALIGNMENT_LEFT)
+	var notice_name := _hud_label(notice, Vector2(48, 2), Vector2(254, 22), GameConfig.SPELL_NOTICE_TITLE_SIZE, HORIZONTAL_ALIGNMENT_LEFT)
 	notice_name.name = "SpellNoticeName"
 	notice_name.add_theme_font_override("font", ThemeBuilder.title_font(GameConfig.SPELL_NOTICE_TITLE_SIZE))
 	notice_name.add_theme_color_override("font_color", GameConfig.EMBER)
-	var notice_text := _hud_label(notice, Vector2(86, 37), Vector2(262, 32), GameConfig.SPELL_NOTICE_BODY_SIZE, HORIZONTAL_ALIGNMENT_LEFT)
+	var notice_text := _hud_label(notice, Vector2(48, 23), Vector2(254, 18), GameConfig.SPELL_NOTICE_BODY_SIZE, HORIZONTAL_ALIGNMENT_LEFT)
 	notice_text.name = "SpellNoticeText"
-	notice_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	notice_text.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	notice_text.add_theme_font_override("font", ThemeBuilder.font("Oswald-Medium.woff2"))
 	notice_text.add_theme_color_override("font_color", GameConfig.BONE_TEXT)
 	var notice_key := TextureRect.new()
 	notice_key.name = "SpellNoticeKey"
 	notice_key.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	notice_key.position = Vector2(86, 75)
-	notice_key.size = Vector2(24, 24)
+	notice_key.position = Vector2(-100, -100)   # fase 20: la tecla ya se ve en el hueco del hechizo
+	notice_key.size = Vector2(1, 1)
+	notice_key.visible = false
 	notice_key.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	notice_key.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	notice.add_child(notice_key)
-	var notice_press := _hud_label(notice, Vector2(114, 72), Vector2(150, 28), GameConfig.SPELL_NOTICE_BODY_SIZE, HORIZONTAL_ALIGNMENT_LEFT)
+	var notice_press := _hud_label(notice, Vector2(-500, -500), Vector2(1, 1), GameConfig.SPELL_NOTICE_BODY_SIZE, HORIZONTAL_ALIGNMENT_LEFT)
+	notice_press.visible = false
 	notice_press.name = "SpellNoticePress"
 	notice_press.add_theme_color_override("font_color", GameConfig.BONE_TEXT)
 	var pause := Button.new()
@@ -2636,6 +2640,8 @@ func _add_dash_trail(position: Vector2, player_color: Color) -> void:
 # Dónde acaba por arriba el muñeco (el gnomo es bajito, el mago lleva sombrero): ahí van corona, nombre y flecha.
 func _head_top(player: Dictionary) -> float:
 	var top := float(GameConfig.PLAYER_HEAD_TOPS.get(String(player.get("character", "")), GameConfig.PLAYER_HEAD_TOP_Y))
+	if Puppet.available(str(player.get("character", "")), str(player.get("sprite_color", ""))):
+		top = GameConfig.PLAYER_FEET_BELOW + Puppet.head_height(str(player.character), str(player.sprite_color), GameConfig.PUPPET_SCALE)
 	if mode == "greed": top *= TeamRules.scale_for(int(player.get("coins", 0)))
 	return top
 
@@ -2867,6 +2873,8 @@ func _draw() -> void:
 		if String(player.item) == "sheep":
 			var sheep_frame := "oveja_a" if player.vel.length() <= 10.0 or floori(elapsed * GameConfig.SPELL_EFFECT_FRAMES_PER_SECOND) % 2 == 0 else "oveja_b"
 			_draw_spell_sprite(sheep_frame, pos, 1.0, GameConfig.SPELL_EFFECT_SCALE, 0.0)
+		elif Puppet.available(str(player.character), str(player.sprite_color)):
+			_draw_puppet_player(i, player, anim_name, facing, blink_alpha, casting, since_cast)
 		elif sheet != null:
 			var sprite_scale := GameConfig.PLAYER_SPRITE_SCALE
 			if mode == "greed": sprite_scale *= TeamRules.scale_for(int(player.coins))
@@ -2901,9 +2909,13 @@ func _draw() -> void:
 			draw_texture_rect_region(sheet, Rect2(-anchor.x, -anchor.y, frame_width, frame_height), Rect2(frame * frame_width, sprite_row * frame_height, frame_width, frame_height), Color(1,1,1,0.35) if bool(player.get("ghost",false)) else Color(1,1,1,blink_alpha))
 			draw_set_transform(OFFSET)
 		if SpellRules.is_active(player, "cloak"):
-			_draw_spell_sprite("capa", pos, GameConfig.SPELL_EFFECT_SOFT_VISIBILITY_ALPHA, GameConfig.SPELL_EFFECT_SCALE * GameConfig.SPELL_EFFECT_SOFT_VISIBILITY_SCALE, 0.0)
+			var shield_center := pos + Vector2(0, -10)
+			draw_arc(shield_center, 36.0, 0.0, TAU, 48, Color(GameConfig.FROST_COLOR, 0.14), 7.0, true)
+			for arc_index in 3:
+				var start_angle := elapsed * 2.2 + arc_index * TAU / 3.0
+				draw_arc(shield_center, 36.0, start_angle, start_angle + 1.3, 18, Color(GameConfig.FROST_COLOR, 0.7), 2.5, true)
 		if float(player.get("frozen_left", 0.0)) > 0.0:
-			_draw_spell_sprite("hielo", pos, 0.9, GameConfig.SPELL_EFFECT_SCALE, 0.0)
+			_draw_spell_sprite("hielo", pos, 0.62, GameConfig.SPELL_EFFECT_SCALE, 0.0)
 		var name_color: Color = player.color if i == local_player else Color.WHITE
 		var name_font: Font = player_name_font if player_name_font != null else ThemeDB.fallback_font
 		var show_rival_name := i != local_player and elapsed <= GameConfig.PLAYER_NAME_INTRO_SECONDS
@@ -2964,15 +2976,23 @@ func _draw() -> void:
 		var rune_progress := clampf(age / GameConfig.SPELL_RUNE_SECONDS, 0.0, 1.0)
 		var rune_scale := lerpf(0.4, 1.1, rune_progress) if rune_progress < 0.5 else lerpf(1.1, 1.0, (rune_progress - 0.5) * 2.0)
 		if effect.kind == "cast":
-			if age <= GameConfig.SPELL_RUNE_SECONDS: _draw_spell_sprite("lanzar", origin, alpha, GameConfig.SPELL_EFFECT_SCALE * rune_scale, 0.0)
+			# Fase 20: un anillo del color del hechizo que se abre y su icono pequeño subiendo por encima de la
+			# cabeza (antes una runa y un icono grandes que tapaban al muñeco).
 			if age <= GameConfig.SPELL_CAST_EFFECT_SECONDS:
+				var cast_t := clampf(age / GameConfig.SPELL_CAST_EFFECT_SECONDS, 0.0, 1.0)
+				var spell_color := _spell_color(String(effect.item))
+				draw_arc(origin + Vector2(0, 6), lerpf(16.0, 58.0, ease(cast_t, 0.4)), 0.0, TAU, 48, Color(spell_color, 0.75 * (1.0 - cast_t)), lerpf(4.0, 1.2, cast_t), true)
 				var spell_frame := ITEMS.find(String(effect.item))
-				_draw_strip_frame(SPELL_TEXTURE, Vector2(128,128), spell_frame, origin + Vector2(0, GameConfig.SPELL_EFFECT_BASE_Y - GameConfig.SPELL_ICON_RISE_PIXELS * clampf(age / GameConfig.SPELL_CAST_EFFECT_SECONDS,0.0,1.0)), GameConfig.SPELL_EFFECT_SCALE, ITEMS.size(), Color(1,1,1,alpha))
+				var icon_pop := 1.0 + 0.3 * sin(clampf(cast_t * 3.0, 0.0, 1.0) * PI)
+				_draw_strip_frame(SPELL_TEXTURE, Vector2(128,128), spell_frame, origin + Vector2(0, -78.0 - 24.0 * cast_t), 0.3 * icon_pop, ITEMS.size(), Color(1, 1, 1, alpha))
 		if effect.kind == "impact":
 			_draw_spell_sprite("alfiler", origin, alpha, GameConfig.SPELL_EFFECT_SCALE * (0.5 + age), 0.0)
 		elif effect.item == "frost":
 			var wave_progress := clampf(age / GameConfig.SPELL_FROST_WAVE_SECONDS, 0.0, 1.0)
-			_draw_spell_sprite("escarcha", origin, alpha, GameConfig.SPELL_FROST_MAX_SCALE * wave_progress, 0.0)
+			var wave := ease(wave_progress, 0.4)
+			draw_circle(origin, GameConfig.SPELL_FROST_RADIUS * wave, Color(GameConfig.FROST_COLOR, 0.07 * (1.0 - wave_progress)))
+			draw_arc(origin, GameConfig.SPELL_FROST_RADIUS * wave, 0.0, TAU, 72, Color(GameConfig.FROST_COLOR, 0.85 * (1.0 - wave_progress)), 3.0, true)
+			draw_arc(origin, GameConfig.SPELL_FROST_RADIUS * wave * 0.82, 0.0, TAU, 72, Color(1, 1, 1, 0.4 * (1.0 - wave_progress)), 1.5, true)
 		elif effect.item == "sheep":
 			var target_index := int(effect.target)
 			if target_index >= 0 and target_index < players.size():
@@ -3309,6 +3329,10 @@ func _update_glow_particles(delta: float) -> void:
 					_spawn_glow(at - direction * 10.0 + Vector2(randf_range(-5, 5), randf_range(-5, 5)), -direction * 40.0 + Vector2(0, -30), randf_range(0.3, 0.5), randf_range(6.0, 10.0), Color(GameConfig.SOUL_COLOR, 0.8), 2.0, -8.0)
 				"wrench":
 					if randf() < 0.5: _spawn_glow(at + Vector2(randf_range(-10, 10), randf_range(-10, 10)), Vector2.ZERO, 0.15, 5.0, Color(0.7, 0.85, 1.0, 0.7), 1.0, -10.0)
+		# Fase 20: el alfiler vudú deja una estela fina (antes no se veía casi).
+		for projectile in pin_projectiles:
+			var pin_dir: Vector2 = projectile.direction
+			_spawn_glow(Vector2(projectile.pos) - pin_dir * 10.0, -pin_dir * 40.0, 0.22, 6.0, Color(0.5, 0.95, 1.0, 0.8), 2.0, -10.0)
 	if glow_layer != null: glow_layer.queue_redraw()
 
 func _draw_glow_layer() -> void:
@@ -3407,6 +3431,11 @@ func _draw_dead_marker(index: int, player: Dictionary) -> void:
 	var left := float(player.get("dead_left", 0.0))
 	# Fase 19: primero cae (animación de muerte, si la hoja la tiene) y luego aparece la lápida.
 	var since_death := GameConfig.RESPAWN_SECONDS - left
+	if since_death < GameConfig.DEATH_ANIM_SECONDS and Puppet.available(str(player.character), str(player.sprite_color)):
+		var facing := float(puppet_facing.get(index, 1.0))
+		Puppet.draw(self, str(player.character), str(player.sprite_color), OFFSET + pos + Vector2(0.0, GameConfig.PLAYER_FEET_BELOW), GameConfig.PUPPET_SCALE, facing, Vector2.ONE, Puppet.pose("death", 0.0, 0.0, elapsed, since_death), Color.WHITE)
+		draw_set_transform(OFFSET)
+		return
 	var meta := CharacterAnim.match_metadata()
 	var sheet: Texture2D = match_sheets.get("%s_%s" % [player.character, player.sprite_color])
 	if since_death < GameConfig.DEATH_ANIM_SECONDS and sheet != null and CharacterAnim.animation(meta, "death").has("row"):
@@ -3602,6 +3631,48 @@ func _leader_index() -> int:
 		if players[i].score > players[best].score: best = i
 	return best
 
+# Fase 20 ("mezcla"): muñeco por piezas (core/puppet.gd). Solo se ve de lado: mira a la derecha o a la izquierda
+# según hacia dónde va o apunta; al ir arriba o abajo mantiene el lado que tenía.
+func _draw_puppet_player(i: int, player: Dictionary, anim_name: String, facing: Vector2, blink_alpha: float, casting: bool, since_cast: float) -> void:
+	var character_id := str(player.character)
+	var color_id := str(player.sprite_color)
+	var side := float(puppet_facing.get(i, 1.0 if i % 2 == 0 else -1.0))
+	if absf(facing.x) > 0.2: side = signf(facing.x)
+	puppet_facing[i] = side
+	var flip := _flip_amount(i, side < 0.0)
+	var pos: Vector2 = player.pos
+	var speed_ratio := clampf(Vector2(player.vel).length() / GameConfig.PLAYER_SPEED, 0.0, 1.0)
+	var pose_name := anim_name
+	var anim_time := 0.0
+	var since_hit := elapsed - float(heart_lost_at.get(i, -10.0))
+	if since_hit < 0.35:
+		pose_name = "hurt"
+		anim_time = since_hit
+	elif anim_name == "cast":
+		anim_time = since_cast
+	elif anim_name == "walk" and speed_ratio < 0.15:
+		pose_name = "idle"
+	var pose := Puppet.pose(pose_name, float(walk_cycles.get(i, 0.0)), speed_ratio, elapsed + i * 0.37, anim_time)
+	var extra := Fx.squash_scale(i) * _motion_scale(i, player, "side", side < 0.0)
+	if mode == "greed": extra *= TeamRules.scale_for(int(player.coins))
+	var feet := OFFSET + pos + Vector2(0.0, GameConfig.PLAYER_FEET_BELOW)
+	var since_hit_shake := elapsed - float(heart_lost_at.get(i, -10.0))
+	if since_hit_shake < GameConfig.HIT_SHAKE_SECONDS and not Settings.reduce_motion:
+		feet.x += sin(since_hit_shake * 70.0) * GameConfig.HIT_SHAKE_PIXELS * (1.0 - since_hit_shake / GameConfig.HIT_SHAKE_SECONDS)
+	# Al esquivar deja tres siluetas de su color detrás.
+	if player.dash_left > 0.0 and not Settings.reduce_motion:
+		var dash_dir: Vector2 = Vector2(player.dash_dir).normalized()
+		for ghost_index in 3:
+			var ghost_tint := Color(Color(player.color).lightened(0.35), 0.3 - ghost_index * 0.08)
+			Puppet.draw(self, character_id, color_id, feet - dash_dir * (ghost_index + 1) * GameConfig.DASH_AFTERIMAGE_SPACING, GameConfig.PUPPET_SCALE, flip, extra, pose, ghost_tint)
+	elif SpellRules.is_active(player, "boots") and Vector2(player.vel).length() > 60.0 and not Settings.reduce_motion:
+		var run_dir: Vector2 = Vector2(player.vel).normalized()
+		for ghost_index in 2:
+			Puppet.draw(self, character_id, color_id, feet - run_dir * (ghost_index + 1) * 15.0, GameConfig.PUPPET_SCALE, flip, extra, pose, Color(0.75, 1.0, 0.85, 0.2 - ghost_index * 0.08))
+	var tint := Color(1, 1, 1, 0.35) if bool(player.get("ghost", false)) else Color(1, 1, 1, blink_alpha)
+	Puppet.draw(self, character_id, color_id, feet, GameConfig.PUPPET_SCALE, flip, extra, pose, tint)
+	draw_set_transform(OFFSET)
+
 # Fase 20: estirón al arrancar, aplastón al frenar, estirón hacia donde se esquiva y un pellizco al cambiar de
 # dirección (de frente, de lado, de espaldas), para que el cambio de dibujo no sea un salto seco.
 func _motion_scale(index: int, player: Dictionary, direction: String, face_left: bool) -> Vector2:
@@ -3662,6 +3733,9 @@ func _spawn_spell_effect(event: Dictionary) -> void:
 	var target_value: Variant = event.get("target", -1)
 	var target_index := int(target_value) if target_value is int or target_value is float else -1
 	spell_effects.append({"kind":"cast","item":item,"player":player_index,"pos":position,"target":target_index,"targets":event.get("targets", []),"age":0.0,"duration":effect_duration})
+	_glow_burst(position + Vector2(0, -20), _spell_color(item), 10, 200.0, 7.0, 0.4)
+	if item == "frost": _glow_burst(position, Color(0.75, 0.92, 1.0, 0.9), 22, GameConfig.SPELL_FROST_RADIUS * 2.4, 5.0, 0.5)
+	if item == "gold_rain": _glow_burst(position + Vector2(0, -40), Color(1.0, 0.82, 0.3, 0.9), 18, 260.0, 6.0, 0.6)
 	var tone := GameConfig.SPELL_SOUND_MAGNET
 	match item:
 		"boots": tone = GameConfig.SPELL_SOUND_BOOTS

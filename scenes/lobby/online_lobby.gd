@@ -504,6 +504,14 @@ func _connected() -> void:
 		Net.join_room.rpc_id(1, invite_field.text.strip_edges().to_upper(), Profile.nick, Profile.character, Profile.cosmetics, GameConfig.NET_VERSION)
 
 func _mode_select(action: String) -> void:
+	# Fase 20: con un solo modo no hay nada que elegir; se va directo a la sala.
+	if GameConfig.MODES.size() == 1:
+		pending_mode = str(GameConfig.MODES[0])
+		if action == "bots": _local_room(pending_mode)
+		elif action == "online": _entry(); _online_request("create")
+		elif action == "quick": _entry(); _online_request("quick")
+		else: _request_host()
+		return
 	_new_view()
 	_add_title_backplate(Vector2(340, 18), Vector2(600, 78))
 	var mode_title := _label(I18n.t("choose_mode"), Vector2(0, 26), Vector2(1280, 62), 40)
@@ -682,10 +690,10 @@ func _build_room() -> void:
 	mode_title.clip_text = true
 	_label(I18n.t("rules_" + str(room.mode)), Vector2(552, 69), Vector2(210, 76), 17)
 	var host_hint := _label("", Vector2(552, 146), Vector2(210, 24), 15)
-	if int(room.host) != local_id: host_hint.text = I18n.t("host_chooses_mode")
+	if int(room.host) != local_id and GameConfig.MODES.size() > 1: host_hint.text = I18n.t("host_chooses_mode")
 	# Arreglo (fase 18): las flechas para cambiar de modo eran dos botones diminutos pegados al título y parecían
 	# una coma. Ahora son dos botones redondos claros, a la derecha del panel, y solo los ve quien manda en la sala.
-	if int(room.host) == local_id:
+	if int(room.host) == local_id and GameConfig.MODES.size() > 1:
 		var mode_left := _solid_button("‹", Vector2(776, 36), Vector2(50, 50), func(): _cycle_room_mode(-1), false)
 		mode_left.add_theme_font_size_override("font_size", 30)
 		var mode_right := _solid_button("›", Vector2(776, 100), Vector2(50, 50), func(): _cycle_room_mode(1), false)

@@ -75,17 +75,22 @@ func _test_quick_match() -> void:
 	var private_room := directory.create(10, "Privado", "mago", {}, version, "voodoo")
 	var first := directory.quick(11, "Uno", "trol", {}, version, "voodoo")
 	var second := directory.quick(12, "Dos", "gnomo", {}, version, "voodoo")
-	var greed := directory.quick(13, "Tres", "nigro", {}, version, "greed")
+	# Fase 20: de momento solo hay un modo (Voodoo Combo); pedir uno guardado acaba en la sala de Voodoo Combo.
+	var hidden := directory.quick(13, "Tres", "nigro", {}, version, "greed")
 	_check(not first.is_empty() and first.code != private_room.code and bool(first.public), "quick match never uses a private room")
 	_check(second.code == first.code, "two quick players of the same mode share a room")
-	_check(greed.code != first.code, "quick match of another mode opens another room")
+	_check(hidden.code == first.code if GameConfig.MODES.size() == 1 else hidden.code != first.code, "a mode that is not offered falls back to Voodoo Combo")
 	_check(not directory.public_should_start(first), "a public room does not start before 30 s")
 	directory.step(GameConfig.QUICK_AUTOSTART_SECONDS + 0.1)
-	_check(directory.public_should_start(first) and not directory.public_should_start(greed), "a public room with 2 humans starts at 30 s; alone it waits")
+	_check(directory.public_should_start(first), "a public room with 2 humans starts at 30 s")
 	directory.start_public(first)
-	_check(LobbyRules.all_ready(first) and int(first.bots) == GameConfig.ROOM_CAPACITY - 2, "starting a public room fills with bots and readies everyone")
-	greed["start_now"] = true
-	_check(directory.public_should_start(greed), "EMPEZAR CON BOTS starts a lonely public room")
+	_check(LobbyRules.all_ready(first) and int(first.bots) == GameConfig.ROOM_CAPACITY - 3, "starting a public room fills with bots and readies everyone")
+	var alone_directory := RoomDirectory.new()
+	var lonely := alone_directory.quick(14, "Cuatro", "mago", {}, version, "voodoo")
+	alone_directory.step(GameConfig.QUICK_AUTOSTART_SECONDS + 0.1)
+	_check(not alone_directory.public_should_start(lonely), "a public room with one human waits")
+	lonely["start_now"] = true
+	_check(alone_directory.public_should_start(lonely), "EMPEZAR CON BOTS starts a lonely public room")
 
 func _test_invite_codes() -> void:
 	var decoded := InviteCode.decode(InviteCode.encode("KWET7", "192.168.1.42"))
