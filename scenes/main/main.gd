@@ -2788,7 +2788,9 @@ func _draw() -> void:
 			continue
 		var hearts_lift := GameConfig.HEART_ROW_HEIGHT if mode != "survival" else 0.0
 		if mode != "survival": heart_draws.append({"pos": Vector2(player.pos) + Vector2(0.0, _head_top(player) - GameConfig.HEART_ROW_GAP), "hp": int(player.get("hp", GameConfig.PLAYER_HEARTS)), "player": i})
-		if player.invuln > 0.0 and floori(float(Time.get_ticks_msec()) / 90.0) % 2 == 0: continue
+		# Fase 19: tras un golpe o al volver, el muñeco parpadea a medias (antes desaparecía del todo cada 90 ms y,
+		# como con corazones hay muchos golpes, los muñecos se veían a ratos invisibles).
+		var blink_alpha := 0.35 if player.invuln > 0.0 and floori(float(Time.get_ticks_msec()) / 90.0) % 2 == 0 else 1.0
 		var pos: Vector2 = player.pos
 		if SpellRules.is_active(player, "magnet"):
 			var angle := elapsed * GameConfig.SPELL_MAGNET_ORBIT_SPEED + float(i) * 1.7
@@ -2861,7 +2863,7 @@ func _draw() -> void:
 					draw_set_transform(ghost_pos, 0.0, Vector2(-sprite_scale if face_left else sprite_scale, sprite_scale))
 					draw_texture_rect_region(sheet, Rect2(-anchor.x, -anchor.y, frame_width, frame_height), Rect2(frame * frame_width, sprite_row * frame_height, frame_width, frame_height), Color(1.0,1.0,1.0,ghost_alpha))
 			draw_set_transform(OFFSET + pos + Vector2(0, -bob), lean, Vector2(-sprite_scale if face_left else sprite_scale, sprite_scale) * Fx.squash_scale(i) * breathe)
-			draw_texture_rect_region(sheet, Rect2(-anchor.x, -anchor.y, frame_width, frame_height), Rect2(frame * frame_width, sprite_row * frame_height, frame_width, frame_height), Color(1,1,1,0.35) if bool(player.get("ghost",false)) else Color.WHITE)
+			draw_texture_rect_region(sheet, Rect2(-anchor.x, -anchor.y, frame_width, frame_height), Rect2(frame * frame_width, sprite_row * frame_height, frame_width, frame_height), Color(1,1,1,0.35) if bool(player.get("ghost",false)) else Color(1,1,1,blink_alpha))
 			draw_set_transform(OFFSET)
 		if SpellRules.is_active(player, "cloak"):
 			_draw_spell_sprite("capa", pos, GameConfig.SPELL_EFFECT_SOFT_VISIBILITY_ALPHA, GameConfig.SPELL_EFFECT_SCALE * GameConfig.SPELL_EFFECT_SOFT_VISIBILITY_SCALE, 0.0)
