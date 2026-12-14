@@ -1174,9 +1174,13 @@ func _respawn(index: int) -> void:
 	var player: Dictionary = players[index]
 	var candidates: Array[Vector2] = []
 	var safe_rect := ZoneRules.safe_rect(safe_zone_step) if mode == "voodoo" else Rect2(Vector2.ZERO, GameConfig.ARENA_SIZE)
-	for spawn: Vector2 in arena.spawns:
-		if safe_rect.has_point(spawn): candidates.append(spawn)
-	for _attempt in 6: candidates.append(_random_position_in_safe_zone() if mode == "voodoo" else _random_position())
+	if mode == "greed":
+		# En Codicia vuelves junto al cofre de tu equipo (tu salida de siempre).
+		candidates.append(Vector2(arena.spawns[index % arena.spawns.size()]))
+	else:
+		for spawn: Vector2 in arena.spawns:
+			if safe_rect.has_point(spawn): candidates.append(spawn)
+		for _attempt in 6: candidates.append(_random_position_in_safe_zone() if mode == "voodoo" else _random_position())
 	var best: Vector2 = candidates[0]
 	var best_score := -INF
 	for candidate in candidates:

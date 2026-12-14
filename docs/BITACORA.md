@@ -668,3 +668,17 @@ almas que suben de la fosa y fogonazos del salto de llama.
 
 **Animaciones:** dos filas nuevas en las hojas cenitales (`personajes3d_cenital.py --append cast,death`): lanzar
 (prepara, golpea y vuelve, en las 3 direcciones) y caer al morir.
+
+**Arreglos y repasos (14/12):**
+- Miniaturas de la votación y la carga sacadas del propio juego sin muñecos (`debug_hide_actors`), así coinciden con
+  la arena 3D.
+- El aviso de "hechizo nuevo" salía vacío (los textos se buscaban en el sitio equivocado); arreglado, y la ficha de
+  habilidades se oculta mientras está el aviso.
+- Los bots solo bailan en Voodoo Combo (en Codicia no tenía sentido).
+- Biblioteca más clara (parqué, alfombra, globos terráqueos y estanterías en los muros) y dentro de la arena solo
+  queda decoración plana o pequeña: algo alto sin choque engañaba (parecía que tapaba y se atravesaba). En el taller,
+  los bancos y lámparas van pegados a los muros por lo mismo.
+- En Codicia vuelves junto al cofre de tu equipo, no en cualquier sitio.
+
+**Pruebas:** `tests/run_tests.gd` (corazones, bajas, monedas que suelta el muerto, vuelta, fosa, Codicia),
+`tools/test-network.sh voodoo|survival|greed ws` y `tools/test-skills-network.sh ws`.

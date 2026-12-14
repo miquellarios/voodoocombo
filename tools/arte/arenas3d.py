@@ -854,11 +854,11 @@ def build_taller(data):
         deco.append(gear)
     # Bancos de trabajo, barriles y tuberías pegados a los muros.
     for wx in (180, 420, 780, 1020):
-        bench = new_box("banco", g(wx, 14), (gw(110), gd(26), 0.55), barrel_wood, 0.03)
+        bench = new_box("banco", g(wx, -6), (gw(110), gd(26), 0.55), barrel_wood, 0.03)
         deco.append(bench)
         for k in range(3):
-            deco.append(new_box("herramienta", g(wx - 40 + k * 35, 12, 0.55), (0.2, 0.08, 0.06), metal, 0.01, rng.uniform(-0.4, 0.4)))
-    for wx, wy in ((20, 120), (20, 480), (1180, 120), (1180, 480), (80, 585), (1120, 585)):
+            deco.append(new_box("herramienta", g(wx - 40 + k * 35, -8, 0.55), (0.2, 0.08, 0.06), metal, 0.01, rng.uniform(-0.4, 0.4)))
+    for wx, wy in ((-22, 120), (-22, 480), (1222, 120), (1222, 480)):   # en el muro: dentro de la arena no chocarían
         b = new_cylinder("barril", g(wx, wy), 0.3, 0.75, barrel_wood, 18, 0.03)
         deco.append(b)
         for z in (0.12, 0.6):
@@ -882,7 +882,8 @@ def build_taller(data):
 # ---------------------------------------------------------------- Biblioteca Arcana
 
 def build_biblioteca(data):
-    floor = mat_tiles("parque", hexcol("#3a2a3e"), hexcol("#2e2232"), hexcol("#140e17"), gw(80), gd(40), bump=0.4, rough=0.55)
+    floor = mat_tiles("parque", hexcol("#70504a"), hexcol("#5c403b"), hexcol("#2a1a1c"), gw(160), gd(13), bump=0.3, rough=0.45, offset=0.37, grain=True, mortar_size=0.012)
+    globe_mat = mat_plain("globo", hexcol("#3d6a8a"), 0.35)
     wall = mat_tiles("muro_biblio", hexcol("#2e2440"), hexcol("#251d34"), hexcol("#100c16"), gw(40), 0.35, bump=0.7)
     cap = mat_wood("remate_madera", hexcol("#4a3040"), hexcol("#352030"), 6.0)
     shelf_wood = mat_wood("estanteria", hexcol("#4a2e3a"), hexcol("#33202a"), 6.0, 0.7)
@@ -943,12 +944,12 @@ def build_biblioteca(data):
             sc.rotation_euler = (math.radians(90), 0, rng.uniform(0, 3))
             deco.append(sc)
     for wx, wy in ((40, 20), (1160, 20), (40, 580), (1160, 580), (600, 18), (600, 582)):
-        deco += candle_cluster(g(wx, wy), hexcol("#ffcf8a"), 4, rng, 24.0)
+        deco += candle_cluster(g(wx, wy), hexcol("#ffcf8a"), 4, rng, 45.0)
     for wx, wy in ((-6, -6), (1206, -6), (-6, 606), (1206, 606)):
         deco += brazier(g(wx, wy), arcane, 110.0, 1.0)
-    light("luna", "SUN", (0, 0, 10), 0.9, (0.65, 0.65, 1.0), rotation=(40, 15, -25))
-    light("relleno", "AREA", (0, -8, 14), 320, (0.6, 0.5, 1.0), size=30, rotation=(28, 0, 0))
-    deco.append(fog_volume(0.014, (0.6, 0.55, 0.85), 2.5))
+    light("luna", "SUN", (0, 0, 10), 2.6, (0.75, 0.72, 1.0), rotation=(42, 18, -30))
+    light("relleno", "AREA", (0, -8, 14), 560, (0.75, 0.62, 1.0), size=30, rotation=(28, 0, 0))
+    deco.append(fog_volume(0.01, (0.7, 0.62, 0.9), 2.2))
     return obstacles, deco
 
 

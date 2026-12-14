@@ -377,6 +377,19 @@ func _test_skills() -> void:
 	for _frame in int(GameConfig.RESPAWN_SECONDS * 30.0) + 2: kill_sim.step(1.0 / 30.0, idle)
 	_check(not bool(kill_sim.players[1].ghost) and int(kill_sim.players[1].hp) == GameConfig.PLAYER_HEARTS, "the victim respawns with full hearts")
 
+	# Fase 19: en Codicia vuelves junto al cofre de tu equipo.
+	var greed_sim := MatchSim.new()
+	greed_sim.setup({"seed": 5, "mode": "greed", "arena_id": "cripta", "players": [
+		{"name": "A", "character": "mago", "is_bot": false}, {"name": "B", "character": "trol", "is_bot": false},
+		{"name": "C", "character": "gnomo", "is_bot": false}, {"name": "D", "character": "nigro", "is_bot": false}]})
+	var home: Vector2 = greed_sim.arena.spawns[2]
+	greed_sim.players[2].pos = Vector2(600.0, 200.0)
+	for hit in GameConfig.PLAYER_HEARTS:
+		greed_sim.players[2].invuln = 0.0
+		greed_sim._apply_hit(2, 1, 0.0, 0, 0, 0.0, "skill_ember")
+	greed_sim._respawn(2)
+	_check(Vector2(greed_sim.players[2].pos).distance_to(home) < 1.0, "greed respawns next to your team chest")
+
 	# La llave del gnomo vuelve y trae los doblones que ha tocado.
 	var wrench_sim := _skill_sim("gnomo", "trol")
 	wrench_sim.players[1].pos = Vector2(200.0, 500.0)
