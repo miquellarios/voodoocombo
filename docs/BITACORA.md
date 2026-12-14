@@ -730,3 +730,28 @@ hacia donde va y deja tres siluetas de su color.
 
 **Habilidades en 3D (`tools/arte/proyectiles3d.py`):** bola de brasa, calavera con almas, llave, bomba y mina
 renderizadas en Blender (192 px por fotograma) en vez de los dibujos planos; el juego las dibuja al mismo tamaño.
+
+**Segunda tanda (14/12, tras probar la 0.20.0).** Miquel: "los muñecos en 2D o una mezcla, no me convence el
+movimiento; los otros modos van muy mal: bórralos de momento y que el único que haya funcione de manera óptima;
+mejores animaciones de habilidades y de los hechizos de los cofres; que al coger un hechizo no tape la pantalla".
+Eligió (preguntado) la **mezcla**.
+
+- **Muñecos por piezas (`tools/arte/personajes_piezas.py`, `core/puppet.gd`):** los muñecos 3D de
+  `personajes3d.py`, de 3/4 como en los menús (24°), renderizados pieza a pieza (pierna de atrás y de delante,
+  brazo de atrás y de delante, cuerpo y cabeza) a `assets/characters/piezas/`, con el pivote de cada pieza
+  (cadera, hombro, cuello, pies) en `piezas.json`. El juego los monta como un títere y los anima en código:
+  respirar, andar (pasos al ritmo de lo que avanzan, brazos opuestos, balanceo e inclinación), esquivar
+  (estirado, piernas abiertas, brazos atrás y siluetas), golpe (sacudida), lanzar (prepara, golpea con el brazo
+  del bastón o la llave y vuelve), morir (cae de lado y se desvanece) y bailar. Miran a la derecha o a la
+  izquierda y giran como una carta. Las hojas cenitales siguen en el repo por si acaso; los menús usan las de 3/4.
+- **Solo Voodoo Combo:** `GameConfig.MODES = ["voodoo"]`; Último en Pie y Codicia siguen en el código
+  (`MODES_GUARDADOS`) para recuperarlos. Con un modo, CONTRA BOTS / CREAR SALA van directos a la sala, sin
+  pantalla de elegir modo ni flechas en la sala.
+- **Aviso de hechizo nuevo:** pastilla pequeña (310×46) justo encima del hueco del hechizo, 1,8 s, en vez del panel
+  de 360×112 que tapaba la esquina izquierda de la arena.
+- **Hechizos:** al lanzarlos, anillo de su color e icono pequeño que sube por encima de la cabeza (antes una runa y
+  un icono grandes); la capa es un anillo fino que gira (antes una burbuja que tapaba al muñeco); la escarcha, una
+  onda fina que se abre (antes un dibujo grande con pinchos); hielo más transparente; botas con dos siluetas al
+  correr; el alfiler deja estela; destellos en la capa de luz al lanzar cualquiera.
+- Oclusión de obstáculos con los pies de verdad (a veces tapaban a un muñeco que estaba delante).
+

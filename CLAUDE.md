@@ -119,7 +119,7 @@ Qué trae cada fase:
 - Cada personaje tiene dos habilidades propias que se apuntan con el ratón. Los hechizos solo salen de los cofres.
 - El dash ya no golpea: es solo para moverse y esquivar.
 - Personajes en 3D renderizados a sprites con `tools/arte/personajes3d.py` (Blender por código, sin assets de terceros).
-- En partida se ven desde arriba y miran hacia donde van (`tools/arte/personajes3d_cenital.py`, fase 18b); en menús, de 3/4.
+- En partida (fase 20, elegido por Miquel: "mezcla"): los mismos muñecos 3D de 3/4, renderizados por piezas (`tools/arte/personajes_piezas.py`) y animados en código como un títere (`core/puppet.gd`); miran a izquierda o derecha. En menús, las hojas de 3/4. (Antes, fase 18b: vistos desde arriba con `personajes3d_cenital.py`.)
 
 **Trampas, partida y hechizos**
 - Las trampas quitan un corazón (fase 19; antes, un 15 % de los doblones).
@@ -137,6 +137,7 @@ Qué trae cada fase:
 - Se quita del todo. Miquel lo decidió sabiendo que era el requisito literal del enunciado.
 
 **Modos**
+- **De momento solo Voodoo Combo** (Miquel, 14/12/2026: "borra esos modos de momento; que el único que haya funcione de manera óptima"). Último en Pie y Codicia 2v2 siguen en el código (`GameConfig.MODES_GUARDADOS`) para recuperarlos más adelante.
 - Los modos nuevos son Último en Pie y Codicia 2v2.
 - Quedan como ideas para más adelante, sin hacer: Patata Vudú, Altar, Cazador 1v3 y Fútbol Vudú.
 
@@ -198,6 +199,8 @@ python3 instalar_fuentes.py            # copia las fuentes de assets/fonts a ~/.
 | `personajes3d.py` | Fase 17: personajes en 3D con Blender (`bpy`) y Cycles, renderizados a las mismas hojas de sprites |
 | `export_fase17.py` | Fase 17: iconos de habilidades, hechizos nuevos y proyectiles |
 | `personajes3d_cenital.py` y `recortar_cenital.py` | Fase 18b: muñecos de la partida vistos desde arriba, en 3 direcciones (ver `assets/characters/SPRITES.md`) |
+| `personajes_piezas.py` | Fase 20: muñecos por piezas para el títere de la partida (`assets/characters/piezas/`) |
+| `proyectiles3d.py` | Fase 20: bola de brasa, calavera, llave, bomba y mina en 3D (`assets/items/proyectiles.png`) |
 | `arenas3d.py` | Fase 19: las cuatro arenas en 3D con Blender (`fondo3d.png`, `objetos3d.png/json`; ver `assets/arenas/ARENAS.md`) |
 
 **Cómo se trabaja el arte**

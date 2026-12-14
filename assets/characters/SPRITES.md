@@ -143,3 +143,18 @@ func setup_look(character: String, color: String) -> void:
 | `trol` | Tusk | Trol del pantano |
 | `gnomo` | Sprocket | Gnomo inventor |
 | `nigro` | Hex | Nigromante |
+
+## Fase 20: muñecos por piezas (los de la partida)
+
+En partida ya no se usan las hojas cenitales: cada muñeco se dibuja como un títere con las piezas de
+`assets/characters/piezas/<personaje>_<color>.png` (de `tools/arte/personajes_piezas.py`). `piezas.json` guarda,
+por personaje y color, cada pieza (`leg_back`, `leg_front`, `arm_back`, `body`, `head`, `arm_front`, en ese orden
+de dibujo) con su rectángulo en la hoja (`region`), su esquina en el lienzo de 320 px (`corner`) y su pivote
+(`pivot`: cadera, hombro, cuello; el del cuerpo son los pies), y el punto de los pies (`feet`). `core/puppet.gd`
+calcula la pose (idle, walk, dash, hurt, cast, death, win) y la dibuja; `GameConfig.PUPPET_SCALE` es el tamaño.
+
+```bash
+/opt/bpyenv/bin/python tools/arte/personajes_piezas.py --samples 32            # los 16 (4 personajes × 4 colores)
+/opt/bpyenv/bin/python tools/arte/personajes_piezas.py --only mago --colors coral
+```
+
