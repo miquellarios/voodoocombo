@@ -325,8 +325,9 @@ func _update_player(index: int, delta: float) -> void:
 	if player.dash_left > 0.0:
 		player.dash_left = maxf(0.0, player.dash_left - delta)
 		motion = player.dash_dir * speed * GameConfig.DASH_MULTIPLIER * delta
+		player.vel = player.dash_dir * speed   # sale del dash andando, sin frenazo
 	else:
-		player.vel = direction * speed
+		player.vel = MoveRules.accelerate(player.vel, direction * speed, delta)
 		motion = player.vel * delta
 	var previous_position: Vector2 = player.pos
 	player.pos = _move_player(player.pos, motion)
@@ -456,11 +457,13 @@ func _update_bot(index: int, delta: float) -> void:
 	if mode == "greed": speed_scale *= TeamRules.speed(int(player.coins))
 	if float(player.slow_left) > 0.0: speed_scale *= float(player.slow_mult)
 	speed_scale *= _bot_speed_scale(index)
-	var movement: Vector2 = player.dash_dir
-	if player.dash_left <= 0.0:
-		movement = direction
-		player.vel = direction * GameConfig.PLAYER_SPEED * speed_scale
-	var motion := movement * GameConfig.PLAYER_SPEED * speed_scale * delta * (GameConfig.DASH_MULTIPLIER if player.dash_left > 0.0 else 1.0)
+	var motion: Vector2
+	if player.dash_left > 0.0:
+		player.vel = Vector2(player.dash_dir) * GameConfig.PLAYER_SPEED * speed_scale
+		motion = Vector2(player.dash_dir) * GameConfig.PLAYER_SPEED * speed_scale * delta * GameConfig.DASH_MULTIPLIER
+	else:
+		player.vel = MoveRules.accelerate(player.vel, direction * GameConfig.PLAYER_SPEED * speed_scale, delta)
+		motion = player.vel * delta
 	var previous_position: Vector2 = player.pos
 	player.pos = _move_player(player.pos, motion)
 	if player.dash_left > 0.0 and player.pos.distance_to(previous_position) + 0.1 < motion.length():

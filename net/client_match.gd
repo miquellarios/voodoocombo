@@ -19,6 +19,8 @@ var jitter_average_ms := 0.0
 var interpolation_delay := GameConfig.NET_INTERPOLATION_SECONDS
 var seq := 0
 var dash_left := 0.0
+var predicted_vel := Vector2.ZERO   # fase 20: la predicción también acelera y frena como la simulación
+var replay_vel := Vector2.ZERO
 var pending: Array[Dictionary] = []
 
 func setup(initial: Dictionary, id: int) -> void:
@@ -53,8 +55,10 @@ func receive(snapshot: Dictionary) -> void:
 	var ack := int(snapshot.get("ack", {}).get(peer_id, -1))
 	pending = pending.filter(func(input: Dictionary): return int(input.seq) > ack)
 	target = state.players[player_index].pos
+	replay_vel = state.players[player_index].get("vel", Vector2.ZERO)
 	for input: Dictionary in pending:
 		target = _move(target, input.move, float(input.dt), bool(input.dash))
+	predicted_vel = replay_vel
 	var error := predicted.distance_to(target)
 	if error > GameConfig.NET_CORRECT_SNAP:
 		predicted = target
@@ -70,7 +74,9 @@ func predict(move: Vector2, delta: float, dash: bool) -> void:
 	var player: Dictionary = state.players[player_index]
 	if dash and float(player.dash_cd) <= 0 and float(player.stun) <= 0: dash_left = GameConfig.DASH_DURATION
 	predicted_prev = predicted
+	replay_vel = predicted_vel
 	predicted = _move(predicted, move, delta, dash_left > 0)
+	predicted_vel = replay_vel
 	dash_left = maxf(0, dash_left - delta)
 	pending.append({"seq": seq, "move": move, "dt": delta, "dash": dash_left > 0})
 	if pending.size() > 120: pending.pop_front()
@@ -81,7 +87,9 @@ func _move(position: Vector2, move: Vector2, delta: float, dashing: bool) -> Vec
 	if float(player.get("dead_left", 0.0)) > 0.0: return position
 	if bool(player.get("ghost",false)):
 		return (position + move.limit_length() * delta * GameConfig.PLAYER_SPEED * GameConfig.SURVIVAL_GHOST_SPEED).clamp(Vector2.ZERO,GameConfig.ARENA_SIZE)
-	if float(player.stun) > 0 or float(player.rooted_left) > 0: move = Vector2.ZERO
+	if float(player.stun) > 0 or float(player.rooted_left) > 0:
+		move = Vector2.ZERO
+		replay_vel = Vector2.ZERO
 	var speed := GameConfig.PLAYER_SPEED
 	if state.mode == "greed": speed *= TeamRules.speed(int(player.coins))
 	if SpellRules.is_active(player, "boots"): speed *= 1.6
@@ -94,11 +102,16 @@ func _move(position: Vector2, move: Vector2, delta: float, dashing: bool) -> Vec
 			var radius: Array = hazard.get("radius", [1,1])
 			var relative := (position - Vector2(center[0],center[1])) / Vector2(maxf(1,radius[0]),maxf(1,radius[1]))
 			if relative.length_squared() <= 1: speed *= 0.6
+	var motion: Vector2
 	if dashing:
-		speed *= GameConfig.DASH_MULTIPLIER
 		if move.length() < 0.1: move = player.dash_dir
+		replay_vel = move.limit_length() * speed
+		motion = move.limit_length() * speed * GameConfig.DASH_MULTIPLIER * delta
+	else:
+		replay_vel = MoveRules.accelerate(replay_vel, move.limit_length() * speed, delta)
+		motion = replay_vel * delta
 	var feet := position + Vector2(0,GameConfig.PLAYER_FOOT_OFFSET)
-	var moved := ArenaPhysics.move_circle(feet, move.limit_length() * speed * delta, GameConfig.PLAYER_FOOT_RADIUS, state.player_hitbox_rects) - Vector2(0,GameConfig.PLAYER_FOOT_OFFSET)
+	var moved := ArenaPhysics.move_circle(feet, motion, GameConfig.PLAYER_FOOT_RADIUS, state.player_hitbox_rects) - Vector2(0,GameConfig.PLAYER_FOOT_OFFSET)
 	for hazard: Dictionary in state.arena.get("hazards", []):
 		if hazard.get("type") != "cinta": continue
 		var direction := Vector2(hazard.get("dir", [1.0, 0.0])[0], hazard.get("dir", [1.0, 0.0])[1]).normalized()
