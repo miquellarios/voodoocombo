@@ -4047,11 +4047,26 @@ func _update_camera(delta: float) -> void:
 		camera.limit_bottom = int(GameConfig.CAMERA_LIMITS.end.y)
 		camera.limit_smoothed = true
 		add_child(camera)
+	# Fase 24: cámara fija por defecto. Se ve toda la arena (sin zoom) y solo conserva el tirón corto de cámara.
+	var in_match := state in ["countdown", "playing", "match_end"] and not players.is_empty()
+	if Settings.camera_fixed and in_match:
+		if not camera.enabled:
+			camera.enabled = true
+			camera.make_current()
+			_set_camera_limits(false)
+			camera.zoom = Vector2.ONE
+			camera.position = Vector2(640, 360)
+			camera.reset_smoothing()
+		camera.position = Vector2(640, 360)
+		camera.zoom = camera.zoom.lerp(Vector2.ONE, clampf(delta * 10.0, 0.0, 1.0))
+		_update_camera_kick(delta)
+		return
 	var active := _camera_active() and not Settings.camera_fixed
 	if not active:
 		if camera.enabled:
 			camera.enabled = false
 			camera.zoom = Vector2.ONE
+			camera.offset = Vector2.ZERO
 		return
 	var target: Vector2 = OFFSET + Vector2(players[local_player].pos)
 	# Un poco por delante, hacia donde apuntas (como en los MOBA), para ver a quién disparas.
@@ -4060,17 +4075,34 @@ func _update_camera(delta: float) -> void:
 	if not camera.enabled:
 		camera.enabled = true
 		camera.make_current()
+		_set_camera_limits(true)
 		camera.zoom = Vector2.ONE * GameConfig.CAMERA_ZOOM
 		camera.position = target
 		camera.reset_smoothing()
 	camera.position = target
 	var zoom_goal := GameConfig.CAMERA_ZOOM * (1.08 if _time_scale() < 0.99 else 1.0)   # fase 23: se acerca un poco en la cámara lenta
 	camera.zoom = camera.zoom.lerp(Vector2.ONE * zoom_goal, clampf(delta * 6.0, 0.0, 1.0))
-	# Fase 22: tirón corto de cámara (dash, golpe, lanzar) que vuelve solo.
+	_update_camera_kick(delta)
+	if is_instance_valid(arrow_layer): arrow_layer.queue_redraw()
+
+## Fase 22: tirón corto de cámara (dash, golpe, lanzar) que vuelve solo.
+func _update_camera_kick(delta: float) -> void:
 	if Settings.reduce_motion: camera_kick = Vector2.ZERO
 	camera_kick = camera_kick.limit_length(GameConfig.CAMERA_KICK_MAX).lerp(Vector2.ZERO, 1.0 - exp(-delta * GameConfig.CAMERA_KICK_RETURN))
-	camera.offset = camera_kick
-	if is_instance_valid(arrow_layer): arrow_layer.queue_redraw()
+	var shake := Vector2.ZERO
+	if cam_shake_t < 1.0:
+		cam_shake_t = minf(1.0, cam_shake_t + delta / GameConfig.JUICE_SHAKE_SECONDS)
+		shake = Vector2(sin(cam_shake_t * 80.0), cos(cam_shake_t * 93.0)) * cam_shake_amount * (1.0 - cam_shake_t)
+	camera.offset = camera_kick + shake
+
+## Con la cámara que sigue, no sale de la arena; con la fija no hay límites (si no, el tirón no se movería).
+func _set_camera_limits(follow: bool) -> void:
+	var limits := GameConfig.CAMERA_LIMITS if follow else Rect2(-100000, -100000, 200000, 200000)
+	camera.limit_smoothed = follow
+	camera.limit_left = int(limits.position.x)
+	camera.limit_top = int(limits.position.y)
+	camera.limit_right = int(limits.end.x)
+	camera.limit_bottom = int(limits.end.y)
 
 ## Fase 21: de coordenadas del mundo dibujado (OFFSET + pos) a pantalla, para lo que se pinta encima (textos,
 ## chispas, flechas, la niebla de la zona) ahora que la cámara se mueve.
@@ -4096,7 +4128,15 @@ func _draw_offscreen_arrows() -> void:
 		if int(players[index].get("score", 0)) > 0 and index == _leader_index():
 			arrow_layer.draw_circle(base - direction * 10.0, 6.0, GameConfig.GOLD)
 
+var cam_shake_t := 1.0
+var cam_shake_amount := 0.0
+
 func _on_shake(amount: float) -> void:
+	# La cámara es hija de este nodo: si está activa, mover el nodo no se vería. Entonces tiembla la cámara.
+	if not Settings.reduce_motion and camera != null and camera.enabled:
+		cam_shake_amount = maxf(amount, cam_shake_amount * (1.0 - cam_shake_t))
+		cam_shake_t = 0.0
+		return
 	if not Settings.reduce_motion:
 		var tween := create_tween()
 		tween.tween_method(func(t: float): position = Vector2(sin(t * 80), cos(t * 93)) * amount * (1-t), 0.0, 1.0, GameConfig.JUICE_SHAKE_SECONDS)
@@ -4106,7 +4146,7 @@ func _camera_punch() -> void:
 	if Settings.reduce_motion: return
 	if camera != null and camera.enabled:
 		# Con la cámara que sigue, el "golpe de cámara" es un pequeño zoom que vuelve solo (en _update_camera).
-		camera.zoom = Vector2.ONE * GameConfig.CAMERA_ZOOM * GameConfig.JUICE_ZOOM
+		camera.zoom = Vector2.ONE * (1.0 if Settings.camera_fixed else GameConfig.CAMERA_ZOOM) * GameConfig.JUICE_ZOOM
 		return
 	scale = Vector2.ONE * GameConfig.JUICE_ZOOM
 	var tween := create_tween()
