@@ -83,7 +83,7 @@ def back_parts(ctx, kind, r, t, col):
 
 
 # ---------------------------------------------------------------- cara y piezas delanteras
-def face_front(ctx, kind, r, t, col, look, blink):
+def face_front(ctx, kind, r, t, col, look, blink, orbit=True):
     ow = r * 0.13
     ex1, ex2, ey = -r * 0.32, r * 0.3, -r * 0.55
     if kind == 'mago':
@@ -215,7 +215,7 @@ def face_front(ctx, kind, r, t, col, look, blink):
         ctx.restore()
         ctx.new_path(); ctx.arc(0, -r * 0.42, r * 0.71, math.radians(190), math.radians(350))
         ctx.set_line_width(r * 0.05); ctx.set_source_rgba(*OUT2); ctx.stroke()
-        for k in range(3):
+        for k in range(3 if orbit else 0):   # orbit=False: el juego las anima (fase 22)
             a = t * 1.8 + k * 2.09
             x, y = math.cos(a) * r * 1.25, -r * 0.4 + math.sin(a) * r * 0.45
             glow(ctx, x, y, r * 0.3, hexc('#B06BFF'), 0.75)
