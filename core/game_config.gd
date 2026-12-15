@@ -851,5 +851,6 @@ const ANNOUNCE_SECONDS := 1.7
 const ANNOUNCE_MULTI_WINDOW := 4.5        # dos bajas del mismo en este tiempo = DOBLE BAJA
 const ANNOUNCE_COMEBACK_DEFICIT := 10     # ir 10 puntos por detrás y pasar a primero = REMONTADA
 const ANNOUNCE_COMEBACK_MIN_ELAPSED := 25.0
+const ANNOUNCE_COMEBACK_RATIO := 0.5       # y además ir por detrás al menos la mitad de los puntos del líder; una vez por partida
 const BOT_HUNT_RADIUS := 240.0            # los de cuerpo a cuerpo persiguen a un rival a esta distancia
 const BOT_HUNT_HUMAN_COINS := 4           # a una persona solo la persiguen si lleva 4 doblones (8 en fácil y normal)

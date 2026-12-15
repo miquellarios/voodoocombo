@@ -843,7 +843,7 @@ Miquel: "quita lo del zoom… el juego lo noto muy verde, es la fase final". Eli
 - **Cámara fija por defecto** con toda la arena (`Settings.camera_fixed`, `CAMERA_VERSION` pasa a la fija a quien tenía la que sigue). El tirón y el temblor de cámara siguen (ahora el temblor mueve la cámara, no el nodo).
 - **Muñecos un 25 % más grandes** (`PUPPET_SCALE` 0,425). El panel de habilidades se ve 5 s.
 - **Bajas:** el muñeco revienta en algodón, alfileres y trozos de su tela, con física (`_spawn_stuffing`), y suena un golpe de tela. Al volver sale de un **portal** con rebote.
-- **Anunciador** (`_announce`): ¡PRIMERA SANGRE!, ¡DOBLE BAJA!, ¡TRIPLE BAJA!, ¡MASACRE! y ¡REMONTADA! (ir 10 puntos por detrás y pasar a primero), con cola y sonido propio. Sale de los eventos, así que vale también en el online.
+- **Anunciador** (`_announce`): ¡PRIMERA SANGRE!, ¡DOBLE BAJA!, ¡TRIPLE BAJA!, ¡MASACRE! y ¡REMONTADA! (una vez por partida: ir muy por detrás y pasar a primero), con cola y sonido propio. Sale de los eventos, así que vale también en el online.
 - **Últimos 10 s** (`FINAL_RUSH_*`): los doblones valen el doble (en `MatchSim`), el reloj late en rojo, borde rojo suave, latido cada segundo y música más rápida.
 - **Pasada de bugs:**
   - `tests/fase24/stress.gd` juega 12 partidas de bots con los 12 personajes en las 4 arenas y no da ningún problema.

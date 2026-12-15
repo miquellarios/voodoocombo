@@ -665,7 +665,9 @@ func _update_pickups() -> void:
 			value = Scoring.coin_value(player.combo, remaining <= GameConfig.FRENZY_SECONDS, SpellRules.is_active(player, "ring"))
 			if mode == "greed": value = TeamRules.coin_value(remaining <= GameConfig.FRENZY_SECONDS, SpellRules.is_active(player,"ring"))
 			if coin.has("value"): value = int(coin.value)
-			if mode == "voodoo" and remaining <= GameConfig.FINAL_RUSH_SECONDS: value *= GameConfig.FINAL_RUSH_COIN_MULT   # fase 24
+			# Fase 24: los últimos 10 s valen doble los doblones normales (no los que suelta quien muere, que ya
+			# llevan dentro todo lo que tenía: doblarlos daba saltos de +100 en un segundo).
+			elif mode == "voodoo" and remaining <= GameConfig.FINAL_RUSH_SECONDS: value *= GameConfig.FINAL_RUSH_COIN_MULT
 			player.coins += value
 			_refresh_score(i)
 			player.last_pickup = elapsed

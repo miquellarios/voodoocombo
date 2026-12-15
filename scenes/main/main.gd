@@ -4631,6 +4631,7 @@ func _reset_feel_state() -> void:
 	deficit_peak.clear()
 	announce_queue.clear()
 	first_blood_done = false
+	comeback_done = false
 	final_rush_shown = false
 	if is_instance_valid(announce_layer): announce_layer.queue_free()
 	announce_layer = null
@@ -4783,6 +4784,7 @@ var spawn_pop_at := {}
 var kill_times := {}
 var deficit_peak := {}
 var first_blood_done := false
+var comeback_done := false
 var final_rush_shown := false
 var announce_layer: CanvasLayer
 var announce_queue: Array[Dictionary] = []
@@ -4919,8 +4921,10 @@ func _track_comeback(leader: int) -> void:
 	# Solo si pasa a ir primero de verdad (sin empate) después de ir muy por detrás.
 	for index in players.size():
 		if index != leader and int(players[index].score) >= top: return
-	if int(deficit_peak.get(leader, 0)) >= GameConfig.ANNOUNCE_COMEBACK_DEFICIT and elapsed >= GameConfig.ANNOUNCE_COMEBACK_MIN_ELAPSED:
-		deficit_peak[leader] = 0
+	# Una sola remontada por partida, y solo si de verdad iba muy por detrás (antes salía casi en cada cambio de líder).
+	var needed := maxi(GameConfig.ANNOUNCE_COMEBACK_DEFICIT, int(ceil(top * GameConfig.ANNOUNCE_COMEBACK_RATIO)))
+	if not comeback_done and int(deficit_peak.get(leader, 0)) >= needed and elapsed >= GameConfig.ANNOUNCE_COMEBACK_MIN_ELAPSED:
+		comeback_done = true
 		_announce("ann_comeback", leader)
 
 func _announce(key: String, player_index: int, subtitle: String = "", subtitle_color: Color = Color.WHITE) -> void:
@@ -4945,7 +4949,7 @@ func _show_announce(entry: Dictionary) -> void:
 	var box := Control.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.size = Vector2(1280, 120)
-	box.position = Vector2(0, 168)
+	box.position = Vector2(0, 104)   # encima de "TE HAN ELIMINADO" sin pisarlo
 	box.pivot_offset = Vector2(640, 40)
 	announce_layer.add_child(box)
 	var title := Label.new()
