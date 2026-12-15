@@ -644,7 +644,7 @@ func _room_changed(value: Dictionary) -> void:
 			)
 		vote_view.update_state(local_vote.snapshot() if local else room.vote_state)
 	elif room.phase == "loading":
-		if local: local_match_requested.emit({"mode": room.mode, "arena_id": room.arena_id, "seed": local_vote.seed_value, "players": roster, "duration": room.duration})
+		if local: local_match_requested.emit({"mode": room.mode, "arena_id": room.arena_id, "seed": local_vote.seed_value, "players": roster, "duration": room.duration, "bot_level": str(room.get("bot_level", "normal"))})
 		else: online_match_requested.emit(room)
 	else: _build_room()
 
@@ -652,7 +652,8 @@ func _load_sheets() -> void:
 	for index in roster.size():
 		var color_index := int(roster[index].team) if room.get("mode") == "greed" else index
 		var key := "%s_%s" % [roster[index].character, ["coral", "azul", "lima", "hueso"][color_index]]
-		if not sheets.has(key): sheets[key] = load("res://assets/characters/" + key + ".png")
+		# Fase 23: los personajes nuevos solo existen como títere (piezas); la hoja de 3/4 es opcional.
+		if not sheets.has(key): sheets[key] = load("res://assets/characters/" + key + ".png") if ResourceLoader.exists("res://assets/characters/" + key + ".png") else null
 
 func _build_room() -> void:
 	_new_view()
@@ -701,6 +702,13 @@ func _build_room() -> void:
 	# Duración como una pastilla junto al modo (antes flotaba sobre el estandarte).
 	var duration := _solid_button(str(room.duration) + " s",Vector2(852,64),Vector2(112,46),func(): _action("duration",{"seconds":GameConfig.MATCH_DURATIONS[(GameConfig.MATCH_DURATIONS.find(int(room.duration))+1)%3]}), false)
 	duration.disabled = local_id != int(room.host) or room.mode == "survival"
+	# Fase 23: dificultad de los bots, solo en las partidas contra bots de este ordenador.
+	if local:
+		var level := str(room.get("bot_level", "normal"))
+		var next_level: String = GameConfig.BOT_LEVELS[(GameConfig.BOT_LEVELS.find(level) + 1) % GameConfig.BOT_LEVELS.size()]
+		var bots_button := _solid_button(I18n.t("bot_level_" + level), Vector2(852, 116), Vector2(112, 40), func(): _action("bot_level", {"level": next_level}), false)
+		bots_button.add_theme_font_size_override("font_size", 15)
+		bots_button.tooltip_text = I18n.t("bot_level_hint")
 	var order := _display_order()
 	for slot in GameConfig.ROOM_CAPACITY:
 		var center: Vector2 = GameConfig.LOBBY_PEDESTALS[slot]
@@ -1107,7 +1115,8 @@ func _draw() -> void:
 		var color_index := int(player.team) if room.get("mode") == "greed" else index
 		var key := "%s_%s" % [player.character, ["coral", "azul", "lima", "hueso"][color_index]]
 		var sheet: Texture2D = sheets.get(key)
-		if sheet == null: continue
+		var color_name: String = key.get_slice("_", key.get_slice_count("_") - 1)
+		if sheet == null and not Puppet.available(str(player.character), color_name): continue
 		var pose: Dictionary = social.get(int(player.peer_id), {})
 		var item := str(pose.get("item", ""))
 		var angle := 0.0

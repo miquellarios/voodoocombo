@@ -172,6 +172,10 @@ var puppet_trails := {}
 var hit_dir := {}
 var cast_dir := {}
 var camera_kick := Vector2.ZERO
+# Fase 23: reloj de las animaciones de los muñecos (se para en el parón de golpe y va lento en la cámara lenta).
+var puppet_clock := 0.0
+var practice_mode := false   # fase 23: campo de práctica desde la taquilla
+var slowmo_left := 0.0
 var fps_layer: CanvasLayer = null
 var taunt_pop_times := {}
 var match_sheets := {}
@@ -246,7 +250,8 @@ func _begin_online_match(room: Dictionary) -> void:
 func _load_match_sheet(key: String) -> Texture2D:
 	var path := "res://assets/characters/cenital/%s.png" % key
 	if ResourceLoader.exists(path): return load(path)
-	return load("res://assets/characters/%s.png" % key)
+	var sheet_path := "res://assets/characters/%s.png" % key
+	return load(sheet_path) if ResourceLoader.exists(sheet_path) else null
 
 ## Fase 19: si la arena tiene su versión en 3D (tools/arte/arenas3d.py), se usa esa, con la capa de obstáculos
 ## que se vuelve a pintar encima del muñeco que pasa por detrás.
@@ -297,7 +302,7 @@ func _load_match_art() -> void:
 	_load_arena_background()
 	for player in players:
 		var key := "%s_%s" % [player.character, player.sprite_color]
-		if not character_sheets.has(key): character_sheets[key] = load("res://assets/characters/%s.png" % key)
+		if not character_sheets.has(key): character_sheets[key] = load("res://assets/characters/%s.png" % key) if ResourceLoader.exists("res://assets/characters/%s.png" % key) else null
 		if not match_sheets.has(key): match_sheets[key] = _load_match_sheet(key)
 
 func _network_snapshot(snapshot: Dictionary) -> void:
@@ -480,6 +485,8 @@ func _notification(what: int) -> void:
 
 func _process(delta: float) -> void:
 	_update_camera(delta)
+	slowmo_left = maxf(0.0, slowmo_left - delta)
+	puppet_clock += delta * (0.0 if Fx.hitstop > 0.0 else _time_scale())
 	if state in ["loading", "countdown", "playing"]: _audit_match_node_growth(delta)
 	if state == "playing" and pickup_streak_value > 0:
 		pickup_streak_time = maxf(0.0, pickup_streak_time - delta)
@@ -563,7 +570,7 @@ func _process(delta: float) -> void:
 		_network_process(delta)
 		return
 	# El parón de golpe congela también la simulación; si no, al soltarlo todo daba un salto.
-	if Fx.hitstop <= 0.0: simulation_accumulator += minf(delta, 0.25)
+	if Fx.hitstop <= 0.0: simulation_accumulator += minf(delta, 0.25) * _time_scale()
 	while simulation_accumulator >= GameConfig.LOCAL_SIM_TICK and state == "playing":
 		var inputs: Array[Dictionary] = [{"move": Input.get_vector("move_left", "move_right", "move_up", "move_down"), "aim": aim_world, "dash": pending_dash, "spell": pending_spell, "skill1": pending_skill1, "skill2": pending_skill2}]
 		sim_prev_positions = _simulation_positions()
@@ -696,7 +703,7 @@ func _begin_match(arena_id: String = "", overrides: Dictionary = {}) -> void:
 	_load_arena_background()
 	for player in players:
 		var key := "%s_%s" % [player.character, player.sprite_color]
-		if not character_sheets.has(key): character_sheets[key] = load("res://assets/characters/%s.png" % key)
+		if not character_sheets.has(key): character_sheets[key] = load("res://assets/characters/%s.png" % key) if ResourceLoader.exists("res://assets/characters/%s.png" % key) else null
 		if not match_sheets.has(key): match_sheets[key] = _load_match_sheet(key)
 	floating.clear()
 	_build_loading()
@@ -768,7 +775,7 @@ func _handle_events(events: Array) -> void:
 				Fx.pop(I18n.t("steal"), _ws(players[int(event.attacker)].pos + OFFSET), GameConfig.EMBER)
 		if event.type == "player_hit" and int(event.dropped) >= GameConfig.JUICE_HEAVY_COINS and (int(event.victim) == local_player or int(event.attacker) == local_player): _camera_punch()
 		match str(event.type):
-			"skill_cast", "skill_hit", "skill_end", "skill_bounce", "blink", "blast", "pit_open", "mine_armed", "coin_grabbed", "zone_end", "hook_pull", "bite_jump", "bite_steal", "bats", "heal":
+			"skill_cast", "skill_hit", "skill_end", "skill_bounce", "blink", "blast", "pit_open", "mine_armed", "coin_grabbed", "zone_end", "hook_pull", "bite_jump", "bite_steal", "bats", "heal", "midgame_rain":
 				_skill_event(event)
 			"coin_spawned":
 				coin_spawn_fx[_coin_key(event.pos)] = -float(event.get("order", 0)) * GameConfig.COIN_SPAWN_STAGGER
@@ -853,6 +860,7 @@ func _handle_events(events: Array) -> void:
 					if not Settings.reduce_motion:
 						Fx.hitstop = GameConfig.KILL_HITSTOP
 						Fx.shake.emit(10.0)
+						slowmo_left = GameConfig.SLOWMO_KILL_SECONDS   # fase 23: tras el parón, un momento a cámara lenta
 					Fx.vibrate(1.0)
 				_show_kill_feed(killer, victim, int(event.get("coins", 0)))
 			"respawned":
@@ -1331,6 +1339,7 @@ func _layout_score_cards(order: Array[int]) -> void:
 			score_life_icons[player_index][stitch].position = Vector2(198.0 + stitch * GameConfig.SURVIVAL_HUD_STITCH_GAP, 5.0)
 
 func _build_menu() -> void:
+	practice_mode = false
 	Sfx.stop_music()
 	Net.stop_host_server()
 	if network_match: Net.leave_server()
@@ -1485,6 +1494,11 @@ func _build_locker(tab: String) -> void:
 	var edit := _button(preview_panel, "✎", Vector2(339, 438), func(): _build_nickname_dialog(true))
 	edit.position = GameConfig.LOCKER_EDIT_RECT.position
 	edit.size = GameConfig.LOCKER_EDIT_RECT.size
+	if tab == "character":
+		# Fase 23: probar el personaje (también los bloqueados) contra un muñeco de paja.
+		var try_button := _button(root, I18n.t("practice_try"), GameConfig.LOCKER_PRACTICE_RECT.position, _start_practice)
+		try_button.size = GameConfig.LOCKER_PRACTICE_RECT.size
+		try_button.add_theme_font_size_override("font_size", 18)
 	var previous_button := _button(preview_panel, "‹", GameConfig.LOCKER_PREVIEW_PREVIOUS_POSITION, func(): _cycle_character(-1))
 	previous_button.position = GameConfig.LOCKER_PREVIEW_PREVIOUS_POSITION
 	previous_button.size = GameConfig.LOCKER_PREVIEW_ARROW_SIZE
@@ -1835,6 +1849,21 @@ func _cycle_character(direction: int) -> void:
 	else:
 		_preview_locker_item("character", character_preview_id)
 
+func _start_practice() -> void:
+	var character := character_preview_id if GameConfig.CHARACTER_IDS.has(character_preview_id) else Profile.character
+	var dummy_character := "calabaza" if character != "calabaza" else "caballero"
+	var roster: Array[Dictionary] = [
+		{"name": Profile.nick if not Profile.nick.strip_edges().is_empty() else I18n.t("profile_name_empty"), "character": character, "is_bot": false},
+		{"name": I18n.t("practice_dummy"), "character": dummy_character, "is_bot": true, "dummy": true},
+	]
+	practice_mode = true
+	_begin_match("taller", {"players": roster, "practice": true, "duration": GameConfig.PRACTICE_SECONDS})
+	# El muñeco de paja, a tiro: un poco delante de ti.
+	if simulation != null and simulation.players.size() > 1:
+		simulation.players[0].pos = simulation._clear_point(GameConfig.ARENA_SIZE * 0.5, Vector2(GameConfig.ARENA_SIZE.x * 0.3, GameConfig.ARENA_SIZE.y * 0.5))
+		simulation.players[1].pos = simulation._clear_point(simulation.players[0].pos, Vector2(simulation.players[0].pos) + Vector2(240, 0))
+	_start_countdown()
+
 func _character_unlocked(character: String) -> bool:
 	return Profile.level() >= int(GameConfig.CHARACTER_UNLOCK_LEVELS.get(character, 99))
 
@@ -1973,6 +2002,9 @@ func _build_hud() -> void:
 	_clear_hud()
 	var root := _new_overlay()
 	if state == "menu": return
+	if practice_mode and state in ["playing", "countdown"]:
+		var practice_label := _label(root, I18n.t("practice_hint"), Vector2(0, 74), 18, GameConfig.BONE_TEXT, true)
+		practice_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if state in ["playing", "countdown"] and mode != "greed":
 		var fog_rect := ColorRect.new()
 		fog_rect.position = Vector2.ZERO
@@ -2283,6 +2315,13 @@ func _hud_label(root: Control, position: Vector2, label_size: Vector2, font_size
 
 func _finish_match(server_ranking: Array = [], server_awards: Dictionary = {}) -> void:
 	if state in ["match_end", "results"]: return
+	if practice_mode:
+		# Fase 23: la práctica no da experiencia ni enseña resultados: vuelve a la taquilla.
+		practice_mode = false
+		Sfx.stop_music()
+		_end_match_cleanup()
+		_build_characters()
+		return
 	if pickup_streak_value > 0: _finish_pickup_streak()
 	Sfx.stop_music()
 	results_ranking.assign(server_ranking if not server_ranking.is_empty() else MatchRanking.rank(players))
@@ -2337,6 +2376,33 @@ func _add_results_challenges(root: Control) -> void:
 	label.add_theme_color_override("font_outline_color", GameConfig.OUTLINE_COLOR)
 	label.text = text
 	root.add_child(label)
+
+## Fase 23: premios divertidos a la derecha del podio (más bajas, más doblones robados, más esquivas...).
+func _add_results_awards(root: Control) -> void:
+	var awards := MatchRanking.fun_awards(results_ranking, GameConfig.RESULTS_AWARD_MAX)
+	for index in awards.size():
+		var award: Dictionary = awards[index]
+		var card := Panel.new()
+		card.position = GameConfig.RESULTS_AWARD_POSITION + Vector2(0.0, index * (GameConfig.RESULTS_AWARD_SIZE.y + 10.0))
+		card.size = GameConfig.RESULTS_AWARD_SIZE
+		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color("1a1226", 0.92)
+		style.border_color = Color("5c496d")
+		style.set_border_width_all(2)
+		style.set_corner_radius_all(8)
+		card.add_theme_stylebox_override("panel", style)
+		root.add_child(card)
+		var title := _hud_label(card, Vector2(14, 6), Vector2(GameConfig.RESULTS_AWARD_SIZE.x - 28, 22), 15, HORIZONTAL_ALIGNMENT_LEFT)
+		title.text = I18n.t("award_" + str(award.key)).to_upper()
+		_set_label_color(title, GameConfig.EMBER)
+		var who := _hud_label(card, Vector2(14, 28), Vector2(GameConfig.RESULTS_AWARD_SIZE.x - 28, 26), 18, HORIZONTAL_ALIGNMENT_LEFT)
+		who.text = "%s · %s" % [str(award.name), I18n.t("award_value_" + str(award.key)) % int(award.value)]
+		who.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		var tween := card.create_tween()
+		card.modulate.a = 0.0
+		tween.tween_interval(0.6 + index * 0.25)
+		tween.tween_property(card, "modulate:a", 1.0, 0.25)
 
 func _show_results() -> void:
 	Fx.clear_text()
@@ -2463,6 +2529,7 @@ func _show_results() -> void:
 	progress.add_theme_stylebox_override("fill", xp_fill)
 	root.add_child(progress)
 	_add_results_challenges(root)
+	_add_results_awards(root)
 	var start_xp := Profile.xp - results_xp
 	var level_label := _hud_label(root, Vector2(440, 96), Vector2(400, 28), 17, HORIZONTAL_ALIGNMENT_CENTER)
 	level_label.text = "%s · %d/%d XP" % [I18n.t("unlock_level") % Profile.level(), posmod(Profile.xp, GameConfig.PROFILE_XP_PER_LEVEL), GameConfig.PROFILE_XP_PER_LEVEL]
@@ -3710,7 +3777,7 @@ func _draw_puppet_player(i: int, player: Dictionary, anim_name: String, facing: 
 		anim_time = since_cast
 	elif anim_name in ["dash", "cast"] or (anim_name == "walk" and speed_ratio < 0.15):
 		pose_name = "walk" if speed_ratio >= 0.15 else "idle"
-	var pose := Puppet.pose(pose_name, float(walk_cycles.get(i, 0.0)), speed_ratio, elapsed + i * 0.37, anim_time)
+	var pose := Puppet.pose(pose_name, float(walk_cycles.get(i, 0.0)), speed_ratio, puppet_clock + i * 0.37, anim_time)
 	# Inclinación suavizada: hacia donde corre, mucho al esquivar, y hacia donde le empujan al recibir.
 	var lean_target := 0.0
 	if not calm:
@@ -3997,7 +4064,8 @@ func _update_camera(delta: float) -> void:
 		camera.position = target
 		camera.reset_smoothing()
 	camera.position = target
-	camera.zoom = camera.zoom.lerp(Vector2.ONE * GameConfig.CAMERA_ZOOM, clampf(delta * 6.0, 0.0, 1.0))
+	var zoom_goal := GameConfig.CAMERA_ZOOM * (1.08 if _time_scale() < 0.99 else 1.0)   # fase 23: se acerca un poco en la cámara lenta
+	camera.zoom = camera.zoom.lerp(Vector2.ONE * zoom_goal, clampf(delta * 6.0, 0.0, 1.0))
 	# Fase 22: tirón corto de cámara (dash, golpe, lanzar) que vuelve solo.
 	if Settings.reduce_motion: camera_kick = Vector2.ZERO
 	camera_kick = camera_kick.limit_length(GameConfig.CAMERA_KICK_MAX).lerp(Vector2.ZERO, 1.0 - exp(-delta * GameConfig.CAMERA_KICK_RETURN))
@@ -4213,6 +4281,10 @@ func _skill_event(event: Dictionary) -> void:
 			skill_fx.append({"kind": "bats", "from": event.from, "to": event.to, "age": 0.0, "dur": 0.45})
 			_emit_dust(Vector2(event.from) + Vector2(0, 20), Vector2.ZERO, 8, 80.0)
 			_glow_burst(Vector2(event.to) + Vector2(0, -20), Color(0.7, 0.45, 1.0, 0.8), 8, 160.0, 7.0, 0.35)
+		"midgame_rain":
+			Sfx.play("coin_spawn", 0.8, 1.0)
+			if not Settings.reduce_motion: Fx.shake.emit(3.0)
+			_camera_punch()
 		"heal":
 			var healed := int(event.get("player", -1))
 			if healed >= 0 and healed < players.size():
@@ -4471,6 +4543,14 @@ func _draw_skill_fx() -> void:
 
 # Fase 23: lo que guarda cada muñeco con el tiempo de la partida se borra al empezar otra (el reloj vuelve a 0 y
 # los tiempos viejos daban valores enormes: un muñeco gigante al aterrizar de un dash de la partida anterior).
+## Fase 23: cámara lenta tras una baja tuya y en el último segundo y pico de la partida (solo contra bots o en
+## tu red local; en el online manda el servidor).
+func _time_scale() -> float:
+	if Settings.reduce_motion or network_match or state != "playing": return 1.0
+	if slowmo_left > 0.0: return GameConfig.SLOWMO_SCALE
+	if remaining > 0.0 and remaining < GameConfig.SLOWMO_FINAL_SECONDS and mode == "voodoo": return lerpf(GameConfig.SLOWMO_SCALE, 0.7, remaining / GameConfig.SLOWMO_FINAL_SECONDS)
+	return 1.0
+
 ## Tiempo desde que pasó algo (si es de otra partida, cuenta como hace mucho).
 func _since(times: Dictionary, index: int) -> float:
 	var value := elapsed - float(times.get(index, -10.0))

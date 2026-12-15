@@ -16,6 +16,10 @@ static func apply(room: Dictionary, sender: int, action: String, data: Dictionar
 		"duration":
 			if sender != int(room.host) or not int(data.get("seconds",0)) in GameConfig.MATCH_DURATIONS: return false
 			room.duration = int(data.seconds)
+		"bot_level":
+			# Fase 23: dificultad de los bots (fácil, normal o difícil).
+			if sender != int(room.host) or not str(data.get("level", "")) in GameConfig.BOT_LEVELS: return false
+			room.bot_level = str(data.level)
 		"mode":
 			if sender != int(room.host) or not data.get("mode") in ["voodoo", "survival", "greed"]: return false
 			room.mode = data.mode

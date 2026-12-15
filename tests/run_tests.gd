@@ -466,6 +466,17 @@ func _test_new_characters() -> void:
 	var fires := 0
 	for zone in fire.skill_zones: if String(zone.kind) == "fire": fires += 1
 	_check(fires >= 3, "fire trail leaves fire behind")
+	# Lluvia de doblones a mitad de partida (una sola vez) y muñeco de práctica quieto.
+	var rain := MatchSim.new()
+	rain.setup({"seed": 5, "mode": "voodoo", "arena_id": "cripta", "duration": 90, "players": [{"name": "A", "character": "mago", "is_bot": false}, {"name": "B", "character": "trol", "is_bot": true, "dummy": true}]})
+	var coins_before := rain.coins.size()
+	var dummy_start: Vector2 = rain.players[1].pos
+	var rain_events := 0
+	for _frame in int(46.0 * 30.0):
+		rain.step(1.0 / 30.0, idle)
+		for event in rain.pop_events(): if str(event.get("type", "")) == "midgame_rain": rain_events += 1
+	_check(rain_events == 1 and rain.coins.size() >= coins_before, "coin rain happens once at half time")
+	_check(Vector2(rain.players[1].pos).distance_to(dummy_start) < 5.0, "the practice dummy stays still")
 	print("fase 23: %d personajes, fuegos %d, gancho x=%.0f" % [GameConfig.CHARACTER_IDS.size(), fires, float(hook.players[1].pos.x)])
 
 func _test_skills() -> void:

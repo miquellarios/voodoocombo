@@ -433,6 +433,13 @@ func _init() -> void:
 		"skill_desc_trident": "Atraviesa a todos los que pille en línea.",
 		"skill_desc_firetrail": "Corres más 2 s dejando fuego que quema a los rivales.",
 		"locker_locked_hint": "Se desbloquea en el nivel %d",
+		"midgame_rain": "¡LLUEVEN DOBLONES!",
+		"award_kills": "Verdugo", "award_value_kills": "%d bajas", "award_stolen": "Manos largas", "award_value_stolen": "%d doblones robados",
+		"award_dodges": "Escurridizo", "award_value_dodges": "%d esquivas", "award_hits_dealt": "Puntería fina", "award_value_hits_dealt": "%d golpes",
+		"award_max_combo": "Rey del combo", "award_value_max_combo": "combo x%d", "award_deaths": "Saco de boxeo", "award_value_deaths": "%d veces al suelo",
+		"award_healed": "Medicucho", "award_value_healed": "%d corazones curados",
+		"practice_try": "PROBAR ▸", "practice_dummy": "Muñeco de paja", "practice_hint": "PRÁCTICA · Esc para salir",
+		"bot_level_easy": "BOTS: FÁCIL", "bot_level_normal": "BOTS: NORMAL", "bot_level_hard": "BOTS: DIFÍCIL", "bot_level_hint": "Dificultad de los bots",
 	}, true)
 	strings.ca.merge({
 		"character_bruja": "Escarcha", "character_pirata": "Garfio", "character_calabaza": "Calabazo", "character_rata": "Ratero",
@@ -461,6 +468,13 @@ func _init() -> void:
 		"skill_desc_trident": "Travessa tots els que agafi en línia.",
 		"skill_desc_firetrail": "Corres més 2 s deixant foc que crema els rivals.",
 		"locker_locked_hint": "Es desbloqueja al nivell %d",
+		"midgame_rain": "PLOUEN DOBLONS!",
+		"award_kills": "Botxí", "award_value_kills": "%d baixes", "award_stolen": "Mans llargues", "award_value_stolen": "%d doblons robats",
+		"award_dodges": "Escàpol", "award_value_dodges": "%d esquives", "award_hits_dealt": "Bona punteria", "award_value_hits_dealt": "%d cops",
+		"award_max_combo": "Rei del combo", "award_value_max_combo": "combo x%d", "award_deaths": "Sac de boxa", "award_value_deaths": "%d cops a terra",
+		"award_healed": "Metgessot", "award_value_healed": "%d cors curats",
+		"practice_try": "PROVAR ▸", "practice_dummy": "Ninot de palla", "practice_hint": "PRÀCTICA · Esc per sortir",
+		"bot_level_easy": "BOTS: FÀCIL", "bot_level_normal": "BOTS: NORMAL", "bot_level_hard": "BOTS: DIFÍCIL", "bot_level_hint": "Dificultat dels bots",
 	}, true)
 	strings.en.merge({
 		"character_bruja": "Escarcha", "character_pirata": "Garfio", "character_calabaza": "Calabazo", "character_rata": "Ratero",
@@ -489,6 +503,13 @@ func _init() -> void:
 		"skill_desc_trident": "Pierces through everyone in a line.",
 		"skill_desc_firetrail": "Run faster for 2 s leaving fire that burns rivals.",
 		"locker_locked_hint": "Unlocks at level %d",
+		"midgame_rain": "COIN RAIN!",
+		"award_kills": "Executioner", "award_value_kills": "%d takedowns", "award_stolen": "Sticky fingers", "award_value_stolen": "%d coins stolen",
+		"award_dodges": "Slippery", "award_value_dodges": "%d dodges", "award_hits_dealt": "Sharpshooter", "award_value_hits_dealt": "%d hits",
+		"award_max_combo": "Combo king", "award_value_max_combo": "combo x%d", "award_deaths": "Punching bag", "award_value_deaths": "%d knockdowns",
+		"award_healed": "Medic", "award_value_healed": "%d hearts healed",
+		"practice_try": "TRY ▸", "practice_dummy": "Straw dummy", "practice_hint": "PRACTICE · Esc to leave",
+		"bot_level_easy": "BOTS: EASY", "bot_level_normal": "BOTS: NORMAL", "bot_level_hard": "BOTS: HARD", "bot_level_hint": "Bot difficulty",
 	}, true)
 
 func t(key: String) -> String:

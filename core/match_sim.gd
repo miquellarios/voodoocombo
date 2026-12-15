@@ -30,6 +30,9 @@ var roll_time := 0.0
 var roll_player := -1
 var roll_result := ""
 var frenzy_notified := false
+var midgame_done := false      # fase 23: lluvia de doblones a mitad de partida
+var practice := false          # fase 23: campo de práctica (muñeco quieto, sin zona ni eventos)
+var bot_level := "normal"      # fase 23: easy, normal o hard
 var bots_dash_global_left := 0.0
 var events: Array[Dictionary] = []
 var current_inputs: Array[Dictionary] = []
@@ -76,6 +79,9 @@ func setup(config: Dictionary) -> void:
 	halfway_recorded = false
 	initial_duration = remaining
 	frenzy_notified = false
+	midgame_done = false
+	practice = bool(config.get("practice", false))
+	bot_level = str(config.get("bot_level", "normal")) if str(config.get("bot_level", "normal")) in GameConfig.BOT_LEVELS else "normal"
 	bots_dash_global_left = 0.0
 	roll_time = 0.0
 	roll_player = -1
@@ -93,6 +99,7 @@ func setup(config: Dictionary) -> void:
 		characters[i] = str(entry.get("character", characters[i]))
 		players.append({"name": names[i], "character": characters[i], "sprite_color": sprite_colors[i], "pos": arena.spawns[i], "vel": Vector2.ZERO, "color": GameConfig.COLORS[i], "shape": GameConfig.SHAPES[i], "coins": 0, "score": 0, "collected": 0, "combo": 0, "max_combo": 0, "last_pickup": -10.0, "dash_left": 0.0, "dash_cd": 0.0, "dash_dir": Vector2.RIGHT, "look_dir": Vector2.RIGHT, "stun": 0.0, "frozen_left": 0.0, "invuln": 0.0, "item": "", "item_time": 0.0, "stolen": 0, "dashes": 0, "sheep": 0, "hits": 0, "is_bot": i > 0, "dash_lock": 0.0, "recoil_left": 0.0, "recoil_dir": Vector2.ZERO, "bump_cd": 0.0, "rooted_left": 0.0, "hazard_cooldowns": {}, "bot_repath_left": 0.0, "bot_path": [], "bot_path_index": 0, "bot_goal": Vector2.ZERO, "bot_stuck_left": 0.0, "bot_stuck_position": arena.spawns[i], "bot_escape_left": 0.0, "bot_escape_direction": Vector2.ZERO, "bot_action_left": 0.5, "bot_dash_target": -1, "bot_recent_hit": 0.0, "bot_ignored_peer": -1, "zone_drain_left": GameConfig.ZONE_DRAIN_INTERVAL})
 		players[i].is_bot = bool(entry.get("is_bot", i > 0))
+		players[i]["dummy"] = bool(entry.get("dummy", false))
 		players[i]["peer_id"] = int(entry.get("peer_id", i + 1))
 		players[i]["cosmetics"] = entry.get("cosmetics", {}).duplicate(true)
 		players[i]["team"] = clampi(int(entry.get("team", i / 2)),0,1)
@@ -163,6 +170,9 @@ func step(delta: float, inputs: Array[Dictionary]) -> void:
 	bots_skill_global_left = maxf(0.0, bots_skill_global_left - delta)
 	elapsed += delta
 	remaining = maxf(0.0, remaining - delta)
+	if not midgame_done and not practice and mode == "voodoo" and initial_duration >= 60.0 and remaining <= GameConfig.MIDGAME_EVENT_REMAINING:
+		midgame_done = true
+		_midgame_rain()
 	if not frenzy_notified and mode in ["voodoo","greed"] and remaining <= GameConfig.FRENZY_SECONDS:
 		frenzy_notified = true
 		events.append({"type": "frenzy_started"})
@@ -202,6 +212,7 @@ func step(delta: float, inputs: Array[Dictionary]) -> void:
 		halfway_recorded = true
 		var order := _score_order()
 		if not order.is_empty(): players[order.back()]["last_at_half"] = true
+	_count_fun_stats(events.slice(event_start))
 	events.append_array(achievements.update(players, events.slice(event_start), elapsed))
 	for event: Dictionary in events.slice(event_start):
 		if event.type == "item_used": players[int(event.player)].spells_used += 1
@@ -369,6 +380,10 @@ func _update_bot(index: int, delta: float) -> void:
 	if player.stun > 0.0:
 		player.vel = Vector2.ZERO
 		return
+	# Fase 23: el muñeco de práctica se queda quieto (se le puede pegar, empujar y matar; vuelve como todos).
+	if bool(player.get("dummy", false)):
+		player.vel = Vector2.ZERO
+		return
 	# Fase 18b: el bot que va muy por delante de todas las personas se para a bailar un momento (se ve en la
 	# partida con unas notas). Así una persona nueva puede alcanzarlo sin que el bot parezca tonto.
 	if float(player.get("bot_taunt_left", 0.0)) > 0.0:
@@ -458,7 +473,7 @@ func _update_bot(index: int, delta: float) -> void:
 	var speed_scale := (0.6 if SpellRules.is_active(player, "sheep") else (1.6 if SpellRules.is_active(player, "boots") else 1.0)) * _terrain_speed(player.pos) * zone_speed
 	if mode == "greed": speed_scale *= TeamRules.speed(int(player.coins))
 	if float(player.slow_left) > 0.0: speed_scale *= float(player.slow_mult)
-	speed_scale *= _bot_speed_scale(index)
+	speed_scale *= _bot_speed_scale(index) * _bot_tuning("speed")
 	var motion: Vector2
 	if player.dash_left > 0.0:
 		player.vel = Vector2(player.dash_dir) * GameConfig.PLAYER_SPEED * speed_scale
@@ -1301,7 +1316,7 @@ func _bot_dodge(index: int, delta: float) -> void:
 		var offset: Vector2 = Vector2(player.pos) - Vector2(shot.pos)
 		if offset.length() > GameConfig.BOT_DODGE_DISTANCE or offset.normalized().dot(shot.dir) < 0.92: continue
 		player.bot_dodge_left = GameConfig.BOT_DODGE_THINK_SECONDS
-		if rng.randf() < GameConfig.BOT_DODGE_CHANCE:
+		if rng.randf() < minf(0.95, GameConfig.BOT_DODGE_CHANCE * _bot_tuning("dodge")):
 			var side := Vector2(shot.dir).orthogonal() * (1.0 if rng.randf() < 0.5 else -1.0)
 			_bot_dash(index, side)
 		return
@@ -1310,7 +1325,7 @@ func _bot_skills(index: int, delta: float) -> void:
 	var player := players[index]
 	player.bot_skill_left = float(player.bot_skill_left) - delta
 	if float(player.bot_skill_left) > 0.0 or bots_skill_global_left > 0.0: return
-	player.bot_skill_left = rng.randf_range(GameConfig.BOT_SKILL_MIN_SECONDS, GameConfig.BOT_SKILL_MAX_SECONDS)
+	player.bot_skill_left = rng.randf_range(GameConfig.BOT_SKILL_MIN_SECONDS, GameConfig.BOT_SKILL_MAX_SECONDS) * _bot_tuning("wait")
 	# Los primeros segundos los bots no disparan: el jugador tiene tiempo de situarse.
 	if elapsed < GameConfig.BOT_SKILL_GRACE_SECONDS: return
 	for slot in [1, 0]:
@@ -1340,7 +1355,7 @@ func _bot_skill_aim(index: int, skill: String) -> Variant:
 		if distance < best_distance:
 			best = target
 			best_distance = distance
-	var error := Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)) * GameConfig.BOT_AIM_ERROR
+	var error := Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)) * GameConfig.BOT_AIM_ERROR * _bot_tuning("aim")
 	# Fase 23: las de curarse y las que salen de uno mismo.
 	if skill == "shroom":
 		if int(player.get("hp", GameConfig.PLAYER_HEARTS)) < GameConfig.PLAYER_HEARTS and rng.randf() < 0.7: return origin + Vector2(player.look_dir) * 30.0
@@ -1364,7 +1379,7 @@ func _bot_skill_aim(index: int, skill: String) -> Variant:
 	var enemy: Dictionary = players[best]
 	# Contra personas, los bots fallan más y no disparan siempre que pueden (pegaban demasiado).
 	if not bool(enemy.get("is_bot", false)):
-		if skill != "roar" and rng.randf() > GameConfig.BOT_FIRE_CHANCE_VS_HUMAN: return null
+		if skill != "roar" and rng.randf() > minf(0.95, GameConfig.BOT_FIRE_CHANCE_VS_HUMAN * _bot_tuning("fire")): return null
 		error *= GameConfig.BOT_AIM_ERROR_VS_HUMAN_MULT
 	var enemy_pos: Vector2 = enemy.pos
 	var enemy_vel: Vector2 = enemy.get("vel", Vector2.ZERO)
@@ -1415,7 +1430,7 @@ func _bot_skill_aim(index: int, skill: String) -> Variant:
 
 
 func _update_safe_zone(delta: float) -> void:
-	if mode == "greed": return
+	if mode == "greed" or practice: return
 	if mode == "survival":
 		safe_zone_step = GameConfig.SURVIVAL_ZONE_STEPS if sudden_death else mini(GameConfig.SURVIVAL_ZONE_STEPS, int(elapsed / GameConfig.SURVIVAL_ZONE_SECONDS))
 		for index in players.size():
@@ -1955,6 +1970,32 @@ func _cast_instant_spell(index: int) -> void:
 	_tone(720.0, 0.2)
 
 # Lluvia de oro: caen unos cuantos doblones alrededor de quien la lanza (hay que recogerlos rápido).
+# Fase 23: a mitad de partida llueven doblones por toda la arena (dentro de la zona), para que no decaiga.
+func _midgame_rain() -> void:
+	events.append({"type": "midgame_rain"})
+	_pop(_message("midgame_rain"), Vector2(640, 150), GameConfig.GOLD)
+	for order in GameConfig.MIDGAME_RAIN_COINS:
+		var position := _random_position_in_safe_zone()
+		coins.append({"pos": position, "owner": -1, "lock": 0.0, "phase": rng.randf_range(0.0, TAU)})
+		events.append({"type": "coin_spawned", "pos": position, "order": order})
+
+# Fase 23: contadores para los premios divertidos del podio.
+func _count_fun_stats(step_events: Array) -> void:
+	for event: Dictionary in step_events:
+		match str(event.get("type", "")):
+			"near_miss":
+				var dodger := int(event.get("player", -1))
+				if dodger >= 0 and dodger < players.size(): players[dodger].dodges = int(players[dodger].get("dodges", 0)) + 1
+			"skill_hit":
+				var hitter := int(event.get("owner", -1))
+				if hitter >= 0 and hitter < players.size(): players[hitter].hits_dealt = int(players[hitter].get("hits_dealt", 0)) + 1
+			"heal":
+				var healer := int(event.get("player", -1))
+				if healer >= 0 and healer < players.size(): players[healer].healed = int(players[healer].get("healed", 0)) + 1
+
+func _bot_tuning(key: String) -> float:
+	return float(GameConfig.BOT_LEVEL_TUNING.get(bot_level, GameConfig.BOT_LEVEL_TUNING["normal"]).get(key, 1.0))
+
 func _gold_rain(index: int) -> void:
 	var center: Vector2 = players[index].pos
 	var start_angle := rng.randf_range(0.0, TAU)

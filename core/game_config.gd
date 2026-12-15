@@ -337,6 +337,8 @@ const LOCKER_CHARACTER_ICON_SIZE := Vector2(60, 60)
 const LOCKER_CHARACTER_STATUS_SIZE := Vector2(100, 22)
 const LOCKER_CHARACTER_SCROLL_SIZE := Vector2(748, 250)
 const LOCKER_CHARACTER_SKILLS_POSITION := Vector2(506.0, 396.0)
+const LOCKER_PRACTICE_RECT := Rect2(960, 624, 290, 50)   # fase 23: botón PROBAR
+const PRACTICE_SECONDS := 180
 const LOCKER_CARD_ICON_SIZE := Vector2(110, 108)
 const LOCKER_CARD_STATUS_SIZE := Vector2(154, 30)
 const LOCKER_SOCIAL_WHEEL_RECT := Rect2(510, 125, 360, 360)
@@ -389,6 +391,20 @@ const SCORE_CARD_LOCAL_WIDTH := 282.0
 # Fase 23: los 12 personajes (los 4 de siempre y 8 nuevos) y a qué nivel se desbloquean.
 const CHARACTER_IDS := ["mago", "trol", "gnomo", "nigro", "bruja", "pirata", "calabaza", "rata", "caballero", "seta", "vampiro", "diablo"]
 const CHARACTER_UNLOCK_LEVELS := {"mago": 1, "trol": 1, "gnomo": 1, "nigro": 1, "bruja": 2, "pirata": 2, "calabaza": 3, "rata": 3, "caballero": 4, "seta": 5, "vampiro": 6, "diablo": 7}
+
+# Fase 23: evento a mitad de partida, cámara lenta al final y en las bajas, y dificultad de los bots.
+const MIDGAME_EVENT_REMAINING := 45.0     # a los 45 s que quedan llueven doblones por la arena
+const MIDGAME_RAIN_COINS := 10
+const SLOWMO_SCALE := 0.35               # velocidad del juego en cámara lenta
+const SLOWMO_KILL_SECONDS := 0.45        # tras una baja tuya (la das o la recibes)
+const SLOWMO_FINAL_SECONDS := 1.2        # el último segundo y pico de la partida
+const BOT_LEVELS := ["easy", "normal", "hard"]
+# Por nivel: error de puntería, ganas de disparar a personas, espera entre habilidades, esquivar y velocidad.
+const BOT_LEVEL_TUNING := {
+	"easy": {"aim": 1.7, "fire": 0.55, "wait": 1.5, "dodge": 0.35, "speed": 0.9},
+	"normal": {"aim": 1.0, "fire": 1.0, "wait": 1.0, "dodge": 1.0, "speed": 1.0},
+	"hard": {"aim": 0.55, "fire": 1.45, "wait": 0.7, "dodge": 1.6, "speed": 1.05},
+}
 
 # Fase 22 (sensación: moverse, esquivar, lanzar y recibir).
 const FEEL_LEAN := 0.12               # inclinación al correr (radianes)
@@ -478,6 +494,9 @@ const RESULTS_EMOTE_SIZE := 64.0
 const RESULTS_EMOTE_BAR_Y := 640.0
 const RESULTS_PODIUM_TOPS := {1: Vector2(640.0, 413.0), 2: Vector2(420.0, 473.0), 3: Vector2(860.0, 513.0)}
 const RESULTS_BUTTON_FONT_SIZE := 20
+const RESULTS_AWARD_POSITION := Vector2(992.0, 196.0)   # fase 23: premios divertidos del podio
+const RESULTS_AWARD_SIZE := Vector2(268.0, 60.0)
+const RESULTS_AWARD_MAX := 4
 const RESULTS_CHARACTER_SIZE := Vector2(154.0, 176.0)   # fase 21: muñecos 2D algo más grandes en el podio
 const DASH_TRAIL_LIFETIME := 0.32
 const DASH_TRAIL_RADIUS := 7.0

@@ -109,7 +109,7 @@ func feedback(event: Dictionary, local_player: int) -> void:
 		elif int(event.attacker) == local_player: vibrate(0.5)
 
 func render_pop(text: String, position: Vector2, tint: Color) -> void:
-	var banner := text in [I18n.t("frenzy"), I18n.t("voodoo_combo"), I18n.t("zone_warning")]
+	var banner := text in [I18n.t("frenzy"), I18n.t("voodoo_combo"), I18n.t("zone_warning"), I18n.t("midgame_rain")]
 	if banner and banner_active:
 		if banner_queue.size() < GameConfig.FLOAT_BANNER_QUEUE_MAX:
 			banner_queue.append({"text":text,"position":position,"tint":tint})
