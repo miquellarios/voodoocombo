@@ -101,3 +101,9 @@ plana o pequeña: algo alto sin colisión engañaría (se podría atravesar). La
 /opt/bpyenv/bin/python tools/arte/arenas3d.py --only cripta,cienaga,taller,biblioteca --samples 24  # ~10 min cada una
 ```
 
+
+### Arenas más limpias (fase 21)
+
+Miquel pidió mapas más limpios. `tools/arte/arenas3d.py` tiene `CLEAN_FACTOR = 0.3`: deja el 30 % de las cosas
+sueltas por el suelo de juego (huesos, losas rotas, hierba, setas, engranajes, libros); lo de los muros se queda.
+Sin círculos de runas en la cripta ni en la biblioteca. Renderizado con `--samples 20`.

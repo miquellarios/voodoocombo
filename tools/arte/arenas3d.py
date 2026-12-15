@@ -35,6 +35,12 @@ S = math.sin(math.radians(ELEVATION))
 ARENA_W, ARENA_H, BORDER = 1200.0, 600.0, 40.0
 RES_X, RES_Y = 2560, 1360
 SAMPLES = 32
+CLEAN_FACTOR = 0.3  # fase 21: Miquel pidió mapas más limpios (menos huesos, escombros y cosas por el suelo)
+
+
+def CLEAN(count):
+    """Cuántas cosas sueltas se ponen por el suelo de juego (no las de los muros)."""
+    return max(1, round(count * CLEAN_FACTOR))
 
 
 # ---------------------------------------------------------------- utilidades
@@ -523,17 +529,16 @@ def build_cripta(data):
             # Luz de almas sobre el altar.
             light("luz_almas", "POINT", base + Vector((0, -0.4, 1.8)), 90.0, soul[:3], radius=0.3)
         obstacles.append((i, parts))
-    # Círculo de runas alrededor del altar (más tenue: que no compita con los muñecos).
-    deco += rune_circle(g(600, 300), 2.7, soul, 0.3)
+    # Fase 21 (mapas más limpios): sin círculo de runas alrededor del altar.
     # Charcos y losas rotas para que el suelo no sea una cuadrícula lisa.
     for wx, wy, rx, ry in ((150, 300, 0.7, 0.4), (1050, 280, 0.8, 0.45), (870, 540, 0.6, 0.35)):
         deco.append(puddle(g(wx, wy), rx, ry / S * 0.6, rng.uniform(-0.3, 0.3)))
-    for _ in range(14):
+    for _ in range(CLEAN(14)):
         tx, ty = rng.randrange(0, 30) * 40 + 20, rng.randrange(0, 15) * 40 + 20
         if abs(tx - 600) < 200 and abs(ty - 300) < 160: continue
         deco.append(broken_tile(g(tx, ty), (gw(36), gd(36)), stone_dark, rng))
     # Huesos y calaveras sueltos (lejos de los obstáculos).
-    for _ in range(34):
+    for _ in range(CLEAN(34)):
         wx, wy = rng.uniform(20, 1180), rng.uniform(20, 580)
         if any(abs(wx - (o["hitbox"][0] + o["hitbox"][2] / 2)) < 70 and abs(wy - (o["hitbox"][1] + o["hitbox"][3] / 2)) < 50 for o in data["obstacles"]):
             continue
@@ -717,7 +722,7 @@ def build_cienaga(data):
         deco.append(new_box("losa_camino", g(wx, wy), (rng.uniform(0.25, 0.4), rng.uniform(0.3, 0.5), 0.05), pebble, 0.04, rng.uniform(0, 3)))
     avoid = [(o["hitbox"][0] + o["hitbox"][2] / 2, o["hitbox"][1] + o["hitbox"][3] / 2, 50, 40) for o in data["obstacles"]]
     avoid += [(hz["center"][0], hz["center"][1], hz["radius"][0] + 10, hz["radius"][1] + 10) for hz in data["hazards"] if hz.get("type") == "lodo"]
-    deco += grass_tufts(rng, 140, grass, avoid)
+    deco += grass_tufts(rng, CLEAN(140), grass, avoid)
     # Juncos alrededor del lodo y matorrales junto a los muros.
     for hz in data["hazards"]:
         if hz.get("type") != "lodo": continue
@@ -740,7 +745,7 @@ def build_cienaga(data):
     # Setas que brillan y fuegos fatuos: la luz verde de la ciénaga.
     glow_cap = mat_emit("seta_brillo", wisp, 3.0)
     stem = mat_plain("seta_pie", hexcol("#d8d2c0"), 0.7)
-    for _ in range(18):
+    for _ in range(CLEAN(18)):
         wx, wy = rng.uniform(20, 1180), rng.uniform(20, 580)
         if any(abs(wx - ax) < aw and abs(wy - ay) < ah for ax, ay, aw, ah in avoid): continue
         p = g(wx, wy)
@@ -843,11 +848,11 @@ def build_taller(data):
         obstacles.append((i, parts))
     # Engranajes, tuercas y manchas de aceite por el suelo.
     oil = mat_plain("aceite", hexcol("#30241b"), 0.22)
-    for _ in range(5):
+    for _ in range(CLEAN(5)):
         wx, wy = rng.uniform(30, 1170), rng.uniform(30, 570)
         deco.append(puddle(g(wx, wy), rng.uniform(0.3, 0.7), rng.uniform(0.3, 0.6) / S * 0.6, rng.uniform(0, 3)))
         deco[-1].data.materials[0] = oil
-    for _ in range(22):
+    for _ in range(CLEAN(22)):
         wx, wy = rng.uniform(20, 1180), rng.uniform(20, 580)
         if abs(wx - 600) < 120 and abs(wy - 300) < 120: continue
         gear = new_cylinder("engranaje", g(wx, wy), rng.uniform(0.08, 0.18), 0.04, brass if rng.random() < 0.5 else metal, 10, 0.01)
@@ -900,7 +905,7 @@ def build_biblioteca(data):
     deco.append(new_box("alfombra", g(600, 300, 0.0), (gw(960), gd(90), 0.025), carpet, 0.005))
     for dy in (-45, 45):
         deco.append(new_box("alfombra_ribete", g(600, 300 + dy, 0.0), (gw(964), gd(5), 0.03), trim, 0.002))
-    deco += rune_circle(g(600, 300), 2.2, arcane, 0.35)
+    # Fase 21 (mapas más limpios): sin círculo de runas en el centro.
     for i, ob in enumerate(data["obstacles"]):
         x, y, w, h = ob["hitbox"]
         cx, cy = x + w / 2, y + h / 2
@@ -934,7 +939,7 @@ def build_biblioteca(data):
             light("luz_cristal", "POINT", base + Vector((0, -0.2, 1.3)), 45.0, crystal[:3], radius=0.15)
         obstacles.append((i, parts))
     # Pergaminos y libros tirados, velas en candelabros por los bordes.
-    for _ in range(26):
+    for _ in range(CLEAN(26)):
         wx, wy = rng.uniform(20, 1180), rng.uniform(20, 580)
         if abs(wy - 300) < 60 or any(abs(wx - (o["hitbox"][0] + o["hitbox"][2] / 2)) < 80 and abs(wy - (o["hitbox"][1] + o["hitbox"][3] / 2)) < 45 for o in data["obstacles"]): continue
         if rng.random() < 0.5:
