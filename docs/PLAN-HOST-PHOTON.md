@@ -4,6 +4,8 @@
 
 El jugador que crea una sala ejecuta `MatchSim` y decide el resultado. Photon Fusion conecta a los jugadores mediante Photon Cloud y proporciona salas y transporte. Se propone la topología **Client-Server / Client-Host**. Firebase queda reservado para funciones de cuenta o datos persistentes si se necesitan. No hace falta duplicar el registro de salas en Firebase.
 
+La configuración de invitados y perfiles de Firebase se documenta en `FIREBASE-INVITADOS.md`.
+
 ## Requisitos y límites
 
 - Photon documenta Fusion Godot 3 como una versión preliminar para Godot 4.6 o posterior. El proyecto declara Godot 4.7. Hay que comprobar la compatibilidad del binario concreto con las exportaciones Windows y web antes de migrar.

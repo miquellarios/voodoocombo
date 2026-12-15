@@ -2,6 +2,13 @@
 
 ## Registro de Codex
 
+### Firebase — configuración de invitados
+- Creado el proyecto `voodoocombo-aaaa17fc` y habilitado Authentication anónima. Firestore está en Madrid (`europe-southwest1`), edición Standard y nivel gratuito. No se activó facturación.
+- Añadidos `firebase.json`, `.firebaserc` y reglas para que cada invitado consulte y actualice únicamente su perfil. El esquema y el despliegue están descritos en `docs/FIREBASE-INVITADOS.md`.
+- El primer despliegue creó automáticamente una base en `nam5`. Se eliminó esa base recién creada, sin perfiles escritos, y se recreó en Madrid. Se comprobó la ubicación mediante Firebase CLI.
+- Firebase compiló y aceptó las reglas. Una prueba REST con un invitado temporal confirmó 404 para su documento aún inexistente, 403 para otro UID y 403 sin autenticación. Se eliminó el invitado de prueba.
+- Pendiente integrar la sesión y la sincronización en Godot. Los humanos deberán probar la persistencia tras reiniciar y el comportamiento sin conexión cuando se implemente esa integración.
+
 ### Fase 14b — cola de entrada y snapshots de un paquete
 - El servidor encola hasta seis entradas por jugador, aplica una por tick y dos cuando hay más de tres acumuladas; repite la última dirección hasta 0,25 s y el `ack` solo avanza cuando esa secuencia se aplica. Dash y hechizo conservan su intención fiable.
 - Los snapshots comprimen los campos visibles de jugadores, excluyen campos internos y refrescan doblones al cambiar o cada segundo. Ping usa el canal 3 no fiable; la interpolación se adapta entre 100 y 160 ms por jitter, la corrección usa 0,2/0,1 s y los dashes solo saltan por encima de 96 px. La predicción incluye cinta y lodo. El HUD señala pérdida de snapshots superior al 5 %.
