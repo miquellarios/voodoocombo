@@ -21,7 +21,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from personajes2d import OUTLINE, Pen, darker, ellipse, hexc, lighter, rounded_poly  # noqa: E402
 
 FRAME = 192
-ORDER = ["ember", "skull", "wrench", "bomb", "mine", "mine_armed"]
+ORDER = ["ember", "skull", "wrench", "bomb", "mine", "mine_armed",
+         # fase 23: personajes nuevos
+         "icicle", "hook", "crow", "trident", "barrel", "pumpkin", "pumpkin_armed", "shroom"]
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "items", "proyectiles.png")
 
 EMBER = hexc("#FF6A2B")
@@ -163,6 +165,103 @@ def mine(pen, ctx, armed=False):
     pen.dot(cx - 4, cy - 14, 4, (1, 1, 1), 0.8 if armed else 0.3)
 
 
+# ------------------------------------------------------------------ fase 23
+
+ICE = hexc("#9fe8ff")
+ICE_DK = hexc("#3f9fc8")
+IRON2 = hexc("#4a4f5a")
+WOOD = hexc("#9a6236")
+PUMPKIN = hexc("#ff8a2b")
+
+
+def icicle(pen, ctx):
+    cx, cy = 100, 96
+    pen.glow(cx, cy, 60, ICE, 0.35)
+    shard = lambda c: (c.move_to(cx + 70, cy), c.line_to(cx - 10, cy - 22), c.line_to(cx - 60, cy - 6), c.line_to(cx - 52, cy + 10), c.line_to(cx - 8, cy + 22), c.close_path())
+    pen.shape(shard, ICE, light_dir=(-4, 5))
+    ctx.save(); ctx.set_source_rgba(1, 1, 1, 0.8); ctx.set_line_width(4); ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    ctx.move_to(cx - 30, cy - 6); ctx.line_to(cx + 40, cy - 2); ctx.stroke(); ctx.restore()
+    for (x, y, r) in ((cx - 70, cy - 26, 7), (cx - 80, cy + 18, 5)):
+        star(ctx, x, y, r, (1, 1, 1))
+
+
+def hook(pen, ctx):
+    cx, cy = 96, 96
+    def curve(c):
+        c.move_to(cx - 40, cy - 8); c.line_to(cx + 20, cy - 8)
+        c.curve_to(cx + 64, cy - 8, cx + 64, cy + 48, cx + 26, cy + 44)
+        c.line_to(cx + 30, cy + 30); c.curve_to(cx + 48, cy + 30, cx + 48, cy + 8, cx + 20, cy + 8)
+        c.line_to(cx - 40, cy + 8); c.close_path()
+    pen.shape(curve, STEEL, light_dir=(-3, 4))
+    pen.shape(lambda c: (c.move_to(cx + 22, cy + 46), c.line_to(cx + 8, cy + 30), c.line_to(cx + 30, cy + 26), c.close_path()), STEEL, light_dir=(-2, 3))
+    for k in range(2):
+        pen.blob(cx - 52 - k * 22, cy, 12, 8, IRON2, light_dir=(-2, 3))
+        pen.blob(cx - 52 - k * 22, cy, 5, 3, darker(IRON2, 0.5), outline=False, shade=False)
+
+
+def crow(pen, ctx):
+    cx, cy = 96, 100
+    body = hexc("#2c2440")
+    pen.shape(lambda c: (c.move_to(cx - 30, cy - 4), c.curve_to(cx - 60, cy - 60, cx - 4, cy - 50, cx + 6, cy - 6), c.close_path()), lighter(body, 0.15), light_dir=(-2, 3))
+    pen.blob(cx, cy, 40, 20, body, light_dir=(-3, 4))
+    pen.shape(lambda c: (c.move_to(cx - 36, cy - 2), c.line_to(cx - 70, cy - 14), c.line_to(cx - 62, cy + 4), c.line_to(cx - 72, cy + 16), c.line_to(cx - 34, cy + 8), c.close_path()), body)
+    pen.blob(cx + 38, cy - 10, 16, 15, body, light_dir=(-2, 3))
+    pen.shape(lambda c: (c.move_to(cx + 50, cy - 14), c.line_to(cx + 72, cy - 6), c.line_to(cx + 50, cy - 2), c.close_path()), hexc("#ffb347"), light_dir=(-1, 2))
+    pen.dot(cx + 42, cy - 14, 4.5, hexc("#ff6a2b"))
+    pen.shape(lambda c: (c.move_to(cx - 20, cy + 2), c.curve_to(cx - 40, cy + 50, cx + 10, cy + 40, cx + 14, cy + 6), c.close_path()), darker(body, 0.8), light_dir=(-2, 3))
+
+
+def trident(pen, ctx):
+    cx, cy = 90, 96
+    red = hexc("#c23a30")
+    pen.line([(cx - 70, cy), (cx + 30, cy)], 9, IRON2)
+    pen.shape(lambda c: (c.move_to(cx + 20, cy - 28), c.line_to(cx + 28, cy - 28), c.line_to(cx + 28, cy + 28), c.line_to(cx + 20, cy + 28), c.close_path()), red)
+    for dy in (-24, 0, 24):
+        length = 52 if dy == 0 else 40
+        pen.shape(lambda c, dy=dy, length=length: (c.move_to(cx + 24, cy + dy - 5), c.line_to(cx + 24 + length, cy + dy), c.line_to(cx + 24, cy + dy + 5), c.close_path()), red, light_dir=(-1, 2))
+
+
+def barrel(pen, ctx):
+    cx, cy = 92, 108
+    def shape(c):
+        c.move_to(cx - 40, cy - 50); c.curve_to(cx - 56, cy - 10, cx - 56, cy + 10, cx - 40, cy + 50)
+        c.line_to(cx + 40, cy + 50); c.curve_to(cx + 56, cy + 10, cx + 56, cy - 10, cx + 40, cy - 50); c.close_path()
+    pen.shape(shape, WOOD, light_dir=(-6, 6))
+    for dy in (-30, 30):
+        pen.line([(cx - 50, cy + dy), (cx + 50, cy + dy)], 7, IRON2)
+    pen.line([(cx + 14, cy - 50), (cx + 26, cy - 70), (cx + 42, cy - 74)], 5, hexc("#c9b79a"))
+    pen.glow(cx + 44, cy - 76, 22, EMBER_HOT, 0.8)
+    star(ctx, cx + 44, cy - 76, 12, EMBER_HOT)
+    pen.blob(cx, cy, 14, 14, darker(WOOD, 0.6), outline=False, shade=False)
+    ctx.save(); ctx.set_source_rgb(*EMBER); ctx.set_line_width(3)
+    ctx.move_to(cx - 8, cy - 8); ctx.line_to(cx + 8, cy + 8); ctx.move_to(cx + 8, cy - 8); ctx.line_to(cx - 8, cy + 8); ctx.stroke(); ctx.restore()
+
+
+def pumpkin(pen, ctx, lit=False):
+    cx, cy = 96, 112
+    for (x, rx) in ((-26, 30), (26, 30), (0, 34)):
+        pen.blob(cx + x, cy, rx, 44, PUMPKIN, light_dir=(-4, 5))
+    pen.shape(lambda c: rounded_poly(c, [(cx - 6, cy - 60), (cx + 8, cy - 64), (cx + 10, cy - 40), (cx - 4, cy - 40)], 3), hexc("#4a7a2a"))
+    face = hexc("#ffe08a") if lit else hexc("#5a2a10")
+    if lit:
+        pen.glow(cx, cy, 70, EMBER_HOT, 0.5)
+    for x in (-22, 22):
+        pen.shape(lambda c, x=x: (c.move_to(cx + x - 12, cy - 4), c.line_to(cx + x, cy - 22), c.line_to(cx + x + 12, cy - 4), c.close_path()), face, outline=False, shade=False)
+    pen.shape(lambda c: (c.move_to(cx - 26, cy + 14), c.line_to(cx - 12, cy + 22), c.line_to(cx, cy + 14), c.line_to(cx + 12, cy + 22), c.line_to(cx + 26, cy + 14), c.line_to(cx + 20, cy + 30), c.line_to(cx - 20, cy + 30), c.close_path()), face, outline=False, shade=False)
+
+
+def shroom(pen, ctx):
+    cx, cy = 96, 110
+    pen.glow(cx, cy - 10, 70, hexc("#ff5a6a"), 0.25)
+    pen.shape(lambda c: rounded_poly(c, [(cx - 18, cy - 4), (cx + 18, cy - 4), (cx + 22, cy + 46), (cx - 22, cy + 46)], 10), hexc("#efe7da"), light_dir=(-4, 4))
+    pen.shape(lambda c: (c.move_to(cx - 64, cy + 4), c.curve_to(cx - 60, cy - 64, cx + 60, cy - 64, cx + 64, cy + 4), c.close_path()), hexc("#e0413f"), light_dir=(-5, 6))
+    for (x, y, r) in ((-30, -20, 9), (0, -38, 10), (30, -18, 8), (-8, -10, 6)):
+        pen.blob(cx + x, cy + y, r, r * 0.9, (1, 1, 1), outline=False, shade=False)
+    # corazón pequeño encima
+    heart = lambda c: (c.move_to(cx, cy - 58), c.curve_to(cx - 20, cy - 80, cx - 34, cy - 54, cx, cy - 34), c.curve_to(cx + 34, cy - 54, cx + 20, cy - 80, cx, cy - 58), c.close_path())
+    pen.shape(heart, hexc("#ff5a6a"), light_dir=(-2, 3))
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default=OUT)
@@ -173,7 +272,9 @@ def main():
     ctx.scale(scale, scale)
     pen = Pen(ctx)
     drawers = {"ember": ember, "skull": skull, "wrench": wrench, "bomb": bomb,
-               "mine": lambda p, c: mine(p, c, False), "mine_armed": lambda p, c: mine(p, c, True)}
+               "mine": lambda p, c: mine(p, c, False), "mine_armed": lambda p, c: mine(p, c, True),
+               "icicle": icicle, "hook": hook, "crow": crow, "trident": trident, "barrel": barrel,
+               "pumpkin": lambda p, c: pumpkin(p, c, False), "pumpkin_armed": lambda p, c: pumpkin(p, c, True), "shroom": shroom}
     for index, kind in enumerate(ORDER):
         ctx.save()
         ctx.translate(index * FRAME, 0)
