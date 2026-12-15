@@ -23,7 +23,7 @@ static func apply(room: Dictionary, sender: int, action: String, data: Dictionar
 			for player: Dictionary in room.players: player.ready = false
 		"cosmetics":
 			var character: String = str(data.get("character", ""))
-			if not character in ["mago", "trol", "gnomo", "nigro"]: return false
+			if not character in GameConfig.CHARACTER_IDS: return false
 			room.players[index].character = character
 			room.players[index].cosmetics = data.get("cosmetics", {}).duplicate(true)
 		"team":
@@ -50,8 +50,23 @@ static func roster(room: Dictionary) -> Array[Dictionary]:
 	var players: Array[Dictionary] = []
 	for player: Dictionary in room.players: players.append(player.duplicate(true))
 	var bot_names := ["Mordisquitos", "Conde Costura", "Dama del Pantano"]
+	# Fase 23: los bots cogen personajes distintos de los de la sala, variados (según el código de la sala y la
+	# partida, para que la sala y la partida enseñen los mismos).
+	var taken: Array = []
+	for player: Dictionary in players: taken.append(str(player.get("character", "")))
+	var pool: Array = []
+	for character in GameConfig.CHARACTER_IDS:
+		if not character in taken: pool.append(character)
+	var shuffle := RandomNumberGenerator.new()
+	shuffle.seed = hash(str(room.get("code", "")) + str(room.get("games", 0)))
+	for swap in range(pool.size() - 1, 0, -1):
+		var other := shuffle.randi_range(0, swap)
+		var keep: Variant = pool[swap]
+		pool[swap] = pool[other]
+		pool[other] = keep
 	for index in int(room.bots):
-		players.append({"peer_id": -index - 1, "name": bot_names[posmod(index, bot_names.size())], "character": ["mago", "trol", "gnomo", "nigro"][players.size()], "is_bot": true, "ready": true, "cosmetics": {}})
+		var bot_character: String = str(pool[index % pool.size()]) if not pool.is_empty() else "mago"
+		players.append({"peer_id": -index - 1, "name": bot_names[posmod(index, bot_names.size())], "character": bot_character, "is_bot": true, "ready": true, "cosmetics": {}})
 	var counts := [0,0]
 	for index in players.size():
 		var team := clampi(int(players[index].get("team",index / 2)),0,1)

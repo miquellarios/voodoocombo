@@ -213,6 +213,7 @@ static func draw(canvas: CanvasItem, character_id: String, color: String, feet: 
 		"leg_front": root * _about(_pivot(parts, "leg_front"), float(pose_data.leg_front)) * Transform2D(0.0, pose_data.leg_front_off),
 		"arm_back": body * _about(_pivot(parts, "arm_back"), float(pose_data.arm_back)),
 		"body": body,
+		"body_back": body,   # fase 23: colas y capas, detrás de todo, con el cuerpo
 		"head": body * _about(_pivot(parts, "head"), float(pose_data.head_rot)) * Transform2D(0.0, pose_data.head_off),
 		"head_back": body * _about(_pivot(parts, "head"), float(pose_data.head_rot) * 1.25) * Transform2D(0.0, pose_data.head_off * 1.2),
 		"arm_front": body * _about(_pivot(parts, "arm_front"), float(pose_data.arm_front)),

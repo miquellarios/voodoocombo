@@ -23,6 +23,7 @@ func _initialize() -> void:
 	_test_invite_codes()
 	_test_quick_match()
 	_test_skills()
+	_test_new_characters()
 	_test_corner_slide()
 	if failures == 0:
 		print("All VoodooCombo core tests passed")
@@ -341,6 +342,131 @@ func _skill_sim(character_a: String, character_b: String) -> MatchSim:
 	sim.players[0].pos = Vector2(200.0, 200.0)
 	sim.players[1].pos = Vector2(420.0, 200.0)
 	return sim
+
+# Fase 23: los 8 personajes nuevos y sus habilidades.
+func _test_new_characters() -> void:
+	var idle: Array[Dictionary] = [{}, {}]
+	for character in GameConfig.CHARACTER_IDS:
+		_check(SkillRules.kit(character).size() == 2 and SkillRules.KITS.has(character), "every character has two skills: " + character)
+		for skill in SkillRules.kit(character): _check(SkillRules.COOLDOWNS.has(skill), "every skill has a cooldown: " + skill)
+	# Carámbano: golpea y frena mucho.
+	var ice := _skill_sim("bruja", "trol")
+	ice.players[0].aim = Vector2(420.0, 200.0)
+	ice._use_skill(0, 0)
+	for _frame in 20: ice._update_skill_shots(1.0 / 30.0)
+	_check(int(ice.players[1].hp) == GameConfig.PLAYER_HEARTS - 1 and float(ice.players[1].slow_mult) <= SkillRules.ICICLE_SLOW + 0.01, "icicle hits and slows")
+	# Ventisca: frena al que está dentro y no quita corazones.
+	var storm := _skill_sim("bruja", "trol")
+	storm.players[0].aim = Vector2(380.0, 200.0)
+	storm.players[1].pos = Vector2(380.0, 200.0)
+	storm._use_skill(0, 1)
+	storm._update_skill_zones(0.1)
+	_check(float(storm.players[1].slow_mult) <= SkillRules.BLIZZARD_SLOW + 0.01 and int(storm.players[1].hp) == GameConfig.PLAYER_HEARTS, "blizzard slows without damage")
+	# Garfio: trae al rival hacia ti.
+	var hook := _skill_sim("pirata", "trol")
+	hook.players[0].aim = Vector2(420.0, 200.0)
+	hook._use_skill(0, 0)
+	for _frame in 12: hook._update_skill_shots(1.0 / 30.0)
+	for _frame in 10: hook.step(1.0 / 30.0, idle)
+	_check(int(hook.players[1].hp) == GameConfig.PLAYER_HEARTS - 1 and float(hook.players[1].pos.x) < 330.0, "hook hits and pulls the rival closer")
+	# Barril: explota al caer.
+	var barrel := _skill_sim("pirata", "trol")
+	barrel.players[0].aim = Vector2(420.0, 200.0)
+	barrel._use_skill(0, 1)
+	barrel._update_skill_zones(SkillRules.BARREL_FLIGHT_SECONDS + 0.01)
+	_check(int(barrel.players[1].hp) == GameConfig.PLAYER_HEARTS - 1, "barrel explodes on landing")
+	# Bandada: tres cuervos en abanico.
+	var crows := _skill_sim("calabaza", "trol")
+	crows.players[0].aim = Vector2(420.0, 200.0)
+	crows._use_skill(0, 0)
+	_check(crows.skill_shots.size() == SkillRules.CROWS_COUNT, "crows throws three shots")
+	# Calabaza: se arma y estalla al pisarla.
+	var pumpkin := _skill_sim("calabaza", "trol")
+	pumpkin.players[0].aim = Vector2(330.0, 200.0)
+	pumpkin.players[1].pos = Vector2(600.0, 200.0)
+	pumpkin._use_skill(0, 1)
+	pumpkin._update_skill_zones(SkillRules.PUMPKIN_ARM_SECONDS + 0.05)
+	pumpkin.players[1].pos = Vector2(330.0, 200.0)
+	pumpkin._update_skill_zones(0.02)
+	_check(int(pumpkin.players[1].hp) == GameConfig.PLAYER_HEARTS - 1 and float(pumpkin.players[1].slow_left) > 0.0, "pumpkin trap explodes and slows")
+	# Mordisco: roba doblones directamente.
+	var bite := _skill_sim("rata", "trol")
+	bite.players[1].pos = Vector2(330.0, 200.0)
+	bite.players[0].aim = Vector2(330.0, 200.0)
+	bite._use_skill(0, 0)
+	_check(int(bite.players[0].coins) == 10 + SkillRules.BITE_STEAL and int(bite.players[1].coins) == 10 - SkillRules.BITE_STEAL, "bite steals two coins")
+	# Humo: invisible y frena a los de dentro.
+	var smoke := _skill_sim("rata", "trol")
+	smoke.players[1].pos = Vector2(260.0, 200.0)
+	smoke._use_skill(0, 1)
+	smoke._update_skill_zones(0.1)
+	_check(float(smoke.players[0].invisible_left) > 0.0 and float(smoke.players[1].slow_left) > 0.0, "smoke makes you invisible and slows others")
+	# Estocada: golpe largo y estrecho.
+	var thrust := _skill_sim("caballero", "trol")
+	thrust.players[1].pos = Vector2(300.0, 200.0)
+	thrust.players[0].aim = Vector2(400.0, 200.0)
+	thrust._use_skill(0, 0)
+	_check(int(thrust.players[1].hp) == GameConfig.PLAYER_HEARTS - 1, "thrust hits in a line")
+	# Embestida: arrolla al primero que pilla.
+	var charge := _skill_sim("caballero", "trol")
+	charge.players[1].pos = Vector2(360.0, 200.0)
+	charge.players[0].aim = Vector2(420.0, 200.0)
+	charge._use_skill(0, 1)
+	for _frame in 14: charge.step(1.0 / 30.0, idle)
+	_check(int(charge.players[1].hp) == GameConfig.PLAYER_HEARTS - 1 and float(charge.players[0].charge_left) == 0.0, "charge runs over the first rival")
+	# Esporas: un corazón al que la cruza (una vez).
+	var spores := _skill_sim("seta", "trol")
+	spores.players[1].pos = Vector2(380.0, 200.0)
+	spores.players[0].aim = Vector2(380.0, 200.0)
+	spores._use_skill(0, 0)
+	for _frame in 30: spores._update_skill_zones(1.0 / 30.0)
+	_check(int(spores.players[1].hp) == GameConfig.PLAYER_HEARTS - 1, "spores take one heart only once")
+	# Seta: cura 1 corazón al que le falta.
+	var shroom := _skill_sim("seta", "trol")
+	shroom.players[0].hp = GameConfig.PLAYER_HEARTS - 1
+	shroom.players[0].aim = Vector2(200.0, 200.0)
+	shroom._use_skill(0, 1)
+	shroom._update_skill_zones(0.02)
+	_check(int(shroom.players[0].hp) == GameConfig.PLAYER_HEARTS, "mushroom heals one heart")
+	# Mordisco vampírico: si quita un corazón, te cura uno.
+	var fang := _skill_sim("vampiro", "trol")
+	fang.players[0].hp = GameConfig.PLAYER_HEARTS - 1
+	fang.players[1].pos = Vector2(260.0, 200.0)
+	fang.players[0].aim = Vector2(300.0, 200.0)
+	fang._use_skill(0, 0)
+	_check(int(fang.players[1].hp) == GameConfig.PLAYER_HEARTS - 1 and int(fang.players[0].hp) == GameConfig.PLAYER_HEARTS, "vampire bite heals on hit")
+	# Murciélagos: viaja y no le dan.
+	var bats := _skill_sim("vampiro", "trol")
+	bats.players[0].aim = Vector2(400.0, 300.0)
+	bats._use_skill(0, 1)
+	_check(Vector2(bats.players[0].pos).distance_to(Vector2(200.0, 200.0)) > 150.0 and float(bats.players[0].invuln) > 0.0, "bats travel and give invulnerability")
+	# Tridente: atraviesa a todos en línea.
+	var trident := MatchSim.new()
+	trident.setup({"seed": 77, "mode": "voodoo", "arena_id": "cripta", "players": [
+		{"name": "A", "character": "diablo", "is_bot": false}, {"name": "B", "character": "trol", "is_bot": false}, {"name": "C", "character": "gnomo", "is_bot": false}]})
+	trident.coins.clear()
+	trident.arena["hazards"] = []
+	trident.hazard_runtime.clear()
+	trident.player_hitbox_rects.clear()
+	for player in trident.players: player.invuln = 0.0
+	trident.players[0].pos = Vector2(200.0, 200.0)
+	trident.players[1].pos = Vector2(320.0, 200.0)
+	trident.players[2].pos = Vector2(440.0, 200.0)
+	trident.players[0].aim = Vector2(600.0, 200.0)
+	trident._use_skill(0, 0)
+	for _frame in 24: trident._update_skill_shots(1.0 / 30.0)
+	_check(int(trident.players[1].hp) == GameConfig.PLAYER_HEARTS - 1 and int(trident.players[2].hp) == GameConfig.PLAYER_HEARTS - 1, "trident pierces through everyone")
+	# Rastro de fuego: corre más y deja fuego que quema.
+	var fire := _skill_sim("diablo", "trol")
+	fire.players[1].pos = Vector2(300.0, 200.0)
+	fire._use_skill(0, 1)
+	_check(float(fire.players[0].slow_mult) > 1.0, "fire trail makes you faster")
+	var move_right: Array[Dictionary] = [{"move": Vector2.RIGHT}, {}]
+	for _frame in 20: fire.step(1.0 / 30.0, move_right)
+	var fires := 0
+	for zone in fire.skill_zones: if String(zone.kind) == "fire": fires += 1
+	_check(fires >= 3, "fire trail leaves fire behind")
+	print("fase 23: %d personajes, fuegos %d, gancho x=%.0f" % [GameConfig.CHARACTER_IDS.size(), fires, float(hook.players[1].pos.x)])
 
 func _test_skills() -> void:
 	# El dash ya no golpea: atravesar a un rival no le quita doblones a nadie.

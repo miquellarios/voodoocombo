@@ -3,9 +3,12 @@ extends Node2D
 const OFFSET := Vector2(40, 60)
 const ITEMS := ["magnet", "boots", "cloak", "pin", "frost", "sheep", "ring", "bomb", "gold_rain"]
 const SKILL_ICONS := preload("res://assets/ui/habilidades.png")
-const SKILL_ORDER := ["ember", "blink", "cleave", "roar", "wrench", "mine", "skull", "pit"]
+const SKILL_ORDER := ["ember", "blink", "cleave", "roar", "wrench", "mine", "skull", "pit",
+	"icicle", "blizzard", "hook", "barrel", "crows", "pumpkin", "bite", "smoke",
+	"thrust", "charge", "spores", "shroom", "fang", "bats", "trident", "firetrail"]   # fase 23 (tools/arte/export_fase23.py)
 const PROJECTILE_TEXTURE := preload("res://assets/items/proyectiles.png")
-const PROJECTILE_ORDER := ["ember", "skull", "wrench", "bomb", "mine", "mine_armed"]
+const PROJECTILE_ORDER := ["ember", "skull", "wrench", "bomb", "mine", "mine_armed",
+	"icicle", "hook", "crow", "trident", "barrel", "pumpkin", "pumpkin_armed", "shroom"]   # fase 23
 const SKILL_SLOT_SCRIPT := preload("res://ui/skill_slot.gd")
 const COIN_TEXTURE := preload("res://assets/items/doblon.png")
 const COIN_SHADOW_TEXTURE := preload("res://assets/items/doblon_sombra.png")
@@ -765,7 +768,7 @@ func _handle_events(events: Array) -> void:
 				Fx.pop(I18n.t("steal"), _ws(players[int(event.attacker)].pos + OFFSET), GameConfig.EMBER)
 		if event.type == "player_hit" and int(event.dropped) >= GameConfig.JUICE_HEAVY_COINS and (int(event.victim) == local_player or int(event.attacker) == local_player): _camera_punch()
 		match str(event.type):
-			"skill_cast", "skill_hit", "skill_end", "skill_bounce", "blink", "blast", "pit_open", "mine_armed", "coin_grabbed", "zone_end":
+			"skill_cast", "skill_hit", "skill_end", "skill_bounce", "blink", "blast", "pit_open", "mine_armed", "coin_grabbed", "zone_end", "hook_pull", "bite_jump", "bite_steal", "bats", "heal":
 				_skill_event(event)
 			"coin_spawned":
 				coin_spawn_fx[_coin_key(event.pos)] = -float(event.get("order", 0)) * GameConfig.COIN_SPAWN_STAGGER
@@ -913,6 +916,7 @@ func _build_loading() -> void:
 	for fx_list in [world_dust, world_stars, world_rings]: fx_list.clear()
 	coin_spawn_fx.clear()
 	dust_emit.clear()
+	_reset_feel_state()
 	loading_elapsed = 0.0
 	loading_tip_index = -1
 	_clear_hud()
@@ -1438,7 +1442,7 @@ func _build_locker(tab: String) -> void:
 		tab_button.add_theme_font_size_override("font_size", GameConfig.LOCKER_TAB_FONT_SIZE)
 		tab_button.add_theme_font_override("font", ThemeBuilder.title_font(GameConfig.LOCKER_TAB_FONT_SIZE, true))
 		if tab_ids[index] == tab: tab_button.add_theme_color_override("font_color", GameConfig.EMBER)
-	if not ["mago", "trol", "gnomo", "nigro"].has(Profile.character): Profile.character = "mago"
+	if not GameConfig.CHARACTER_IDS.has(Profile.character) or not _character_unlocked(Profile.character): Profile.character = "mago"
 	if tab == "character": character_preview_id = Profile.character
 	elif character_preview_id.is_empty(): character_preview_id = Profile.character
 	var preview_panel := Panel.new()
@@ -1493,7 +1497,7 @@ func _build_locker(tab: String) -> void:
 	if tab == "character":
 		var skills_box := Control.new()
 		skills_box.name = "LockerSkills"
-		skills_box.position = GameConfig.LOCKER_SKILLS_POSITION
+		skills_box.position = GameConfig.LOCKER_CHARACTER_SKILLS_POSITION
 		skills_box.size = GameConfig.LOCKER_SKILLS_SIZE
 		skills_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		root.add_child(skills_box)
@@ -1514,22 +1518,25 @@ func _build_cosmetic_tab(root: Control, tab: String) -> void:
 		ids = ["color", "oro", "escarcha", "almas"]
 		levels = GameConfig.TRAIL_UNLOCK_LEVELS
 	else:
-		ids = ["mago", "trol", "gnomo", "nigro"]
-		levels = {"mago": 1, "trol": 1, "gnomo": 1, "nigro": 1}
+		for character in GameConfig.CHARACTER_IDS: ids.append(character)
+		levels = GameConfig.CHARACTER_UNLOCK_LEVELS
 	var scroll := ScrollContainer.new()
 	scroll.position = GameConfig.LOCKER_SCROLL_RECT.position
 	scroll.size = GameConfig.LOCKER_SCROLL_RECT.size
 	root.add_child(scroll)
 	var grid := GridContainer.new()
-	grid.columns = GameConfig.LOCKER_GRID_COLUMNS
+	# Fase 23: 12 personajes en una rejilla de 6 × 2 con fichas pequeñas (las habilidades van debajo).
+	var compact := tab == "character"
+	grid.columns = GameConfig.LOCKER_CHARACTER_COLUMNS if compact else GameConfig.LOCKER_GRID_COLUMNS
 	grid.add_theme_constant_override("h_separation", GameConfig.LOCKER_GRID_GAP)
 	grid.add_theme_constant_override("v_separation", GameConfig.LOCKER_GRID_GAP)
+	if compact: scroll.size = GameConfig.LOCKER_CHARACTER_SCROLL_SIZE
 	scroll.add_child(grid)
 	var equipped: Array = Profile.cosmetics.get("emotes", [])
 	for index in range(ids.size()):
 		var item_id := ids[index]
 		var card := PanelContainer.new()
-		card.custom_minimum_size = GameConfig.LOCKER_CARD_SIZE
+		card.custom_minimum_size = GameConfig.LOCKER_CHARACTER_CARD_SIZE if compact else GameConfig.LOCKER_CARD_SIZE
 		card.focus_mode = Control.FOCUS_ALL
 		card.mouse_entered.connect(_preview_locker_item.bind(tab, item_id))
 		card.focus_entered.connect(_preview_locker_item.bind(tab, item_id))
@@ -1546,7 +1553,7 @@ func _build_cosmetic_tab(root: Control, tab: String) -> void:
 		content.add_theme_constant_override("separation", 3)
 		card.add_child(content)
 		var icon := TextureRect.new()
-		icon.custom_minimum_size = GameConfig.LOCKER_CARD_ICON_SIZE
+		icon.custom_minimum_size = GameConfig.LOCKER_CHARACTER_ICON_SIZE if compact else GameConfig.LOCKER_CARD_ICON_SIZE
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		if tab == "frame":
@@ -1569,7 +1576,8 @@ func _build_cosmetic_tab(root: Control, tab: String) -> void:
 			icon.custom_minimum_size = GameConfig.LOCKER_CARD_ICON_SIZE
 			icon.add_child(swatch)
 		content.add_child(icon)
-		var title := _hud_label(content, Vector2.ZERO, Vector2(158, 28), 17, HORIZONTAL_ALIGNMENT_CENTER)
+		var title := _hud_label(content, Vector2.ZERO, Vector2(104, 20) if compact else Vector2(158, 28), 14 if compact else 17, HORIZONTAL_ALIGNMENT_CENTER)
+		if compact: title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		if tab == "character": title.text = I18n.t("character_" + item_id)
 		elif tab == "trail": title.text = I18n.t("trail_" + item_id)
 		else: title.text = I18n.t("cosmetic_" + item_id)
@@ -1577,9 +1585,10 @@ func _build_cosmetic_tab(root: Control, tab: String) -> void:
 		var action_text := "✓ " + I18n.t("locker_equipped") if selected else ("🔒 " + (I18n.t("unlock_level") % int(levels.get(item_id, 1))) if not unlocked else I18n.t("locker_select"))
 		var pick := Button.new()
 		pick.text = action_text
-		pick.custom_minimum_size = GameConfig.LOCKER_CARD_STATUS_SIZE
+		pick.custom_minimum_size = GameConfig.LOCKER_CHARACTER_STATUS_SIZE if compact else GameConfig.LOCKER_CARD_STATUS_SIZE
 		pick.clip_text = true
-		pick.add_theme_font_size_override("font_size", 14)
+		pick.add_theme_font_size_override("font_size", 11 if compact else 14)
+		if compact and not unlocked: icon.modulate = Color(0.35, 0.3, 0.42)
 		pick.add_theme_font_override("font", ThemeBuilder.font("Oswald-Medium.woff2"))
 		pick.disabled = not unlocked and not selected
 		pick.pressed.connect(_select_locker_item.bind(tab, item_id))
@@ -1761,7 +1770,8 @@ func _preview_locker_item(tab: String, item_id: String) -> void:
 		character_preview_id = item_id
 		_update_character_preview()
 		if is_instance_valid(locker_name_label): locker_name_label.text = I18n.t("character_" + item_id)
-		if is_instance_valid(locker_role_label): locker_role_label.text = I18n.t("character_role_" + item_id)
+		if is_instance_valid(locker_role_label):
+			locker_role_label.text = I18n.t("character_role_" + item_id) if _character_unlocked(item_id) else "🔒 " + (I18n.t("locker_locked_hint") % int(GameConfig.CHARACTER_UNLOCK_LEVELS.get(item_id, 1)))
 		_update_locker_skills(item_id)
 	elif tab == "frame" and is_instance_valid(locker_frame_preview):
 		locker_frame_preview.texture = load("res://assets/ui/marco_%s.png" % ("hueso" if item_id == "calavera" else item_id))
@@ -1814,12 +1824,19 @@ func _save_nickname(value: String) -> void:
 		_build_menu()
 
 func _cycle_character(direction: int) -> void:
-	var keys := ["mago", "trol", "gnomo", "nigro"]
+	var keys: Array = GameConfig.CHARACTER_IDS
 	var index := keys.find(character_preview_id)
-	character_preview_id = keys[posmod(index + direction, keys.size())]
-	Profile.character = character_preview_id
-	Profile.save()
-	_build_characters()
+	character_preview_id = str(keys[posmod(index + direction, keys.size())])
+	# Fase 23: los bloqueados se pueden ver (muñeco y habilidades), pero no elegir.
+	if _character_unlocked(character_preview_id):
+		Profile.character = character_preview_id
+		Profile.save()
+		_build_characters()
+	else:
+		_preview_locker_item("character", character_preview_id)
+
+func _character_unlocked(character: String) -> bool:
+	return Profile.level() >= int(GameConfig.CHARACTER_UNLOCK_LEVELS.get(character, 99))
 
 func _update_character_preview() -> void:
 	if not is_instance_valid(character_preview): return
@@ -2608,6 +2625,7 @@ func _end_match_cleanup() -> void:
 	zone_edge_strength = 0.25
 	respawn_rings.clear()
 	heart_lost_at.clear()
+	_reset_feel_state()
 	players.clear()
 	coins.clear()
 	chests.clear()
@@ -2825,11 +2843,17 @@ func _draw() -> void:
 		if float(player.get("dead_left", 0.0)) > 0.0:
 			_draw_dead_marker(i, player)
 			continue
+		# Fase 23: en su nube de humo, la rata no se ve (ni nombre ni corazones); solo un leve temblor del aire.
+		var smoke_hidden := _smoke_hidden(i)
+		if smoke_hidden and i != local_player:
+			draw_arc(Vector2(player.pos) + Vector2(0, 10), 18.0 + sin(elapsed * 9.0) * 3.0, 0.0, TAU, 20, Color(1, 1, 1, 0.08), 2.0, true)
+			continue
 		var hearts_lift := GameConfig.HEART_ROW_HEIGHT if mode != "survival" else 0.0
 		if mode != "survival": heart_draws.append({"pos": Vector2(player.pos) + Vector2(0.0, _head_top(player) - GameConfig.HEART_ROW_GAP), "hp": int(player.get("hp", GameConfig.PLAYER_HEARTS)), "player": i})
 		# Fase 19: tras un golpe o al volver, el muñeco parpadea a medias (antes desaparecía del todo cada 90 ms y,
 		# como con corazones hay muchos golpes, los muñecos se veían a ratos invisibles).
 		var blink_alpha := 0.35 if player.invuln > 0.0 and floori(float(Time.get_ticks_msec()) / 90.0) % 2 == 0 else 1.0
+		if smoke_hidden: blink_alpha *= 0.45
 		var pos: Vector2 = player.pos
 		if SpellRules.is_active(player, "magnet"):
 			var angle := elapsed * GameConfig.SPELL_MAGNET_ORBIT_SPEED + float(i) * 1.7
@@ -3669,9 +3693,10 @@ func _draw_puppet_player(i: int, player: Dictionary, anim_name: String, facing: 
 			_emit_dust(pos + Vector2(0, 20), Vector2.LEFT, 3, 60.0)
 			_emit_dust(pos + Vector2(0, 20), Vector2.RIGHT, 3, 60.0)
 	dash_was[i] = dash_now
-	var since_hit := elapsed - float(heart_lost_at.get(i, -10.0))
-	var since_dash := elapsed - float(dash_start_at.get(i, -10.0))
-	var since_land := elapsed - float(dash_end_at.get(i, -10.0))
+	var since_hit := _since(heart_lost_at, i)
+	var since_dash := _since(dash_start_at, i)
+	var since_land := _since(dash_end_at, i)
+	if since_cast < 0.0: since_cast = 10.0
 	# Qué pose: golpe > dash > lanzar > andar o quieto.
 	var pose_name := anim_name
 	var anim_time := 0.0
@@ -4062,6 +4087,13 @@ func _skill_color(skill: String) -> Color:
 		"skull", "pit": return GameConfig.SOUL_COLOR
 		"wrench", "mine": return GameConfig.STEEL_COLOR
 		"cleave": return GameConfig.BONE_TEXT
+		# Fase 23.
+		"icicle", "blizzard": return GameConfig.FROST_COLOR
+		"hook", "thrust", "charge": return GameConfig.STEEL_COLOR
+		"barrel", "pumpkin", "trident", "fire", "firetrail": return GameConfig.EMBER
+		"crow", "crows", "bats", "smoke": return Color("b06bff")
+		"bite", "fang": return Color("ff5a6a")
+		"spores", "shroom": return Color("7dd35a")
 	return GameConfig.BONE_TEXT
 
 func _skill_icon(skill: String) -> AtlasTexture:
@@ -4083,7 +4115,9 @@ func _skill_event(event: Dictionary) -> void:
 			var skill := str(event.skill)
 			var origin: Vector2 = event.pos
 			var direction: Vector2 = event.get("dir", Vector2.RIGHT)
-			var sounds := {"ember": "fire", "skull": "hiss", "wrench": "throw", "cleave": "swing", "roar": "roar", "blink": "poof", "mine": "click", "pit": "hiss"}
+			var sounds := {"ember": "fire", "skull": "hiss", "wrench": "throw", "cleave": "swing", "roar": "roar", "blink": "poof", "mine": "click", "pit": "hiss",
+				"icicle": "throw", "blizzard": "hiss", "hook": "throw", "barrel": "throw", "crows": "whoosh", "pumpkin": "click", "bite": "swing", "smoke": "poof",
+				"thrust": "swing", "charge": "whoosh", "spores": "hiss", "shroom": "click", "fang": "swing", "bats": "poof", "trident": "throw", "firetrail": "fire"}
 			Sfx.play(str(sounds.get(skill, "throw")), randf_range(0.94, 1.06) * (0.7 if skill == "pit" else 1.0), volume)
 			Fx.squash[int(event.player)] = GameConfig.JUICE_SQUASH_SECONDS
 			cast_started_at[int(event.player)] = elapsed
@@ -4096,6 +4130,18 @@ func _skill_event(event: Dictionary) -> void:
 			if skill == "cleave": _glow_burst(origin + direction * 40.0, Color(1.0, 0.95, 0.85, 0.8), 12, 260.0, 6.0, 0.25)
 			if skill == "cleave":
 				skill_fx.append({"kind": "cleave", "pos": origin, "dir": direction, "age": 0.0, "dur": 0.3, "player": int(event.player)})
+			# Fase 23: efectos al lanzar de los personajes nuevos.
+			if skill in ["icicle", "hook", "crows", "trident"]:
+				_glow_burst(origin + direction * 26.0 + Vector2(0, -20), _skill_color(skill), 6, 140.0, 6.0, 0.25)
+			if skill == "thrust":
+				skill_fx.append({"kind": "thrust", "pos": origin, "dir": direction, "age": 0.0, "dur": 0.22, "player": int(event.player)})
+			if skill == "fang":
+				skill_fx.append({"kind": "fang", "pos": origin, "dir": direction, "age": 0.0, "dur": 0.26, "player": int(event.player)})
+			if skill == "smoke":
+				_emit_dust(origin + Vector2(0, 10), Vector2.ZERO, 14, 140.0)
+			if skill == "firetrail":
+				_glow_burst(origin + Vector2(0, -10), Color(1.0, 0.5, 0.15, 0.9), 14, 220.0, 8.0, 0.4)
+				if mine_event: Fx.shake.emit(1.5)
 			if skill == "roar":
 				skill_fx.append({"kind": "roar", "pos": origin, "age": 0.0, "dur": 0.55})
 				if mine_event: Fx.shake.emit(3.0)
@@ -4147,6 +4193,32 @@ func _skill_event(event: Dictionary) -> void:
 			Sfx.play("coin", 1.5, 0.35 if mine_event else 0.15)
 		"zone_end":
 			_emit_dust(Vector2(event.pos) + Vector2(0, 6), Vector2.ZERO, 5, 50.0)
+		# Fase 23.
+		"hook_pull":
+			Sfx.play("clang", 1.3, volume)
+			Fx.sparks(_ws(Vector2(event.pos) + OFFSET), GameConfig.STEEL_COLOR, 8)
+		"bite_jump":
+			skill_fx.append({"kind": "hop", "from": event.from, "to": event.to, "age": 0.0, "dur": 0.25, "color": Color("ff5a6a")})
+			_emit_dust(Vector2(event.to) + Vector2(0, 20), Vector2.ZERO, 6, 70.0)
+		"bite_steal":
+			var amount := int(event.get("amount", 0))
+			var thief := int(event.get("owner", -1))
+			if amount > 0 and thief >= 0 and thief < players.size():
+				Fx.pop("+%d" % amount, _ws(Vector2(players[thief].pos) + OFFSET + Vector2(0, -60)), GameConfig.GOLD)
+				for coin_index in amount: Fx.fly_coin(_ws(Vector2(event.pos) + OFFSET), _ws(Vector2(players[thief].pos) + OFFSET))
+				Sfx.play("coin", 1.4, volume)
+			Fx.squash[int(event.get("target", 0))] = GameConfig.JUICE_SQUASH_SECONDS * 1.6
+			_emit_stars(Vector2(event.pos) + Vector2(0, -18), 4, 0.8)
+		"bats":
+			skill_fx.append({"kind": "bats", "from": event.from, "to": event.to, "age": 0.0, "dur": 0.45})
+			_emit_dust(Vector2(event.from) + Vector2(0, 20), Vector2.ZERO, 8, 80.0)
+			_glow_burst(Vector2(event.to) + Vector2(0, -20), Color(0.7, 0.45, 1.0, 0.8), 8, 160.0, 7.0, 0.35)
+		"heal":
+			var healed := int(event.get("player", -1))
+			if healed >= 0 and healed < players.size():
+				_glow_burst(Vector2(players[healed].pos) + Vector2(0, -20), GameConfig.HEART_COLOR, 10, 160.0, 7.0, 0.5)
+				Fx.pop("+♥", _ws(Vector2(players[healed].pos) + OFFSET + Vector2(0, -64)), GameConfig.HEART_COLOR)
+				Sfx.play_tone(880.0, 0.08)
 
 func _update_skill_fx(delta: float) -> void:
 	for index in range(skill_fx.size() - 1, -1, -1):
@@ -4199,6 +4271,59 @@ func _draw_skill_zones() -> void:
 				draw_texture_rect(COIN_SHADOW_TEXTURE, Rect2(ground + Vector2(-14, 4), Vector2(28, 10)), false, Color(1, 1, 1, 0.6))
 				var height := sin(progress * PI) * GameConfig.BOMB_ARC_HEIGHT
 				_draw_projectile("bomb", ground - Vector2(0, height), progress * TAU * 1.5, 0.85)
+			# Fase 23: zonas de los personajes nuevos.
+			"barrel":
+				var target: Vector2 = zone.pos
+				var origin: Vector2 = zone.get("from", target)
+				var progress := 1.0 - clampf(float(zone.timer) / SkillRules.BARREL_FLIGHT_SECONDS, 0.0, 1.0)
+				draw_circle(target, SkillRules.BARREL_RADIUS, Color(owner_color, 0.06 + 0.12 * progress))
+				draw_arc(target, SkillRules.BARREL_RADIUS, 0.0, TAU, 48, Color(owner_color, 0.35 + 0.45 * progress), 2.5, true)
+				var ground := origin.lerp(target, progress)
+				draw_texture_rect(COIN_SHADOW_TEXTURE, Rect2(ground + Vector2(-16, 4), Vector2(32, 11)), false, Color(1, 1, 1, 0.6))
+				_draw_projectile("barrel", ground - Vector2(0, sin(progress * PI) * GameConfig.BOMB_ARC_HEIGHT), progress * TAU, 0.8)
+			"pumpkin":
+				var lit := str(zone.state) == "armed"
+				draw_arc(position + Vector2(0, 6), SkillRules.PUMPKIN_TRIGGER_RADIUS, 0.0, TAU, 32, Color(owner_color, 0.22 if lit else 0.1), 2.0, true)
+				if lit: _soft_glow(position + Vector2(0, -6), 20.0, GameConfig.EMBER, 0.5 + 0.3 * sin(elapsed * 6.0))
+				_draw_projectile("pumpkin_armed" if lit else "pumpkin", position + Vector2(0, -6), 0.0, 0.62)
+			"blizzard":
+				var life := clampf(float(zone.timer) / SkillRules.BLIZZARD_SECONDS, 0.0, 1.0)
+				var appear := clampf((SkillRules.BLIZZARD_SECONDS - float(zone.timer)) / 0.2, 0.0, 1.0)
+				var radius := SkillRules.BLIZZARD_RADIUS * lerpf(0.6, 1.0, appear)
+				draw_circle(position, radius, Color(GameConfig.FROST_COLOR, 0.14 * minf(1.0, life * 4.0)))
+				draw_arc(position, radius, 0.0, TAU, 48, Color(GameConfig.FROST_COLOR, 0.6 * minf(1.0, life * 4.0)), 3.0, true)
+				for flake in 14:
+					var angle := flake * 2.4 + elapsed * (1.6 + (flake % 3) * 0.4)
+					var dist := radius * fmod(0.25 + flake * 0.37 + elapsed * 0.3, 1.0)
+					draw_circle(position + Vector2.from_angle(angle) * dist, 2.5, Color(1, 1, 1, 0.8 * minf(1.0, life * 4.0)))
+			"smoke":
+				var life := clampf(float(zone.timer) / SkillRules.SMOKE_SECONDS, 0.0, 1.0)
+				var grow := clampf((SkillRules.SMOKE_SECONDS - float(zone.timer)) / 0.25, 0.0, 1.0)
+				for puff in 9:
+					var angle := puff * TAU / 9.0 + elapsed * 0.4
+					var spot := position + Vector2.from_angle(angle) * SkillRules.SMOKE_RADIUS * 0.55 * grow + Vector2(0, sin(elapsed * 2.0 + puff) * 4.0)
+					_outlined_circle(spot, SkillRules.SMOKE_RADIUS * 0.42 * grow, Color("8c7f96"), 0.8 * minf(1.0, life * 3.0))
+				_outlined_circle(position, SkillRules.SMOKE_RADIUS * 0.5 * grow, Color("a497ad"), 0.85 * minf(1.0, life * 3.0))
+			"spores":
+				var life := clampf(float(zone.timer) / SkillRules.SPORES_SECONDS, 0.0, 1.0)
+				var grow := clampf((SkillRules.SPORES_SECONDS - float(zone.timer)) / 0.25, 0.0, 1.0)
+				draw_circle(position, SkillRules.SPORES_RADIUS * grow, Color("7dd35a", 0.16 * minf(1.0, life * 3.0)))
+				for puff in 7:
+					var angle := puff * TAU / 7.0 - elapsed * 0.6
+					_outlined_circle(position + Vector2.from_angle(angle) * SkillRules.SPORES_RADIUS * 0.55 * grow, 16.0 * grow, Color("7dd35a"), 0.7 * minf(1.0, life * 3.0))
+				for dot in 10:
+					var angle := dot * 1.7 + elapsed * 0.9
+					draw_circle(position + Vector2.from_angle(angle) * SkillRules.SPORES_RADIUS * fmod(dot * 0.31 + elapsed * 0.4, 1.0), 2.5, Color("2e6a1e", 0.8 * life))
+			"fire":
+				var life := clampf(float(zone.timer) / SkillRules.FIRE_SECONDS, 0.0, 1.0)
+				var flick := 1.0 + sin(elapsed * 30.0 + float(zone.id)) * 0.15
+				_soft_glow(position, SkillRules.FIRE_RADIUS * 1.2, GameConfig.EMBER, life)
+				draw_circle(position, SkillRules.FIRE_RADIUS * 0.55 * flick * lerpf(0.5, 1.0, life), Color(1.0, 0.55, 0.15, 0.75 * life))
+				draw_circle(position + Vector2(0, -4), SkillRules.FIRE_RADIUS * 0.3 * flick * life, Color(1.0, 0.9, 0.5, 0.9 * life))
+			"shroom":
+				var bob := sin(elapsed * 3.0 + float(zone.id)) * 2.0
+				draw_arc(position + Vector2(0, 6), SkillRules.SHROOM_PICK_RADIUS, 0.0, TAU, 28, Color("ff5a6a", 0.25), 2.0, true)
+				_draw_projectile("shroom", position + Vector2(0, -10 + bob), 0.0, 0.55)
 
 func _draw_skill_shots() -> void:
 	var extrapolate := minf(shots_age, GameConfig.SHOT_EXTRAPOLATE_MAX)
@@ -4228,6 +4353,29 @@ func _draw_skill_shots() -> void:
 			"wrench":
 				_soft_glow(position, 26.0, GameConfig.STEEL_COLOR, 0.6)
 				_draw_projectile("wrench", position, elapsed * 16.0, GameConfig.SHOT_DRAW_SCALE.wrench)
+			# Fase 23: proyectiles de los personajes nuevos.
+			"icicle":
+				for trail in 3: draw_circle(position - direction * (10.0 + trail * 10.0), 5.0 - trail, Color(GameConfig.FROST_COLOR, 0.4 - trail * 0.1))
+				_soft_glow(position, 26.0, GameConfig.FROST_COLOR, 0.9)
+				_draw_projectile("icicle", position, direction.angle(), 0.95)
+			"hook":
+				var owner_index := int(shot.get("owner", -1))
+				if owner_index >= 0 and owner_index < players.size():
+					# La cadena del gancho, desde la mano del pirata.
+					var hand: Vector2 = Vector2(players[owner_index].pos) + Vector2(0, -16)
+					var links := int(hand.distance_to(position) / 14.0)
+					for link in links:
+						var at := hand.lerp(position, (link + 0.5) / maxf(1.0, links))
+						draw_circle(at, 3.5, GameConfig.OUTLINE_COLOR)
+						draw_circle(at, 2.0, GameConfig.STEEL_COLOR)
+				_draw_projectile("hook", position, direction.angle(), 0.9)
+			"crow":
+				var flap := sin(elapsed * 30.0 + float(shot.get("id", 0))) * 0.15
+				_draw_projectile("crow", position + Vector2(0, sin(elapsed * 14.0 + float(shot.get("id", 0))) * 3.0), direction.angle() + (PI if direction.x < 0.0 else 0.0) + flap, 0.75, direction.x < 0.0)
+			"trident":
+				for trail in 3: draw_circle(position - direction * (14.0 + trail * 10.0), 4.0, Color(GameConfig.EMBER, 0.35 - trail * 0.1))
+				_soft_glow(position, 22.0, GameConfig.EMBER, 0.6)
+				_draw_projectile("trident", position, direction.angle(), 0.95)
 
 func _draw_danger_lane(from: Vector2, direction: Vector2, length: float, color: Color) -> void:
 	if length <= 4.0: return
@@ -4242,6 +4390,9 @@ func _draw_skill_fx() -> void:
 	for effect in skill_fx:
 		var t := clampf(float(effect.age) / float(effect.dur), 0.0, 1.0)
 		var fade := 1.0 - t
+		if str(effect.kind) in ["thrust", "fang", "hop", "bats"]:
+			_draw_new_skill_fx(effect, t, fade)
+			continue
 		match str(effect.kind):
 			"cleave":
 				# Fase 21: tajo de dibujo animado (media luna con contorno y líneas de velocidad).
@@ -4317,6 +4468,73 @@ func _draw_skill_fx() -> void:
 					var base: Vector2 = Vector2(effect.pos) + Vector2.from_angle(angle) * pit_radius * 0.6
 					var rise := t * 70.0
 					_outlined_circle(base + Vector2(sin(t * 12.0 + soul) * 5.0, -rise), 6.0 * fade + 1.0, GameConfig.SOUL_COLOR, 0.85 * fade)
+
+# Fase 23: lo que guarda cada muñeco con el tiempo de la partida se borra al empezar otra (el reloj vuelve a 0 y
+# los tiempos viejos daban valores enormes: un muñeco gigante al aterrizar de un dash de la partida anterior).
+## Tiempo desde que pasó algo (si es de otra partida, cuenta como hace mucho).
+func _since(times: Dictionary, index: int) -> float:
+	var value := elapsed - float(times.get(index, -10.0))
+	return value if value >= 0.0 else 10.0
+
+func _reset_feel_state() -> void:
+	for state_dict in [feel_lean, feel_time, dash_was, dash_start_at, dash_end_at, puppet_trails, hit_dir, cast_dir, heart_lost_at, cast_started_at]:
+		state_dict.clear()
+	camera_kick = Vector2.ZERO
+
+# Fase 23: invisible mientras dura su humo (se deduce de la zona, así vale también en el online).
+func _smoke_hidden(index: int) -> bool:
+	for zone in skill_zones:
+		if str(zone.get("kind", "")) == "smoke" and int(zone.get("owner", -1)) == index and float(zone.get("timer", 0.0)) > SkillRules.SMOKE_SECONDS - SkillRules.SMOKE_INVISIBLE_SECONDS:
+			return true
+	return false
+
+# Fase 23: efectos de los personajes nuevos (se llama desde _draw_skill_fx).
+func _draw_new_skill_fx(effect: Dictionary, t: float, fade: float) -> void:
+	match str(effect.kind):
+		"thrust":
+			var player_index := int(effect.player)
+			var center: Vector2 = (players[player_index].pos if player_index < players.size() else Vector2(effect.pos)) + Vector2(0, -14)
+			var direction: Vector2 = effect.dir
+			var reach := SkillRules.range_of("thrust") * (1.0 - pow(1.0 - minf(1.0, t * 2.5), 3.0))
+			var tip := center + direction * reach
+			var side := direction.orthogonal()
+			var blade := PackedVector2Array([center + side * 9.0, tip, center - side * 9.0])
+			draw_polyline(PackedVector2Array([blade[0], blade[1], blade[2], blade[0]]), Color(GameConfig.OUTLINE_COLOR, 0.8 * fade), 6.0, true)
+			draw_colored_polygon(blade, Color(1, 1, 1, 0.9 * fade))
+			for line in 3:
+				var off := side * (line - 1) * 14.0
+				draw_line(center + off + direction * reach * 0.3, center + off + direction * reach * 0.9, Color(1, 1, 1, 0.5 * fade), 2.5, true)
+		"fang":
+			var player_index := int(effect.player)
+			var center: Vector2 = (players[player_index].pos if player_index < players.size() else Vector2(effect.pos)) + Vector2(0, -14)
+			var direction: Vector2 = effect.dir
+			var bite := center + direction * SkillRules.range_of("fang") * 0.7
+			var close := minf(1.0, t * 3.0)
+			for jaw in [-1.0, 1.0]:
+				var side_sign: float = jaw
+				var arc_center: Vector2 = bite + direction.orthogonal() * side_sign * lerpf(22.0, 6.0, close)
+				var start: float = direction.angle() + (PI * 0.5 if side_sign > 0.0 else -PI * 0.5)
+				draw_arc(arc_center, 18.0, start - 0.9, start + 0.9, 12, Color(GameConfig.OUTLINE_COLOR, 0.8 * fade), 7.0, true)
+				draw_arc(arc_center, 18.0, start - 0.9, start + 0.9, 12, Color(1, 1, 1, 0.9 * fade), 3.5, true)
+			if t > 0.3: _outlined_circle(bite, 10.0 * fade, Color("ff5a6a"), fade)
+		"hop":
+			var start: Vector2 = effect.from
+			var finish: Vector2 = effect.to
+			for dot in 7:
+				var u := float(dot) / 6.0
+				var at := start.lerp(finish, u) + Vector2(0, -sin(u * PI) * 36.0 - 16.0)
+				draw_circle(at, lerpf(2.0, 5.0, u) * fade, Color(effect.color, (0.3 + 0.6 * u) * fade))
+		"bats":
+			var start: Vector2 = effect.from
+			var finish: Vector2 = effect.to
+			for bat in 6:
+				var u := clampf(t * 1.4 - bat * 0.06, 0.0, 1.0)
+				var at := start.lerp(finish, u) + Vector2(sin(u * PI * 3.0 + bat) * 18.0, -24.0 - cos(bat * 1.3 + t * 9.0) * 10.0)
+				var wing := 8.0 + sin(elapsed * 40.0 + bat) * 4.0
+				var color := Color("5a3f80", fade)
+				draw_colored_polygon(PackedVector2Array([at, at + Vector2(-wing * 1.4, -wing * 0.6), at + Vector2(-wing * 0.6, wing * 0.2)]), color)
+				draw_colored_polygon(PackedVector2Array([at, at + Vector2(wing * 1.4, -wing * 0.6), at + Vector2(wing * 0.6, wing * 0.2)]), color)
+				draw_circle(at, 3.5, Color(GameConfig.OUTLINE_COLOR, fade))
 
 # Fase 21: piezas de dibujo con contorno oscuro, como los muñecos 2D.
 func _outlined_circle(center: Vector2, radius: float, color: Color, alpha: float) -> void:

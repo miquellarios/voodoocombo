@@ -187,6 +187,7 @@ func step(delta: float, inputs: Array[Dictionary]) -> void:
 		if bool(players[index].is_bot): _update_bot(index, delta)
 		else: _update_player(index, delta)
 	_update_pin_projectiles(delta)
+	_update_special_moves(delta)
 	_update_skill_shots(delta)
 	_update_skill_zones(delta)
 	_update_pending_sheep(delta)
@@ -316,6 +317,7 @@ func _update_player(index: int, delta: float) -> void:
 	if direction != Vector2.ZERO:
 		player.dash_dir = direction
 		if float(player.cast_left) <= 0.0: player.look_dir = direction
+	if float(player.get("charge_left", 0.0)) > 0.0: player.dash_dir = player.charge_dir
 	var zone_speed := GameConfig.ZONE_SPEED_MULTIPLIER if not ZoneRules.is_inside(player.pos, safe_zone_step) else 1.0
 	var speed := GameConfig.PLAYER_SPEED * (1.6 if SpellRules.is_active(player, "boots") else 1.0) * _terrain_speed(player.pos) * zone_speed
 	if mode == "greed": speed *= TeamRules.speed(int(player.coins))
@@ -710,6 +712,43 @@ func _use_skill(index: int, slot: int) -> void:
 		"pit":
 			skill_zones.append({"id": next_shot_id, "kind": "pit", "owner": index, "pos": _clear_point(origin, target), "timer": SkillRules.PIT_WARN_SECONDS, "state": "warn"})
 			next_shot_id += 1
+		# Fase 23: personajes nuevos.
+		"icicle", "hook", "trident": _spawn_shot(index, skill, direction, float(SkillRules.shot_spec(skill).speed))
+		"crows":
+			for crow in SkillRules.CROWS_COUNT:
+				var spread := (crow - (SkillRules.CROWS_COUNT - 1) * 0.5) * SkillRules.CROWS_SPREAD
+				_spawn_shot(index, "crow", direction.rotated(spread), float(SkillRules.shot_spec("crow").speed))
+		"blizzard": _add_zone(index, "blizzard", _clear_point(origin, target), SkillRules.BLIZZARD_SECONDS)
+		"barrel":
+			var barrel := _add_zone(index, "barrel", _clear_point(origin, target), SkillRules.BARREL_FLIGHT_SECONDS)
+			barrel["from"] = origin
+		"pumpkin": _place_trap(index, "pumpkin", target, SkillRules.PUMPKIN_MAX)
+		"spores": _add_zone(index, "spores", _clear_point(origin, target), SkillRules.SPORES_SECONDS)["hit"] = []
+		"shroom":
+			for zone_index in range(skill_zones.size() - 1, -1, -1):
+				if String(skill_zones[zone_index].kind) == "shroom" and int(skill_zones[zone_index].owner) == index:
+					events.append({"type": "zone_end", "kind": "shroom", "pos": skill_zones[zone_index].pos})
+					skill_zones.remove_at(zone_index)
+			_add_zone(index, "shroom", _clear_point(origin, target), SkillRules.SHROOM_SECONDS)
+		"smoke":
+			_add_zone(index, "smoke", origin, SkillRules.SMOKE_SECONDS)
+			player.invisible_left = SkillRules.SMOKE_INVISIBLE_SECONDS
+		"bite": _bite(index, target)
+		"thrust": _thrust(index, direction)
+		"charge":
+			player.charge_left = SkillRules.CHARGE_SECONDS
+			player.charge_dir = direction
+			player.dash_dir = direction
+			player.dash_left = SkillRules.CHARGE_SECONDS
+			events.append({"type": "dash_started", "player": index, "pos": origin, "dir": direction, "charge": true})
+		"fang": _fang(index, direction)
+		"bats": _bats(index, target)
+		"firetrail":
+			player.trail_left = SkillRules.FIRETRAIL_SECONDS
+			player.trail_last = origin
+			player.trail_hits = []
+			player.slow_left = SkillRules.FIRETRAIL_SECONDS
+			player.slow_mult = SkillRules.FIRETRAIL_SPEED
 
 func _spawn_shot(index: int, kind: String, direction: Vector2, speed: float) -> void:
 	var origin: Vector2 = Vector2(players[index].pos) + direction * SkillRules.SPAWN_OFFSET
@@ -780,7 +819,8 @@ func _update_skill_shots(delta: float) -> void:
 				continue
 			shot.dist = float(shot.dist) + step
 		shot.dir = direction
-		var radius := SkillRules.EMBER_RADIUS if kind == "ember" else (SkillRules.SKULL_RADIUS if kind == "skull" else SkillRules.WRENCH_RADIUS)
+		var spec := SkillRules.shot_spec(kind)
+		var radius := float(spec.radius)
 		var consumed := false
 		for target in players.size():
 			if not _is_enemy(owner, target): continue
@@ -796,13 +836,20 @@ func _update_skill_shots(delta: float) -> void:
 					(shot.near as Array).append(target)
 					if _dodging(target): events.append({"type": "near_miss", "player": target})
 				continue
-			var push: float = {"ember": SkillRules.EMBER_PUSH, "skull": SkillRules.SKULL_PUSH, "wrench": SkillRules.WRENCH_PUSH}.get(kind, 0.0)
+			var push := float(spec.push)
 			var landed := _skill_hit(target, owner, kind, direction, push)
 			(shot.hit as Array).append(target)
 			if landed and kind == "skull":
 				players[target].slow_left = SkillRules.SKULL_SLOW_SECONDS
 				players[target].slow_mult = SkillRules.SKULL_SLOW
-			if kind != "wrench":
+			if landed and kind == "icicle": _slow(target, SkillRules.ICICLE_SLOW, SkillRules.ICICLE_SLOW_SECONDS)
+			if landed and kind == "hook":
+				# El gancho trae al rival hacia el pirata.
+				var to_owner: Vector2 = Vector2(players[owner].pos) - Vector2(players[target].pos)
+				var pull := clampf(to_owner.length() - SkillRules.HOOK_KEEP, 0.0, SkillRules.HOOK_PULL_MAX)
+				if pull > 1.0: _knockback(target, to_owner.normalized(), pull)
+				events.append({"type": "hook_pull", "owner": owner, "target": target, "pos": players[target].pos})
+			if not bool(spec.get("pierce", false)):
 				consumed = true
 				break
 		if consumed:
@@ -818,6 +865,8 @@ func _update_skill_shots(delta: float) -> void:
 		elif kind in ["ember", "skull"]:
 			_ignite_barrels(finish)
 			if float(shot.dist) >= float(shot.max): _end_shot(shot_index, finish)
+		elif float(shot.dist) >= float(shot.max):
+			_end_shot(shot_index, finish)
 
 func _end_shot(shot_index: int, position: Vector2) -> void:
 	var shot: Dictionary = skill_shots[shot_index]
@@ -960,7 +1009,7 @@ func _update_skill_zones(delta: float) -> void:
 		var owner := int(zone.owner)
 		var kind := String(zone.kind)
 		var position: Vector2 = zone.pos
-		zone.timer = float(zone.timer) + (delta if kind == "mine" else -delta)
+		zone.timer = float(zone.timer) + (delta if kind in ["mine", "pumpkin"] else -delta)
 		match kind:
 			"mine":
 				if String(zone.state) == "arming" and float(zone.timer) >= SkillRules.MINE_ARM_SECONDS:
@@ -990,6 +1039,77 @@ func _update_skill_zones(delta: float) -> void:
 				if float(zone.timer) <= 0.0:
 					skill_zones.remove_at(zone_index)
 					_blast(owner, position, SkillRules.BOMB_RADIUS, "bomb", SkillRules.BOMB_PUSH)
+			# Fase 23: zonas de los personajes nuevos.
+			"barrel":
+				if float(zone.timer) <= 0.0:
+					skill_zones.remove_at(zone_index)
+					_blast(owner, position, SkillRules.BARREL_RADIUS, "barrel", SkillRules.BARREL_PUSH)
+			"pumpkin":
+				if String(zone.state) == "arming" and float(zone.timer) >= SkillRules.PUMPKIN_ARM_SECONDS:
+					zone.state = "armed"
+					events.append({"type": "mine_armed", "pos": position, "owner": owner, "kind": "pumpkin"})
+				if float(zone.timer) >= SkillRules.PUMPKIN_LIFETIME:
+					events.append({"type": "zone_end", "kind": kind, "pos": position})
+					skill_zones.remove_at(zone_index)
+					continue
+				if String(zone.state) != "armed": continue
+				var stepped := false
+				for target in players.size():
+					if _is_enemy(owner, target) and not _dodging(target) and Vector2(players[target].pos).distance_to(position) <= SkillRules.PUMPKIN_TRIGGER_RADIUS:
+						stepped = true
+						break
+				if not stepped: continue
+				skill_zones.remove_at(zone_index)
+				_blast(owner, position, SkillRules.PUMPKIN_BLAST_RADIUS, "pumpkin", SkillRules.PUMPKIN_PUSH)
+				for target in players.size():
+					if _is_enemy(owner, target) and Vector2(players[target].pos).distance_to(position) <= SkillRules.PUMPKIN_BLAST_RADIUS + GameConfig.PLAYER_RADIUS:
+						_slow(target, SkillRules.PUMPKIN_SLOW, SkillRules.PUMPKIN_SLOW_SECONDS)
+			"blizzard", "smoke":
+				if float(zone.timer) <= 0.0:
+					events.append({"type": "zone_end", "kind": kind, "pos": position})
+					skill_zones.remove_at(zone_index)
+					continue
+				var zone_radius := SkillRules.BLIZZARD_RADIUS if kind == "blizzard" else SkillRules.SMOKE_RADIUS
+				var zone_slow := SkillRules.BLIZZARD_SLOW if kind == "blizzard" else SkillRules.SMOKE_SLOW
+				for target in players.size():
+					if _is_enemy(owner, target) and Vector2(players[target].pos).distance_to(position) <= zone_radius + GameConfig.PLAYER_RADIUS * 0.5:
+						_slow(target, zone_slow, 0.25)
+			"spores":
+				if float(zone.timer) <= 0.0:
+					events.append({"type": "zone_end", "kind": kind, "pos": position})
+					skill_zones.remove_at(zone_index)
+					continue
+				for target in players.size():
+					if not _is_enemy(owner, target) or _dodging(target) or int(target) in (zone.hit as Array): continue
+					var offset: Vector2 = Vector2(players[target].pos) - position
+					if offset.length() > SkillRules.SPORES_RADIUS + GameConfig.PLAYER_RADIUS * 0.5: continue
+					_slow(target, SkillRules.SPORES_SLOW, 0.4)
+					if _skill_hit(target, owner, "spores", offset.normalized() if offset.length() > 1.0 else Vector2.UP, 0.0): (zone.hit as Array).append(target)
+			"fire":
+				if float(zone.timer) <= 0.0:
+					skill_zones.remove_at(zone_index)
+					continue
+				if owner < 0 or owner >= players.size(): continue
+				var burned: Array = players[owner].get("trail_hits", [])
+				for target in players.size():
+					if not _is_enemy(owner, target) or _dodging(target) or int(target) in burned: continue
+					if Vector2(players[target].pos).distance_to(position) > SkillRules.FIRE_RADIUS + GameConfig.PLAYER_RADIUS * 0.5: continue
+					if _skill_hit(target, owner, "fire", Vector2.ZERO, 0.0): burned.append(target)
+				players[owner].trail_hits = burned
+			"shroom":
+				if float(zone.timer) <= 0.0:
+					events.append({"type": "zone_end", "kind": kind, "pos": position})
+					skill_zones.remove_at(zone_index)
+					continue
+				# Cualquiera que la pise y le falte un corazón se cura (también los rivales: ojo dónde la plantas).
+				for picker in players.size():
+					var someone: Dictionary = players[picker]
+					if bool(someone.get("ghost", false)) or bool(someone.get("disconnected", false)): continue
+					if int(someone.get("hp", GameConfig.PLAYER_HEARTS)) >= GameConfig.PLAYER_HEARTS: continue
+					if Vector2(someone.pos).distance_to(position) > SkillRules.SHROOM_PICK_RADIUS + GameConfig.PLAYER_RADIUS * 0.5: continue
+					_heal(picker, 1, "shroom")
+					skill_zones.remove_at(zone_index)
+					break
 
 func _blast(owner: int, position: Vector2, radius: float, kind: String, push: float) -> void:
 	events.append({"type": "blast", "kind": kind, "pos": position, "radius": radius, "owner": owner})
@@ -999,6 +1119,134 @@ func _blast(owner: int, position: Vector2, radius: float, kind: String, push: fl
 		var offset: Vector2 = Vector2(players[target].pos) - position
 		if offset.length() > radius + GameConfig.PLAYER_RADIUS * 0.5: continue
 		_skill_hit(target, owner, kind, offset.normalized() if offset.length() > 1.0 else Vector2.UP, push)
+
+# Fase 23 ------------------------------------------------------------------------------------------
+
+func _add_zone(owner: int, kind: String, position: Vector2, timer: float) -> Dictionary:
+	var zone := {"id": next_shot_id, "kind": kind, "owner": owner, "pos": position, "timer": timer, "state": "on"}
+	next_shot_id += 1
+	skill_zones.append(zone)
+	return zone
+
+func _place_trap(index: int, kind: String, target: Vector2, limit: int) -> void:
+	var owned: Array[int] = []
+	for zone_index in skill_zones.size():
+		if String(skill_zones[zone_index].kind) == kind and int(skill_zones[zone_index].owner) == index: owned.append(zone_index)
+	if owned.size() >= limit:
+		events.append({"type": "zone_end", "kind": kind, "pos": skill_zones[owned[0]].pos})
+		skill_zones.remove_at(owned[0])
+	skill_zones.append({"id": next_shot_id, "kind": kind, "owner": index, "pos": _clear_point(players[index].pos, target), "timer": 0.0, "state": "arming"})
+	next_shot_id += 1
+
+func _slow(target: int, multiplier: float, seconds: float) -> void:
+	# Si ya va más frenado, se queda como está; si va igual, dura lo que más quede; si no, el nuevo frenazo.
+	var player := players[target]
+	var left := float(player.get("slow_left", 0.0))
+	var current := float(player.get("slow_mult", 1.0)) if left > 0.0 else 1.0
+	if current < multiplier: return
+	player.slow_left = maxf(left, seconds) if is_equal_approx(current, multiplier) else seconds
+	player.slow_mult = multiplier
+
+func _heal(index: int, amount: int, source: String) -> void:
+	if not _uses_hearts(): return
+	var player := players[index]
+	var before := int(player.get("hp", GameConfig.PLAYER_HEARTS))
+	player.hp = mini(GameConfig.PLAYER_HEARTS, before + amount)
+	if int(player.hp) > before:
+		_refresh_score(index)
+		events.append({"type": "heal", "player": index, "pos": player.pos, "by": source, "hp": int(player.hp)})
+
+# Mordisco de la rata: salto corto y le quita doblones al que pilla al caer (directamente, sin tirarlos al suelo).
+func _bite(index: int, target: Vector2) -> void:
+	var player := players[index]
+	var origin: Vector2 = player.pos
+	var landing := _clear_point(origin, target)
+	player.pos = _move_player(landing, Vector2.ZERO)
+	player.invuln = maxf(float(player.invuln), 0.15)
+	player.dash_left = 0.0
+	events.append({"type": "bite_jump", "player": index, "from": origin, "to": player.pos})
+	var best := -1
+	var best_distance := SkillRules.BITE_RADIUS + GameConfig.PLAYER_RADIUS
+	for victim in players.size():
+		if not _is_enemy(index, victim) or _dodging(victim) or float(players[victim].invuln) > 0.0: continue
+		var distance: float = Vector2(players[victim].pos).distance_to(player.pos)
+		if distance < best_distance:
+			best = victim
+			best_distance = distance
+	if best < 0: return
+	var amount := mini(SkillRules.BITE_STEAL, int(players[best].coins))
+	var offset: Vector2 = Vector2(players[best].pos) - Vector2(player.pos)
+	_knockback(best, offset.normalized() if offset.length() > 1.0 else Vector2.RIGHT, SkillRules.BITE_PUSH)
+	players[best].stun = maxf(float(players[best].stun), 0.15)
+	if amount > 0:
+		players[best].coins = int(players[best].coins) - amount
+		player.coins = int(player.coins) + amount
+		player.stolen = int(player.get("stolen", 0)) + amount
+		_refresh_score(best)
+		_refresh_score(index)
+	events.append({"type": "bite_steal", "owner": index, "target": best, "amount": amount, "pos": players[best].pos})
+
+# Estocada del caballero: golpe estrecho y largo delante, empuja mucho.
+func _thrust(index: int, direction: Vector2) -> void:
+	var origin: Vector2 = players[index].pos
+	for target in players.size():
+		if not _is_enemy(index, target): continue
+		var offset: Vector2 = Vector2(players[target].pos) - origin
+		var along := offset.dot(direction)
+		var across := absf(offset.cross(direction))
+		if along < -GameConfig.PLAYER_RADIUS or along > SkillRules.range_of("thrust") + GameConfig.PLAYER_RADIUS: continue
+		if across > SkillRules.THRUST_HALF_WIDTH + GameConfig.PLAYER_RADIUS * 0.5: continue
+		if _dodging(target):
+			events.append({"type": "near_miss", "player": target})
+			continue
+		_skill_hit(target, index, "thrust", direction, SkillRules.THRUST_PUSH)
+
+# Mordisco del vampiro: golpe corto delante; si quita un corazón, el vampiro recupera uno.
+func _fang(index: int, direction: Vector2) -> void:
+	var origin: Vector2 = players[index].pos
+	var landed := false
+	for target in players.size():
+		if not _is_enemy(index, target): continue
+		var offset: Vector2 = Vector2(players[target].pos) - origin
+		if offset.length() > SkillRules.range_of("fang") + GameConfig.PLAYER_RADIUS: continue
+		if offset.length() > GameConfig.PLAYER_RADIUS and absf(direction.angle_to(offset)) > SkillRules.FANG_HALF_ANGLE: continue
+		if _dodging(target):
+			events.append({"type": "near_miss", "player": target})
+			continue
+		if _skill_hit(target, index, "fang", offset.normalized() if offset.length() > 1.0 else direction, SkillRules.FANG_PUSH): landed = true
+	if landed: _heal(index, 1, "fang")
+
+# Murciélagos del vampiro: vuela a donde apuntas (atraviesa lo que haya) y no le dan durante un momento.
+func _bats(index: int, target: Vector2) -> void:
+	var player := players[index]
+	var origin: Vector2 = player.pos
+	player.pos = _move_player(_clear_point(origin, target), Vector2.ZERO)
+	player.invuln = maxf(float(player.invuln), SkillRules.BATS_INVULN)
+	player.dash_left = 0.0
+	events.append({"type": "bats", "player": index, "from": origin, "to": player.pos})
+
+# Embestida del caballero (va como un dash largo en línea recta) y rastro de fuego del diablillo.
+func _update_special_moves(delta: float) -> void:
+	for index in players.size():
+		var player := players[index]
+		player.invisible_left = maxf(0.0, float(player.get("invisible_left", 0.0)) - delta)
+		if float(player.get("charge_left", 0.0)) > 0.0:
+			player.charge_left = maxf(0.0, float(player.charge_left) - delta)
+			if float(player.dash_left) <= 0.0: player.charge_left = 0.0
+			for target in players.size():
+				if not _is_enemy(index, target) or _dodging(target): continue
+				if Vector2(players[target].pos).distance_to(player.pos) > SkillRules.CHARGE_CONTACT + GameConfig.PLAYER_RADIUS: continue
+				if _skill_hit(target, index, "charge", Vector2(player.charge_dir), SkillRules.CHARGE_PUSH):
+					players[target].stun = maxf(float(players[target].stun), SkillRules.CHARGE_STUN)
+				player.charge_left = 0.0
+				player.dash_left = 0.0
+				break
+		if float(player.get("trail_left", 0.0)) > 0.0:
+			player.trail_left = maxf(0.0, float(player.trail_left) - delta)
+			var last: Vector2 = player.get("trail_last", player.pos)
+			if Vector2(player.pos).distance_to(last) >= SkillRules.FIRE_SPACING:
+				_add_zone(index, "fire", player.pos, SkillRules.FIRE_SECONDS)
+				player.trail_last = player.pos
 
 # La fosa no tira los doblones al suelo: se los lleva directamente el nigromante.
 func _open_pit(owner: int, position: Vector2) -> void:
@@ -1083,6 +1331,7 @@ func _bot_skill_aim(index: int, skill: String) -> Variant:
 	var best_distance := INF
 	for target in players.size():
 		if not _is_enemy(index, target) or float(players[target].invuln) > 0.0: continue
+		if float(players[target].get("invisible_left", 0.0)) > 0.0: continue   # fase 23: en el humo no se le ve
 		if not bool(players[target].get("is_bot", false)) and elapsed < float(players[target].get("bot_spare_until", -1.0)): continue
 		# Fase 18: pegar al que no lleva doblones no le quita nada (salvo en Último en Pie, donde quita vidas):
 		# los bots ya no machacan al que acaba de empezar o lo ha perdido todo.
@@ -1092,7 +1341,21 @@ func _bot_skill_aim(index: int, skill: String) -> Variant:
 			best = target
 			best_distance = distance
 	var error := Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)) * GameConfig.BOT_AIM_ERROR
-	if skill == "blink":
+	# Fase 23: las de curarse y las que salen de uno mismo.
+	if skill == "shroom":
+		if int(player.get("hp", GameConfig.PLAYER_HEARTS)) < GameConfig.PLAYER_HEARTS and rng.randf() < 0.7: return origin + Vector2(player.look_dir) * 30.0
+		return null
+	if skill == "firetrail":
+		var trail_goal: Variant = player.get("bot_goal", Vector2.ZERO)
+		if (best >= 0 and best_distance < 220.0) or (trail_goal is Vector2 and trail_goal != Vector2.ZERO and origin.distance_to(trail_goal) > 200.0):
+			return origin if rng.randf() < 0.6 else null
+		return null
+	if skill == "smoke":
+		if best >= 0 and best_distance < 170.0 and int(player.coins) >= 3: return origin
+		for shot in skill_shots:
+			if _is_enemy(int(shot.owner), index) and origin.distance_to(shot.pos) < 140.0: return origin
+		return null
+	if skill == "blink" or skill == "bats":
 		var goal: Variant = player.get("bot_goal", Vector2.ZERO)
 		if goal is Vector2 and goal != Vector2.ZERO and origin.distance_to(goal) > 170.0 and rng.randf() < 0.5: return goal
 		if best >= 0 and best_distance < 80.0 and int(player.coins) >= 6: return origin + (origin - Vector2(players[best].pos)).normalized() * 200.0
@@ -1125,6 +1388,29 @@ func _bot_skill_aim(index: int, skill: String) -> Variant:
 		"pit":
 			if best_distance > SkillRules.range_of("pit"): return null
 			return enemy_pos + enemy_vel * SkillRules.PIT_WARN_SECONDS * GameConfig.BOT_AIM_LEAD + error * 1.5
+		"icicle", "hook", "trident", "crows":
+			var shot_speed := float(SkillRules.shot_spec("crow" if skill == "crows" else skill).speed)
+			if best_distance > SkillRules.range_of(skill) * 0.85: return null
+			if skill == "hook" and best_distance < 110.0: return null
+			if not ArenaPhysics.segment_clear(origin, enemy_pos, player_hitbox_rects): return null
+			return enemy_pos + enemy_vel * (best_distance / shot_speed) * GameConfig.BOT_AIM_LEAD + error
+		"blizzard", "spores", "barrel":
+			if best_distance > SkillRules.range_of(skill): return null
+			var flight := SkillRules.BARREL_FLIGHT_SECONDS if skill == "barrel" else 0.3
+			return enemy_pos + enemy_vel * flight * GameConfig.BOT_AIM_LEAD + error * 1.2
+		"pumpkin":
+			if best_distance > SkillRules.range_of("pumpkin"): return null
+			return enemy_pos + enemy_vel * 0.45 + error
+		"bite":
+			if best_distance > SkillRules.range_of("bite") + 30.0 or int(enemy.coins) <= 0: return null
+			return enemy_pos
+		"thrust", "fang":
+			if best_distance > SkillRules.range_of(skill) + GameConfig.PLAYER_RADIUS: return null
+			return enemy_pos
+		"charge":
+			if best_distance < 90.0 or best_distance > SkillRules.range_of("charge"): return null
+			if not ArenaPhysics.segment_clear(origin, enemy_pos, player_hitbox_rects): return null
+			return enemy_pos + enemy_vel * 0.2
 	return null
 
 

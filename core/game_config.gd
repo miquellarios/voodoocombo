@@ -331,6 +331,12 @@ const LOCKER_SCROLL_RECT := Rect2(505, 138, 748, 475)
 const LOCKER_GRID_COLUMNS := 4
 const LOCKER_GRID_GAP := 12
 const LOCKER_CARD_SIZE := Vector2(168, 180)
+const LOCKER_CHARACTER_COLUMNS := 6          # fase 23: 12 personajes en 6 × 2
+const LOCKER_CHARACTER_CARD_SIZE := Vector2(112, 112)
+const LOCKER_CHARACTER_ICON_SIZE := Vector2(60, 60)
+const LOCKER_CHARACTER_STATUS_SIZE := Vector2(100, 22)
+const LOCKER_CHARACTER_SCROLL_SIZE := Vector2(748, 250)
+const LOCKER_CHARACTER_SKILLS_POSITION := Vector2(506.0, 396.0)
 const LOCKER_CARD_ICON_SIZE := Vector2(110, 108)
 const LOCKER_CARD_STATUS_SIZE := Vector2(154, 30)
 const LOCKER_SOCIAL_WHEEL_RECT := Rect2(510, 125, 360, 360)
@@ -380,6 +386,10 @@ const PLAYER_NAME_INTRO_SECONDS := 3.0
 const PLAYER_NAME_CROWN_SECONDS := 1.5
 const SCORE_CARD_SLIDE_SECONDS := 0.25
 const SCORE_CARD_LOCAL_WIDTH := 282.0
+# Fase 23: los 12 personajes (los 4 de siempre y 8 nuevos) y a qué nivel se desbloquean.
+const CHARACTER_IDS := ["mago", "trol", "gnomo", "nigro", "bruja", "pirata", "calabaza", "rata", "caballero", "seta", "vampiro", "diablo"]
+const CHARACTER_UNLOCK_LEVELS := {"mago": 1, "trol": 1, "gnomo": 1, "nigro": 1, "bruja": 2, "pirata": 2, "calabaza": 3, "rata": 3, "caballero": 4, "seta": 5, "vampiro": 6, "diablo": 7}
+
 # Fase 22 (sensación: moverse, esquivar, lanzar y recibir).
 const FEEL_LEAN := 0.12               # inclinación al correr (radianes)
 const FEEL_LEAN_SPEED := 12.0

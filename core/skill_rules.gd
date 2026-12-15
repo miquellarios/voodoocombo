@@ -10,6 +10,15 @@ const KITS := {
 	"trol": ["cleave", "roar"],
 	"gnomo": ["wrench", "mine"],
 	"nigro": ["skull", "pit"],
+	# Fase 23: los 8 personajes nuevos (diseños de tools/arte/modular.py).
+	"bruja": ["icicle", "blizzard"],
+	"pirata": ["hook", "barrel"],
+	"calabaza": ["crows", "pumpkin"],
+	"rata": ["bite", "smoke"],
+	"caballero": ["thrust", "charge"],
+	"seta": ["spores", "shroom"],
+	"vampiro": ["fang", "bats"],
+	"diablo": ["trident", "firetrail"],
 }
 
 # Fase 21 (Miquel: "2 habilidades pero más claras"): algo más de espera entre usos, así hay menos cosas a la vez.
@@ -18,6 +27,14 @@ const COOLDOWNS := {
 	"cleave": 1.4, "roar": 8.0,
 	"wrench": 2.6, "mine": 6.5,
 	"skull": 2.0, "pit": 8.5,
+	"icicle": 1.8, "blizzard": 8.0,
+	"hook": 4.2, "barrel": 6.5,
+	"crows": 2.4, "pumpkin": 6.5,
+	"bite": 3.2, "smoke": 9.0,
+	"thrust": 1.5, "charge": 6.0,
+	"spores": 2.8, "shroom": 12.0,
+	"fang": 1.6, "bats": 7.0,
+	"trident": 2.2, "firetrail": 8.5,
 }
 
 # Alcance máximo: distancia del proyectil o hasta dónde se puede colocar el efecto.
@@ -27,6 +44,14 @@ const RANGES := {
 	"wrench": 380.0, "mine": 260.0,
 	"skull": 600.0, "pit": 320.0,
 	"bomb": 340.0, "pin": 900.0,
+	"icicle": 560.0, "blizzard": 300.0,
+	"hook": 430.0, "barrel": 340.0,
+	"crows": 380.0, "crow": 380.0, "pumpkin": 240.0,
+	"bite": 170.0, "smoke": 0.0,
+	"thrust": 118.0, "charge": 280.0,
+	"spores": 320.0, "shroom": 200.0,
+	"fang": 84.0, "bats": 260.0,
+	"trident": 520.0, "firetrail": 0.0,
 }
 
 # Cuánto quita cada golpe: [fracción de los doblones, mínimo, máximo, aturdimiento en segundos].
@@ -38,6 +63,17 @@ const HITS := {
 	"mine": [0.2, 1, 6, 0.5],
 	"skull": [0.15, 1, 5, 0.2],
 	"bomb": [0.25, 2, 8, 0.5],
+	"icicle": [0.15, 1, 5, 0.2],
+	"hook": [0.15, 1, 5, 0.3],
+	"barrel": [0.25, 2, 8, 0.5],
+	"crow": [0.1, 1, 3, 0.15],
+	"pumpkin": [0.2, 1, 6, 0.4],
+	"thrust": [0.2, 1, 6, 0.35],
+	"charge": [0.25, 2, 7, 0.5],
+	"spores": [0.1, 1, 4, 0.1],
+	"fang": [0.15, 1, 5, 0.25],
+	"trident": [0.15, 1, 5, 0.25],
+	"fire": [0.1, 1, 3, 0.1],
 }
 
 # Proyectiles: velocidad (px/s) y radio de impacto.
@@ -94,6 +130,72 @@ const GOLD_RAIN_COINS := 5
 const GOLD_RAIN_MIN := 70.0
 const GOLD_RAIN_MAX := 120.0
 
+# Fase 23: proyectiles de todos (velocidad, radio de impacto, empujón y si atraviesan a varios).
+const SHOTS := {
+	"ember": {"speed": EMBER_SPEED, "radius": EMBER_RADIUS, "push": EMBER_PUSH},
+	"skull": {"speed": SKULL_SPEED, "radius": SKULL_RADIUS, "push": SKULL_PUSH},
+	"wrench": {"speed": WRENCH_SPEED, "radius": WRENCH_RADIUS, "push": WRENCH_PUSH, "pierce": true},
+	"icicle": {"speed": 640.0, "radius": 22.0, "push": 40.0},
+	"hook": {"speed": 720.0, "radius": 24.0, "push": 0.0},
+	"crow": {"speed": 500.0, "radius": 18.0, "push": 50.0},
+	"trident": {"speed": 620.0, "radius": 24.0, "push": 70.0, "pierce": true},
+}
+
+# Escarcha (bruja del hielo).
+const ICICLE_SLOW := 0.35
+const ICICLE_SLOW_SECONDS := 1.0
+const BLIZZARD_RADIUS := 115.0
+const BLIZZARD_SECONDS := 3.0
+const BLIZZARD_SLOW := 0.45
+# Garfio (pirata): el gancho trae al rival hasta esta distancia de ti.
+const HOOK_KEEP := 64.0
+const HOOK_PULL_MAX := 300.0
+const BARREL_FLIGHT_SECONDS := 0.7
+const BARREL_RADIUS := 105.0
+const BARREL_PUSH := 160.0
+# Calabazo (espantapájaros).
+const CROWS_COUNT := 3
+const CROWS_SPREAD := deg_to_rad(13.0)
+const PUMPKIN_ARM_SECONDS := 0.5
+const PUMPKIN_TRIGGER_RADIUS := 44.0
+const PUMPKIN_BLAST_RADIUS := 92.0
+const PUMPKIN_PUSH := 120.0
+const PUMPKIN_SLOW := 0.6
+const PUMPKIN_SLOW_SECONDS := 1.2
+const PUMPKIN_LIFETIME := 14.0
+const PUMPKIN_MAX := 2
+# Ratero (rata ladrona).
+const BITE_RADIUS := 64.0
+const BITE_STEAL := 2
+const BITE_PUSH := 60.0
+const SMOKE_RADIUS := 105.0
+const SMOKE_SECONDS := 2.5
+const SMOKE_INVISIBLE_SECONDS := 2.0
+const SMOKE_SLOW := 0.6
+# Herrumbre (caballero).
+const THRUST_HALF_WIDTH := 34.0
+const THRUST_PUSH := 200.0
+const CHARGE_SECONDS := 0.34      # dura como un dash largo (va a la velocidad del dash)
+const CHARGE_PUSH := 180.0
+const CHARGE_STUN := 0.5
+const CHARGE_CONTACT := 40.0
+# Moho (chamana de las setas).
+const SPORES_RADIUS := 82.0
+const SPORES_SECONDS := 2.6
+const SPORES_SLOW := 0.7
+const SHROOM_SECONDS := 9.0
+const SHROOM_PICK_RADIUS := 34.0
+# Conde Hilo (vampiro).
+const FANG_HALF_ANGLE := deg_to_rad(42.0)
+const FANG_PUSH := 70.0
+const BATS_INVULN := 0.7
+# Tizón (diablillo).
+const FIRETRAIL_SECONDS := 2.0
+const FIRETRAIL_SPEED := 1.45     # corre más mientras deja el rastro
+const FIRE_SPACING := 34.0
+const FIRE_RADIUS := 30.0
+const FIRE_SECONDS := 2.2
+
 # Tiempo que el muñeco mantiene la pose de lanzar (solo para dibujarlo).
 const CAST_POSE_SECONDS := 0.22
 
@@ -112,7 +214,14 @@ static func range_of(skill: String) -> float:
 
 # Las que se colocan en un punto (el resto se lanzan en una dirección).
 static func targets_point(skill: String) -> bool:
-	return skill in ["blink", "mine", "pit", "bomb"]
+	return skill in ["blink", "mine", "pit", "bomb", "blizzard", "barrel", "pumpkin", "spores", "shroom", "bats", "bite"]
+
+## Fase 23: las que salen de ti (sin apuntar): la nube de humo y el rastro de fuego.
+static func self_cast(skill: String) -> bool:
+	return skill in ["smoke", "firetrail", "roar"]
+
+static func shot_spec(kind: String) -> Dictionary:
+	return SHOTS.get(kind, SHOTS["ember"])
 
 static func cooldown_key(slot: int) -> String:
 	return "s1_cd" if slot == 0 else "s2_cd"
