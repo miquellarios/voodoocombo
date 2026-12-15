@@ -40,6 +40,7 @@ Antes de empezar, Codex lee el "Registro de Claude" de `docs/BITACORA.md`.
 | **19 (combate)** | Claude, 11-14/12/2026, fusionada a `main` el 14/12/2026 (v0.19.2): tres corazones, bajas que dan 5 puntos y sueltan los doblones, vuelta a los 3 s, 8 monedas, zona que quita corazones, arenas en 3D (`tools/arte/arenas3d.py`), niebla de la zona nueva, capa de luz para habilidades, animaciones de lanzar y morir, bots que esquivan las trampas, Codicia con resultados por equipos. Probado en el PC de Miquel en los tres modos. Detalle en la bitácora. Falta: montar el online (Oracle). |
 | **20 (sensación)** | Claude, 14/12/2026, rama `fase-20-sensacion` (v0.21.0): moverse con algo de peso (`core/move_rules.gd`), muñecos títere por piezas (`core/puppet.gd`), solo el modo Voodoo Combo, menos textos y destellos, aviso de hechizo pequeño. |
 | **21 (claridad)** | Claude, 15/12/2026, misma rama (v0.22.0), **sin fusionar a `main` hasta que Miquel lo apruebe**: muñecos 2D con contorno (`tools/arte/personajes2d.py`) en partida, menú, sala, taquilla, podio y retratos; cámara que sigue al jugador (opción "Cámara fija" en Ajustes); marcador mínimo; proyectiles 2D más grandes y lentos con franja de aviso; golpes que empujan; efectos de habilidades con contorno; zona una sola vez; retos y medallas solo al final; arenas más limpias. |
+| **22 (muñecos y sensación)** | Claude, 15/12/2026, misma rama (v0.23.0), **sin fusionar a `main` hasta que Miquel lo apruebe**: vuelven los muñecos vudú de las primeras versiones, ahora por piezas y animados en código (`tools/arte/personajes_vudu.py`, de frente); dash con impacto (estirón, inclinación, estela, polvo, anillo, aterrizaje con rebote y tirón de cámara); lanzar con retroceso; golpes con destello blanco, inclinación y temblor. |
 
 **Cómo probar el online sin Oracle** (lo que hace Claude):
 - `tools/test-network.sh voodoo ws`: servidor WebSocket + 5 clientes headless.
@@ -121,7 +122,9 @@ Qué trae cada fase:
 - Cada personaje tiene dos habilidades propias que se apuntan con el ratón. Los hechizos solo salen de los cofres.
 - El dash ya no golpea: es solo para moverse y esquivar.
 - Personajes en 3D renderizados a sprites con `tools/arte/personajes3d.py` (Blender por código, sin assets de terceros).
-- **Fase 21 (elegido por Miquel: "2D plano tipo dibujo", estilo "con contorno"):** muñecos dibujados con Cairo por piezas (`tools/arte/personajes2d.py` → `assets/characters/piezas2d/`) y animados en código como un títere (`core/puppet.gd`), en todas partes: partida, menú, sala, taquilla y podio (`core/puppet_view.gd`). Los retratos del marcador y de la votación salen del mismo script (`--portraits`). Miran a izquierda o derecha.
+- **Fase 22 (Joel y Miquel, 15/12/2026):** vuelven los **muñecos vudú de las primeras versiones** (los de `heroes.py`/`sprites3.py`: tela con trama, costuras, ojos de botón, alfileres; la tela es del color del jugador). Joel los prefería; a Miquel no le convencían del todo, pero lo que más valora es que se muevan bien. Se dibujan por piezas con `tools/arte/personajes_vudu.py` en `assets/characters/piezas2d/` y los anima `core/puppet.gd` de frente (`"view": "front"` en `piezas.json`: los pies suben por turnos y el cuerpo se balancea; los brazos van detrás del cuerpo; orejas, rastas y capucha en la pieza `head_back`). Retratos con `--portraits`.
+- Descartados el 15/12/2026 (ni a Joel ni a Miquel les convencieron): los 2D con contorno de la fase 21 ("muy simples y muy infantiles") y las dos propuestas de `tools/arte/personajes2d_detalle.py` (vudú más alto y detallado, y héroes ilustrados).
+- **Fase 21 (descartada en la 22):** muñecos dibujados con Cairo por piezas (`tools/arte/personajes2d.py` → `assets/characters/piezas2d/`) y animados en código como un títere (`core/puppet.gd`), en todas partes: partida, menú, sala, taquilla y podio (`core/puppet_view.gd`). Los retratos del marcador y de la votación salen del mismo script (`--portraits`). Miran a izquierda o derecha.
 - Antes: fase 20, los muñecos 3D por piezas (`personajes_piezas.py`, en `assets/characters/piezas/`, de reserva); fase 18b, vistos desde arriba (`personajes3d_cenital.py`). Las hojas de 3/4 (`assets/characters/<personaje>_<color>.png`) ya solo se usan si falta un muñeco 2D.
 
 **Trampas, partida y hechizos**
@@ -138,6 +141,13 @@ Qué trae cada fase:
 - Retos y medallas solo al final (en los resultados), no en mitad de la partida.
 - Arenas más limpias: menos huesos y cosas por el suelo, sin círculo de runas.
 - 3 bots, como antes.
+
+**Sensación (fase 22, Miquel: "lo que más valoro es una buena animación y una buena sensación al recibir, lanzar habilidades y moverse")**
+- Dash con impacto: se estira e inclina hacia donde va, deja estela de su color y líneas de velocidad, polvo y anillo al salir, aterriza con un aplastón que rebota y la cámara da un tirón.
+- Lanzar: el muñeco se echa atrás al soltar la habilidad y se inclina hacia donde apunta; la cámara retrocede un poco.
+- Recibir: destello blanco, se inclina hacia donde le empujan, tiembla y la cámara da un tirón (y tiembla si eres tú).
+- Correr: se inclina hacia donde va y se estira un poco con la velocidad.
+- Todo esto se apaga con "Reducir movimiento" (y el destello con "Reducir destellos"). Números en `GameConfig.FEEL_*` y `CAMERA_KICK_*`.
 
 **Pantallas**
 - Pantalla de carga de 15 s con consejos, que hace de tutorial.
@@ -214,7 +224,9 @@ python3 instalar_fuentes.py            # copia las fuentes de assets/fonts a ~/.
 | `personajes_piezas.py` | Fase 20: muñecos por piezas para el títere de la partida (`assets/characters/piezas/`) |
 | `proyectiles3d.py` | Fase 20: bola de brasa, calavera, llave, bomba y mina en 3D (`assets/items/proyectiles.png`) |
 | `arenas3d.py` | Fase 19: las cuatro arenas en 3D con Blender (`fondo3d.png`, `objetos3d.png/json`; ver `assets/arenas/ARENAS.md`). Fase 21: `CLEAN_FACTOR` deja menos cosas por el suelo |
-| `personajes2d.py` | Fase 21: muñecos 2D con contorno por piezas (`assets/characters/piezas2d/`) y, con `--portraits`, los retratos |
+| `personajes_vudu.py` | Fase 22: los muñecos vudú de las primeras versiones, por piezas para el títere (`assets/characters/piezas2d/`) y, con `--portraits`, los retratos. **Es el que se usa ahora** |
+| `personajes2d.py` | Fase 21 (descartado): muñecos 2D con contorno por piezas |
+| `personajes2d_detalle.py` | Fase 22 (propuestas descartadas): vudú más alto y detallado, y héroes ilustrados |
 | `proyectiles2d.py` | Fase 21: bola de brasa, calavera, llave, bomba y mina en 2D (`assets/items/proyectiles.png`) |
 
 **Cómo se trabaja el arte**

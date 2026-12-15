@@ -789,3 +789,29 @@ que empujan, marcador mínimo, 3 bots como ahora y mapas más limpios. Versión 
 
 Pruebas: `tests/run_tests.gd`, `tests/fase20/prediction_probe.gd` (0,02 px), `tools/test-network.sh voodoo ws`,
 `tools/test-skills-network.sh ws` y capturas de partida, menú, taquilla y podio con xvfb.
+
+## Registro de Claude (fase 22: los muñecos de siempre y mejor sensación, 15/12/2026)
+
+A Joel no le convencían los muñecos 2D de la 0.22 ("muy simples y muy infantiles") ni los 3D; prefería los de las
+primeras versiones. Probé dos propuestas más (vudú más alto y detallado, y héroes ilustrados,
+`tools/arte/personajes2d_detalle.py`) y tampoco convencieron. Miquel: "lo que más valoro es una buena animación,
+una buena sensación al recibir, al lanzar habilidades y al moverse". Versión 0.23.0, rama `fase-20-sensacion`.
+
+- **Vuelven los muñecos vudú de las primeras versiones**, con el mismo dibujo (`heroes.py`), pero por piezas
+  (`tools/arte/personajes_vudu.py`) y animados en código por `core/puppet.gd`, sin los saltos de las hojas de 6-8
+  fotogramas. Son de frente: `piezas.json` trae `"order"` (brazos detrás del cuerpo, pieza `head_back`) y
+  `"view": "front"` (andar con los pies que suben por turnos y el cuerpo que se balancea; pose de dash de frente).
+  Se ven igual en partida, menú, sala, taquilla, podio y retratos.
+- **Dash con impacto:** estirón en la dirección del dash que se va soltando, inclinación, estela de siluetas de su
+  color en las posiciones reales de las últimas centésimas, líneas de velocidad, más polvo y un anillo al salir,
+  aterrizaje con aplastón que rebota y polvo a los lados, y tirón de cámara si eres tú.
+- **Lanzar:** retroceso al soltar la habilidad, se inclina hacia donde apunta (y un poco al revés al preparar) y la
+  cámara retrocede un poco.
+- **Recibir:** destello blanco (el muñeco se pinta otra vez muy aclarado), se inclina hacia donde le empujan con un
+  rebote, tiembla y la cámara da un tirón (más el temblor si eres tú).
+- **Correr:** inclinación suavizada hacia donde vas y un estirón pequeño con la velocidad.
+- Todo en `GameConfig.FEEL_*` y `CAMERA_KICK_*`; "Reducir movimiento" lo apaga y "Reducir destellos" quita el
+  destello.
+
+Pruebas: `tests/run_tests.gd`, `tests/fase20/prediction_probe.gd`, `tools/test-network.sh voodoo ws`,
+`tools/test-skills-network.sh ws` y vídeo de partida (normal y a media velocidad), menú, sala y podio.

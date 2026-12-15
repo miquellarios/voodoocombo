@@ -176,3 +176,28 @@ python3 tools/arte/personajes2d.py                       # piezas de los 16 (4 p
 python3 tools/arte/personajes2d.py --portraits           # retratos del marcador (assets/ui/retrato_*) y de la votación (portrait_*)
 python3 tools/arte/personajes2d.py --sheet /tmp/hoja.png # hoja de muestra para enseñar
 ```
+
+## Fase 22: vuelven los muñecos vudú de las primeras versiones, por piezas
+
+Joel prefería los muñecos de las primeras versiones y Miquel quería sobre todo buena animación. Así que se usan
+los de entonces (`tools/arte/heroes.py`, el mismo dibujo que `sprites3.py` y el tráiler), pero por piezas para el
+títere: `tools/arte/personajes_vudu.py` escribe `assets/characters/piezas2d/<personaje>_<color>.png` y `piezas.json`.
+
+Son muñecos de frente, así que `piezas.json` trae dos claves nuevas que lee `core/puppet.gd`:
+
+- `"order"`: `head_back, leg_back, leg_front, arm_back, arm_front, body, head` (los brazos van detrás del cuerpo,
+  como en el dibujo original). `head_back` es lo que cuelga detrás de la cabeza (orejas y rastas del trol, capucha
+  del nigromante) y se mueve con la cabeza. El bastón del mago va en su mano (`arm_front`).
+- `"view": "front"`: al andar, los pies suben por turnos y el cuerpo bota y se balancea, en vez de girar las
+  piernas de lado; el dash también tiene su pose de frente.
+
+Las almas que giran alrededor del nigromante no van en la pieza (`heroes.face_front(..., orbit=False)`).
+
+```bash
+python3 tools/arte/personajes_vudu.py                 # piezas de los 16
+python3 tools/arte/personajes_vudu.py --portraits     # retratos del marcador y de la votación
+python3 tools/arte/personajes_vudu.py --sheet /tmp/hoja.png
+```
+
+Descartados: los 2D con contorno de la fase 21 (`personajes2d.py`) y las propuestas de
+`personajes2d_detalle.py` (`--style vudu` y `--style heroe`).
