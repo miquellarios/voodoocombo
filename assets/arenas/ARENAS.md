@@ -54,7 +54,7 @@ La información de cada sprite está en `arenas.json → sprites.<nombre>`. Todo
 
 **Sincronización:** las trampas periódicas (pinchos, vapor, fantasma, rayo) se calculan con el **reloj de la partida**, así que todos los clientes las ven igual sin mandar nada por red. Las que dependen de algo aleatorio o de un jugador (raíces y barril) las decide el **servidor** y las comunica con `hazard_event`.
 
-**Daño de trampas:** raíces, pinchos, fantasma, vapor, barril y rayo quitan el 15 % de los doblones (mínimo 2, máximo 10; si tienes menos, los que tengas). Las monedas caen en abanico y no se pueden recoger durante 0,6 s. La Capa Élfica y la invulnerabilidad bloquean el efecto.
+**Daño de trampas:** raíces, pinchos, fantasma, vapor, barril y rayo quitan el 15 % de los doblones (mínimo 2, máximo 10; si tienes menos, los que tengas). Las monedas caen en abanico y no se pueden recoger durante 0,6 s. La Capa de Sombra y la invulnerabilidad bloquean el efecto.
 
 **Golpe de dash entre jugadores:** suelta el 25 % de los doblones (mínimo 3, máximo 12; 35 % con corona y 40 % con Anillo), aturde 0,4 s, reinicia el combo y da 1,5 s de invulnerabilidad.
 

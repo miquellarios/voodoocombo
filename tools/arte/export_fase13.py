@@ -144,13 +144,13 @@ def reference():
     draw_text(c, "Al pulsar E: círculo de runas (0,25 s) + icono que sale del muñeco + efecto propio. Sin texto encima.",
               Wr / 2, 122, 24, fam="Oswald", fill=hexc('#B8A9D1'), ow=0, align='c')
     cells = [
-        ('Imán de Mithril', 'Aura con flechas hacia dentro; los doblones vuelan en espiral.', 'iman', 'mago'),
-        ('Botas de Montaraz', 'Estela verde y copias fantasma detrás del muñeco.', 'botas', 'gnomo'),
-        ('Capa Élfica', 'Burbuja cian; al bloquear se rompe en cristales.', 'capa', 'nigro'),
+        ('Imán Rúnico', 'Aura con flechas hacia dentro; los doblones vuelan en espiral.', 'iman', 'mago'),
+        ('Botas de Viento', 'Estela verde y copias fantasma detrás del muñeco.', 'botas', 'gnomo'),
+        ('Capa de Sombra', 'Burbuja cian; al bloquear se rompe en cristales.', 'capa', 'nigro'),
         ('Alfiler Vudú', 'Un alfiler vuela de verdad hacia donde miras.', 'alfiler', 'trol'),
         ('Nova de Escarcha', 'Onda de hielo que crece; los rivales quedan en un bloque.', 'escarcha', 'mago'),
         ('Maldición Ovina', 'Rayo hacia el líder y ¡puf!: se convierte en oveja.', 'oveja_a', 'gnomo'),
-        ('Anillo de Poder', 'Aura dorada con destellos; cada doblón vale +1.', 'anillo', 'nigro'),
+        ('Anillo Doble', 'Aura dorada con destellos; cada doblón vale +1.', 'anillo', 'nigro'),
         ('Al lanzar (todos)', 'Círculo de runas en brasa bajo los pies.', 'lanzar', 'trol'),
     ]
     cw, ch = 440, 430

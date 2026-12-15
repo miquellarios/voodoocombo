@@ -50,13 +50,13 @@
 
 | Hechizo | Qué hace | Para quién |
 |---|---|---|
-| 🧲 Imán de Mithril | 5 s atrayendo doblones de alrededor | Sobre todo para quien va primero |
-| 👢 Botas de Montaraz | 4 s de velocidad x1,6 y dash casi sin espera | Para todos |
-| 🧥 Capa Élfica | Bloquea el siguiente golpe o hechizo | Sobre todo para quien va primero |
+| 🧲 Imán Rúnico | 5 s atrayendo doblones de alrededor | Sobre todo para quien va primero |
+| 👢 Botas de Viento | 4 s de velocidad x1,6 y dash casi sin espera | Para todos |
+| 🧥 Capa de Sombra | Bloquea el siguiente golpe o hechizo | Sobre todo para quien va primero |
 | 📌 Alfiler Vudú | Lanzas un alfiler gigante: al que alcanza suelta doblones | Para quien va por detrás |
 | ❄️ Nova de Escarcha | Congela 1,5 s a quien tengas cerca | Para quien va por detrás |
 | 🐑 Maldición Ovina | Va directa **al líder**: 3 s convertido en oveja, lento y sin poder recoger | Solo para quien no va primero |
-| 💍 Anillo de Poder | 6 s con doblones dobles, pero si te golpean sueltas el 40 % | Raro (sale sobre todo para el último) |
+| 💍 Anillo Doble | 6 s con doblones dobles, pero si te golpean sueltas el 40 % | Raro (sale sobre todo para el último) |
 
 ### Dos modos (los elige el anfitrión)
 

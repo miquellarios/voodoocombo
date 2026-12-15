@@ -65,7 +65,7 @@ const NET_CONNECT_MAX_ATTEMPTS := 3
 const INVITE_ADDRESS_LENGTH := 7
 const UPNP_DISCOVERY_TIMEOUT_MS := 3500
 const ONLINE_HOST := ""
-const PROJECT_VERSION := "0.24.0"
+const PROJECT_VERSION := "0.25.0"
 const HOST_START_TIMEOUT_SECONDS := 5.0
 const NET_CONNECT_TIMEOUT_SECONDS := 6.0
 const NET_WS_PORT := 7780 # servidor online (WebSocket); Caddy lo publica como wss://<dominio>/ws
@@ -851,3 +851,5 @@ const ANNOUNCE_SECONDS := 1.7
 const ANNOUNCE_MULTI_WINDOW := 4.5        # dos bajas del mismo en este tiempo = DOBLE BAJA
 const ANNOUNCE_COMEBACK_DEFICIT := 10     # ir 10 puntos por detrás y pasar a primero = REMONTADA
 const ANNOUNCE_COMEBACK_MIN_ELAPSED := 25.0
+const BOT_HUNT_RADIUS := 240.0            # los de cuerpo a cuerpo persiguen a un rival a esta distancia
+const BOT_HUNT_HUMAN_COINS := 4           # a una persona solo la persiguen si lleva 4 doblones (8 en fácil y normal)

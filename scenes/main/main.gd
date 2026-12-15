@@ -2407,7 +2407,10 @@ func _add_results_awards(root: Control) -> void:
 		title.text = I18n.t("award_" + str(award.key)).to_upper()
 		_set_label_color(title, GameConfig.EMBER)
 		var who := _hud_label(card, Vector2(14, 28), Vector2(GameConfig.RESULTS_AWARD_SIZE.x - 28, 26), 18, HORIZONTAL_ALIGNMENT_LEFT)
-		who.text = "%s · %s" % [str(award.name), I18n.t("award_value_" + str(award.key)) % int(award.value)]
+		var value_key := "award_value_" + str(award.key)
+		if int(award.value) == 1 and I18n.t(value_key + "_one") != value_key + "_one": value_key += "_one"
+		var value_text := I18n.t(value_key)
+		who.text = "%s · %s" % [str(award.name), value_text % int(award.value) if "%d" in value_text else value_text]
 		who.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		var tween := card.create_tween()
 		card.modulate.a = 0.0

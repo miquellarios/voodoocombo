@@ -438,6 +438,13 @@ func _update_bot(index: int, delta: float) -> void:
 			if int(player.lives) == 1 and nearest < 150: goal = player.pos + (player.pos - goal).normalized() * 160
 			var goals: Array[Vector2] = [goal]
 			direction = BotBrain.next_direction(player,goals,chest_positions,arena,players,index,delta,elapsed,rng)
+	# Fase 24: los de cuerpo a cuerpo (trol, ratero, caballero, conde) van a por el rival cercano cuando tienen
+	# el golpe listo. Antes solo buscaban monedas y casi nunca llegaban a usarlo (2 tajos en 12 partidas).
+	if mode == "voodoo":
+		var hunt := _bot_hunt_target(index)
+		if hunt >= 0:
+			var hunt_goals: Array[Vector2] = [Vector2(players[hunt].pos)]
+			direction = BotBrain.next_direction(player, hunt_goals, [], arena, players, index, delta, elapsed, rng)
 	if not ZoneRules.is_inside(player.pos, safe_zone_step):
 		coin_positions = [ZoneRules.safe_rect(safe_zone_step).get_center()]
 		chest_positions.clear()
@@ -1338,6 +1345,30 @@ func _bot_skills(index: int, delta: float) -> void:
 		_use_skill(index, slot)
 		bots_skill_global_left = GameConfig.BOT_SKILL_GLOBAL_SECONDS
 		return
+
+const MELEE_SKILLS := ["cleave", "roar", "bite", "thrust", "charge", "fang"]
+
+## Fase 24: rival al que perseguir para pegarle de cerca, o -1.
+func _bot_hunt_target(index: int) -> int:
+	var player := players[index]
+	if elapsed < GameConfig.BOT_SKILL_GRACE_SECONDS or _bot_far_ahead(index): return -1
+	var ready := false
+	for slot in 2:
+		if SkillRules.skill_for(String(player.character), slot) in MELEE_SKILLS and SkillRules.can_cast(player, slot): ready = true
+	if not ready: return -1
+	var best := -1
+	var best_distance := GameConfig.BOT_HUNT_RADIUS
+	for target in players.size():
+		if not _is_enemy(index, target) or bool(players[target].get("ghost", false)) or float(players[target].invuln) > 0.0: continue
+		if float(players[target].get("invisible_left", 0.0)) > 0.0: continue
+		var human := not bool(players[target].get("is_bot", false))
+		if human and (elapsed < float(players[target].get("bot_spare_until", -1.0)) or int(players[target].coins) < GameConfig.BOT_HUNT_HUMAN_COINS * (1 if bot_level == "hard" else 2)): continue
+		if not human and int(players[target].coins) < 2: continue
+		var distance: float = Vector2(player.pos).distance_to(players[target].pos)
+		if distance < best_distance:
+			best = target
+			best_distance = distance
+	return best
 
 # Devuelve el punto al que apuntaría el bot, o null si esa habilidad no le sirve ahora.
 func _bot_skill_aim(index: int, skill: String) -> Variant:

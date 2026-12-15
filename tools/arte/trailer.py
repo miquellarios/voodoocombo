@@ -425,7 +425,7 @@ class S5(Scene):  # dash y robo, en la Cripta de Huesos
         watermark(ctx)
 
 
-class S6(Scene):  # cofre, ruleta y Anillo de Poder, en el Taller Gnómico
+class S6(Scene):  # cofre, ruleta y Anillo Doble, en el Taller Gnómico
     t0, t1, shift = 20.5, 24.0, 3.5
 
     def setup(self):

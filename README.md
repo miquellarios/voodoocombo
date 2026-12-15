@@ -1,10 +1,10 @@
-# VoodooCombo 0.24.0
+# VoodooCombo 0.25.0
 
 Party game de arena de **2 a 4 jugadores**: muñecos vudú de trapo se pelean durante 90 segundos en mazmorras con trampas, recogen doblones, encadenan combos y se quitan corazones con habilidades apuntadas con el ratón.
 
 Proyecto **DevChallenge3** de la asignatura de Proyecto (2º DAM, Institut Baix Camp), hecho por **Miquel Larios** y **Joel Puyo**. Motor: Godot 4.7.2, GDScript tipado y renderizador GL Compatibility.
 
-> **Estado:** casi versión final. El juego está completo para jugar contra bots y en red local. **Solo falta el online desde casa**, que está haciendo Joel con Photon y Firebase (ver `docs/PLAN-HOST-PHOTON.md`).
+> **Estado:** versión final del juego (0.25.0). Está completo para jugar contra bots y en red local. **Solo falta el online desde casa**, que está haciendo Joel con Photon y Firebase (ver `docs/PLAN-HOST-PHOTON.md`). En GitHub solo se usa la rama `main`.
 
 | Menú | Sala |
 |---|---|
@@ -39,12 +39,15 @@ Proyecto **DevChallenge3** de la asignatura de Proyecto (2º DAM, Institut Baix 
 
 - Partidas de **90 s**. Gana quien tiene más **puntos = doblones que llevas + 5 por cada baja**.
 - Cada muñeco tiene **3 corazones**. Los golpes de habilidad, las trampas y la niebla de la zona quitan uno.
-- Al caer sueltas tus doblones por el suelo (como mucho 10 monedas que valen entre todas lo que llevabas) y vuelves a los 3 s.
+- Al caer, el muñeco revienta en relleno y alfileres, sueltas tus doblones por el suelo (como mucho 10 monedas que valen entre todas lo que llevabas) y vuelves a los 3 s por un portal.
 - **Combos:** encadena doblones seguidos. x2 a partir de 5 y x3 ("¡VOODOO COMBO!") a partir de 12. Cada doblón suma como mucho 5.
 - **Cofres:** sueltan un hechizo. Solo hay un hueco y se lanza con E.
 - **A los 45 s llueven doblones** por toda la arena.
 - **A los 25 s la zona se cierra** una vez: fuera de ella, la niebla quita corazones.
+- **Últimos 10 s:** cada doblón vale el doble, el reloj late en rojo y la música se acelera. Da para remontar.
+- **Anunciador:** ¡PRIMERA SANGRE!, ¡DOBLE BAJA!, ¡TRIPLE BAJA!, ¡MASACRE! y ¡REMONTADA!
 - **Cámara lenta** un momento tras una baja tuya y en el último segundo de la partida.
+- **Cámara fija** con toda la arena a la vista.
 - El dash no golpea: sirve para moverse y esquivar.
 
 Los modos Último en Pie y Codicia 2v2 siguen en el código (`GameConfig.MODES_GUARDADOS`), pero están apagados: el equipo decidió dejar un solo modo que funcione muy bien.
@@ -99,7 +102,7 @@ La arena se vota en la sala: 4 mapas en las esquinas y ruleta si hay empate.
 ## Ajustes y accesibilidad
 
 - Idioma: español, catalán e inglés.
-- Cámara que sigue al jugador o fija (toda la arena).
+- Cámara fija con toda la arena (por defecto) o que sigue al jugador.
 - Ventana o pantalla completa, volumen de música y efectos, vibración del mando.
 - **Reducir movimiento** (quita temblores, tirones de cámara y cámara lenta) y **reducir destellos**.
 

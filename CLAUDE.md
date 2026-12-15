@@ -24,7 +24,7 @@
 - **El online lo hace Joel con Photon y Firebase** (ver `docs/PLAN-HOST-PHOTON.md`). Lo de Oracle queda aparcado.
 - Claude no toca el código de red (`net/`); los personajes nuevos funcionan con lo que ya viaja en los snapshots (proyectiles y zonas van enteros).
 
-Antes de empezar, Codex lee el "Registro de Claude" de `docs/BITACORA.md`.
+Antes de empezar, Codex lee el "Registro de Claude" de `docs/BITACORA.md`. En GitHub solo hay una rama, `main`; el `AGENTS.md` de la raíz describe el juego tal como está ahora.
 
 ## 3. Estado actual (01/12/2026)
 
@@ -42,6 +42,7 @@ Antes de empezar, Codex lee el "Registro de Claude" de `docs/BITACORA.md`.
 | **21 (claridad)** | Claude, 15/12/2026, misma rama (v0.22.0), **sin fusionar a `main` hasta que Miquel lo apruebe**: muñecos 2D con contorno (`tools/arte/personajes2d.py`) en partida, menú, sala, taquilla, podio y retratos; cámara que sigue al jugador (opción "Cámara fija" en Ajustes); marcador mínimo; proyectiles 2D más grandes y lentos con franja de aviso; golpes que empujan; efectos de habilidades con contorno; zona una sola vez; retos y medallas solo al final; arenas más limpias. |
 | **22 (muñecos y sensación)** | Claude, 15/12/2026, misma rama (v0.23.0), **sin fusionar a `main` hasta que Miquel lo apruebe**: vuelven los muñecos vudú de las primeras versiones, ahora por piezas y animados en código (`tools/arte/personajes_vudu.py`, de frente); dash con impacto (estirón, inclinación, estela, polvo, anillo, aterrizaje con rebote y tirón de cámara); lanzar con retroceso; golpes con destello blanco, inclinación y temblor. |
 | **23 (personajes y pulido)** | Claude, 15/12/2026, fusionada a `main` el 15/12/2026 a petición de Miquel (v0.24.0, "casi la versión final"; el `README.md` lo resume todo): **8 personajes nuevos** (12 en total: `GameConfig.CHARACTER_IDS`, kits en `SkillRules.KITS`, dibujos de `tools/arte/modular.py` por piezas con `personajes_vudu.py`, iconos con `export_fase23.py`), taquilla de 6 × 2 con desbloqueo por nivel (`CHARACTER_UNLOCK_LEVELS`) y botón PROBAR (campo de práctica con muñeco de paja), lluvia de doblones a mitad de partida, cámara lenta tras una baja tuya y al final, dificultad de bots en la sala local, premios divertidos en el podio (`MatchRanking.fun_awards`). |
+| **24 (pulido final)** | Claude, 15/12/2026, en `main` (v0.25.0): cámara fija con toda la arena, muñecos +25 %, bajas con relleno y alfileres, portal al volver, anunciador, últimos 10 s con doblones dobles, bots de cuerpo a cuerpo que persiguen, nombres de hechizos originales y `AGENTS.md` al día. **Desde aquí Claude no toca el código salvo arreglos que pidan**: Joel integra el online. |
 
 **Cómo probar el online sin Oracle** (lo que hace Claude):
 - `tools/test-network.sh voodoo ws`: servidor WebSocket + 5 clientes headless.
@@ -82,7 +83,7 @@ Cada fase de la 11 en adelante tiene su carpeta con dos archivos:
 - `FASE-N.md`: los bloques para Codex;
 - `AGENTS.md`: cómo queda el juego al terminar esa fase.
 
-Al empezar una fase, Codex copia ese `AGENTS.md` a la raíz. El de la raíz ahora es el de la fase 13 (la 14 y la 15 traen el suyo).
+Esos `AGENTS.md` por fase son históricos. El de la raíz se reescribió en la fase 24 y describe el juego actual.
 
 Lo que falló al probar la fase 9 (todo está en la fase 10):
 - los hechizos se lanzaban solos, sin pulsar E;
