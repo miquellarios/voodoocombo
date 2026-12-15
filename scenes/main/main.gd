@@ -159,6 +159,16 @@ var zone_edge_strength := 0.25
 var respawn_rings: Array[Dictionary] = []
 var kill_feed_layer: Control = null
 var heart_lost_at := {}
+# Fase 22 (sensación): inclinación suavizada, dash (inicio, aterrizaje y estela), golpes y lanzamientos.
+var feel_lean := {}
+var feel_time := {}
+var dash_was := {}
+var dash_start_at := {}
+var dash_end_at := {}
+var puppet_trails := {}
+var hit_dir := {}
+var cast_dir := {}
+var camera_kick := Vector2.ZERO
 var fps_layer: CanvasLayer = null
 var taunt_pop_times := {}
 var match_sheets := {}
@@ -762,7 +772,12 @@ func _handle_events(events: Array) -> void:
 				if int(event.get("order", 0)) == 0: Sfx.play("coin_spawn", randf_range(0.95, 1.1), 0.55)
 			"dash_started":
 				var dash_dir: Vector2 = event.get("dir", Vector2.RIGHT)
-				_emit_dust(Vector2(event.pos) + Vector2(0, 20), -dash_dir, 6, 70.0)
+				# Fase 22: arranque con más impacto (polvo detrás, anillo en los pies y un tirón de cámara).
+				_emit_dust(Vector2(event.pos) + Vector2(0, 20), -dash_dir, GameConfig.FEEL_DASH_DUST, 120.0)
+				if int(event.player) < players.size():
+					dash_start_at[int(event.player)] = elapsed
+					world_rings.append({"pos": Vector2(event.pos) + Vector2(0, 20), "time": GameConfig.PICKUP_RING_SECONDS * 0.7, "color": Color(players[int(event.player)].color).lightened(0.4)})
+				if int(event.player) == local_player: camera_kick += dash_dir.normalized() * GameConfig.CAMERA_KICK_DASH
 				Sfx.play("whoosh", randf_range(0.92, 1.1), 1.0 if int(event.player) == local_player else 0.4)
 			"player_bump":
 				_emit_stars(event.pos, 6, 1.0)
@@ -789,6 +804,16 @@ func _handle_events(events: Array) -> void:
 			"player_hit":
 				heart_lost_at[int(event.victim)] = elapsed
 				if int(event.victim) < players.size():
+					# Fase 22: hacia dónde le han dado (para que se incline y salga despedido hacia ese lado).
+					var victim_pos: Vector2 = players[int(event.victim)].pos
+					var from_pos: Vector2 = players[int(event.attacker)].pos if int(event.attacker) >= 0 and int(event.attacker) < players.size() else victim_pos + Vector2(0, 30)
+					var push_dir := (victim_pos - from_pos).normalized() if victim_pos.distance_to(from_pos) > 1.0 else Vector2.RIGHT
+					hit_dir[int(event.victim)] = push_dir
+					if int(event.victim) == local_player:
+						camera_kick += push_dir * GameConfig.CAMERA_KICK_HIT
+						Fx.shake.emit(GameConfig.FEEL_HIT_SHAKE)
+					elif int(event.attacker) == local_player:
+						camera_kick += push_dir * GameConfig.CAMERA_KICK_HIT * 0.4
 					var hit_at: Vector2 = Vector2(players[int(event.victim)].pos) + Vector2(0, -24)
 					hit_flashes.append({"pos": hit_at, "time": 0.0, "color": GameConfig.HEART_COLOR if int(event.attacker) >= 0 else Color(0.8, 0.6, 1.0)})
 					var hit_mine := int(event.victim) == local_player or int(event.attacker) == local_player
@@ -3628,36 +3653,113 @@ func _draw_puppet_player(i: int, player: Dictionary, anim_name: String, facing: 
 	puppet_facing[i] = side
 	var flip := _flip_amount(i, side < 0.0)
 	var pos: Vector2 = player.pos
-	var speed_ratio := clampf(Vector2(player.vel).length() / GameConfig.PLAYER_SPEED, 0.0, 1.0)
+	var vel: Vector2 = player.vel
+	var speed_ratio := clampf(vel.length() / GameConfig.PLAYER_SPEED, 0.0, 1.0)
+	var calm := Settings.reduce_motion
+	var dt := clampf(elapsed - float(feel_time.get(i, elapsed)), 0.0, 0.1)
+	feel_time[i] = elapsed
+	var dash_now := float(player.get("dash_left", 0.0)) > 0.0
+	var dash_dir: Vector2 = Vector2(player.get("dash_dir", Vector2.RIGHT)).normalized()
+	var feet := OFFSET + pos + Vector2(0.0, GameConfig.PLAYER_FEET_BELOW)
+	# Fase 22: aterrizaje del dash (polvo a los lados y aplastón con rebote).
+	if dash_now and not bool(dash_was.get(i, false)) and elapsed - float(dash_start_at.get(i, -10.0)) > 0.1: dash_start_at[i] = elapsed
+	if not dash_now and bool(dash_was.get(i, false)):
+		dash_end_at[i] = elapsed
+		if not calm:
+			_emit_dust(pos + Vector2(0, 20), Vector2.LEFT, 3, 60.0)
+			_emit_dust(pos + Vector2(0, 20), Vector2.RIGHT, 3, 60.0)
+	dash_was[i] = dash_now
+	var since_hit := elapsed - float(heart_lost_at.get(i, -10.0))
+	var since_dash := elapsed - float(dash_start_at.get(i, -10.0))
+	var since_land := elapsed - float(dash_end_at.get(i, -10.0))
+	# Qué pose: golpe > dash > lanzar > andar o quieto.
 	var pose_name := anim_name
 	var anim_time := 0.0
-	var since_hit := elapsed - float(heart_lost_at.get(i, -10.0))
-	if since_hit < 0.35:
+	if since_hit < GameConfig.FEEL_HIT_SECONDS:
 		pose_name = "hurt"
 		anim_time = since_hit
-	elif anim_name == "cast":
+	elif dash_now:
+		pose_name = "dash"
+	elif since_cast < GameConfig.CAST_ANIM_SECONDS:
+		pose_name = "cast"
 		anim_time = since_cast
-	elif anim_name == "walk" and speed_ratio < 0.15:
-		pose_name = "idle"
+	elif anim_name in ["dash", "cast"] or (anim_name == "walk" and speed_ratio < 0.15):
+		pose_name = "walk" if speed_ratio >= 0.15 else "idle"
 	var pose := Puppet.pose(pose_name, float(walk_cycles.get(i, 0.0)), speed_ratio, elapsed + i * 0.37, anim_time)
+	# Inclinación suavizada: hacia donde corre, mucho al esquivar, y hacia donde le empujan al recibir.
+	var lean_target := 0.0
+	if not calm:
+		lean_target = clampf(vel.x / GameConfig.PLAYER_SPEED, -1.0, 1.0) * GameConfig.FEEL_LEAN
+		if dash_now: lean_target = dash_dir.x * GameConfig.FEEL_DASH_LEAN
+	var lean := lerpf(float(feel_lean.get(i, 0.0)), lean_target, 1.0 - exp(-dt * GameConfig.FEEL_LEAN_SPEED))
+	feel_lean[i] = lean
+	var tilt := lean
+	var cast_offset := Vector2.ZERO
+	if not calm:
+		if since_hit < GameConfig.FEEL_HIT_SECONDS:
+			var u := since_hit / GameConfig.FEEL_HIT_SECONDS
+			var push: Vector2 = hit_dir.get(i, Vector2.RIGHT)
+			tilt += signf(push.x if absf(push.x) > 0.2 else 1.0) * GameConfig.FEEL_HIT_TILT * pow(1.0 - u, 2.0) * cos(u * PI * 1.4)
+		if since_cast < GameConfig.CAST_ANIM_SECONDS * 1.2:
+			# Retroceso al soltar la habilidad (en el golpe del brazo) y se inclina hacia donde lanza.
+			var aim: Vector2 = cast_dir.get(i, Vector2(player.get("look_dir", Vector2.RIGHT)))
+			var u := since_cast / (GameConfig.CAST_ANIM_SECONDS * 1.2)
+			var windup := sin(clampf(u / 0.3, 0.0, 1.0) * PI * 0.5) * (1.0 - clampf((u - 0.3) / 0.15, 0.0, 1.0))
+			var release := sin(clampf((u - 0.3) / 0.7, 0.0, 1.0) * PI) * (1.0 - u * 0.4)
+			cast_offset = -aim * GameConfig.FEEL_CAST_RECOIL * release + aim * 2.0 * windup
+			tilt += signf(aim.x) * (GameConfig.FEEL_CAST_LEAN * release - GameConfig.FEEL_CAST_LEAN * 0.6 * windup)
+	# Escala: la de siempre (arrancar, frenar, girar) + estirón en la dirección del dash/carrera + aplastón al aterrizar.
 	var extra := Fx.squash_scale(i) * _motion_scale(i, player, "side", side < 0.0)
 	if mode == "greed": extra *= TeamRules.scale_for(int(player.coins))
-	var feet := OFFSET + pos + Vector2(0.0, GameConfig.PLAYER_FEET_BELOW)
-	var since_hit_shake := elapsed - float(heart_lost_at.get(i, -10.0))
-	if since_hit_shake < GameConfig.HIT_SHAKE_SECONDS and not Settings.reduce_motion:
-		feet.x += sin(since_hit_shake * 70.0) * GameConfig.HIT_SHAKE_PIXELS * (1.0 - since_hit_shake / GameConfig.HIT_SHAKE_SECONDS)
-	# Al esquivar deja tres siluetas de su color detrás.
-	if player.dash_left > 0.0 and not Settings.reduce_motion:
-		var dash_dir: Vector2 = Vector2(player.dash_dir).normalized()
-		for ghost_index in 3:
-			var ghost_tint := Color(Color(player.color).lightened(0.35), 0.3 - ghost_index * 0.08)
-			Puppet.draw(self, character_id, color_id, feet - dash_dir * (ghost_index + 1) * GameConfig.DASH_AFTERIMAGE_SPACING, GameConfig.PUPPET_SCALE, flip, extra, pose, ghost_tint)
-	elif SpellRules.is_active(player, "boots") and Vector2(player.vel).length() > 60.0 and not Settings.reduce_motion:
-		var run_dir: Vector2 = Vector2(player.vel).normalized()
+	if not calm and since_land < GameConfig.FEEL_LAND_SECONDS:
+		var u := since_land / GameConfig.FEEL_LAND_SECONDS
+		var bounce := exp(-5.0 * u) * cos(u * PI * 2.5)
+		extra *= Vector2.ONE.lerp(GameConfig.FEEL_LAND_SQUASH, bounce)
+	var stretch := 0.0
+	var stretch_dir := Vector2.RIGHT
+	if not calm:
+		if dash_now:
+			stretch = lerpf(GameConfig.FEEL_DASH_STRETCH, GameConfig.FEEL_DASH_STRETCH * 0.35, clampf(since_dash / GameConfig.DASH_DURATION, 0.0, 1.0))
+			stretch_dir = dash_dir
+		elif speed_ratio > 0.1:
+			stretch = speed_ratio * GameConfig.FEEL_RUN_STRETCH
+			stretch_dir = vel.normalized()
+	var center := feet + Vector2(0.0, -GameConfig.FEEL_STRETCH_CENTER)
+	var base := Transform2D.IDENTITY
+	if stretch > 0.001:
+		var angle := stretch_dir.angle()
+		base = Transform2D(0.0, center) * Transform2D(angle, Vector2.ZERO) * Transform2D(0.0, Vector2(1.0 + stretch, 1.0 - stretch * 0.55), 0.0, Vector2.ZERO) * Transform2D(-angle, Vector2.ZERO) * Transform2D(0.0, -center)
+	feet += cast_offset
+	if since_hit < GameConfig.HIT_SHAKE_SECONDS and not calm:
+		feet.x += sin(since_hit * 70.0) * GameConfig.HIT_SHAKE_PIXELS * (1.0 - since_hit / GameConfig.HIT_SHAKE_SECONDS)
+	# Estela del dash: siluetas de su color en las posiciones de hace unas centésimas (sigue la curva real).
+	var trail: Array = puppet_trails.get(i, [])
+	if dash_now and not calm:
+		if trail.is_empty() or Vector2(trail[0].feet).distance_to(feet) > 2.0: trail.push_front({"feet": feet, "at": elapsed})
+	while not trail.is_empty() and elapsed - float(trail[trail.size() - 1].at) > GameConfig.FEEL_TRAIL_SECONDS: trail.pop_back()
+	puppet_trails[i] = trail
+	var trail_color := Color(player.color).lightened(0.35)
+	if trail.size() > 1:
+		if dash_now:
+			# Líneas de velocidad detrás.
+			var side_dir := dash_dir.orthogonal()
+			for line in 3:
+				var off := side_dir * (line - 1) * 12.0 + Vector2(0, -22.0)
+				var tail := feet + off - dash_dir * (28.0 + line * 8.0)
+				draw_line(tail, tail - dash_dir * (34.0 + 10.0 * (line % 2)), Color(1, 1, 1, 0.45), 2.5, true)
+		for index in range(trail.size() - 1, 0, -1):
+			var age := (elapsed - float(trail[index].at)) / GameConfig.FEEL_TRAIL_SECONDS
+			Puppet.draw(self, character_id, color_id, trail[index].feet, GameConfig.PUPPET_SCALE, flip, extra, pose, Color(trail_color, GameConfig.FEEL_TRAIL_ALPHA * (1.0 - age)), tilt, base)
+	elif SpellRules.is_active(player, "boots") and vel.length() > 60.0 and not calm:
+		var run_dir: Vector2 = vel.normalized()
 		for ghost_index in 2:
-			Puppet.draw(self, character_id, color_id, feet - run_dir * (ghost_index + 1) * 15.0, GameConfig.PUPPET_SCALE, flip, extra, pose, Color(0.75, 1.0, 0.85, 0.2 - ghost_index * 0.08))
+			Puppet.draw(self, character_id, color_id, feet - run_dir * (ghost_index + 1) * 15.0, GameConfig.PUPPET_SCALE, flip, extra, pose, Color(0.75, 1.0, 0.85, 0.2 - ghost_index * 0.08), tilt, base)
 	var tint := Color(1, 1, 1, 0.35) if bool(player.get("ghost", false)) else Color(1, 1, 1, blink_alpha)
-	Puppet.draw(self, character_id, color_id, feet, GameConfig.PUPPET_SCALE, flip, extra, pose, tint)
+	Puppet.draw(self, character_id, color_id, feet, GameConfig.PUPPET_SCALE, flip, extra, pose, tint, tilt, base)
+	# Destello blanco al recibir (se pinta el muñeco otra vez muy aclarado encima).
+	if since_hit < GameConfig.FEEL_HIT_FLASH_SECONDS and not Settings.reduce_flashes:
+		var flash := 1.0 - since_hit / GameConfig.FEEL_HIT_FLASH_SECONDS
+		Puppet.draw(self, character_id, color_id, feet, GameConfig.PUPPET_SCALE, flip, extra, pose, Color(GameConfig.FEEL_FLASH_BOOST, GameConfig.FEEL_FLASH_BOOST, GameConfig.FEEL_FLASH_BOOST, 0.85 * flash), tilt, base)
 	draw_set_transform(OFFSET)
 
 # Fase 20: estirón al arrancar, aplastón al frenar, estirón hacia donde se esquiva y un pellizco al cambiar de
@@ -3871,6 +3973,10 @@ func _update_camera(delta: float) -> void:
 		camera.reset_smoothing()
 	camera.position = target
 	camera.zoom = camera.zoom.lerp(Vector2.ONE * GameConfig.CAMERA_ZOOM, clampf(delta * 6.0, 0.0, 1.0))
+	# Fase 22: tirón corto de cámara (dash, golpe, lanzar) que vuelve solo.
+	if Settings.reduce_motion: camera_kick = Vector2.ZERO
+	camera_kick = camera_kick.limit_length(GameConfig.CAMERA_KICK_MAX).lerp(Vector2.ZERO, 1.0 - exp(-delta * GameConfig.CAMERA_KICK_RETURN))
+	camera.offset = camera_kick
 	if is_instance_valid(arrow_layer): arrow_layer.queue_redraw()
 
 ## Fase 21: de coordenadas del mundo dibujado (OFFSET + pos) a pantalla, para lo que se pinta encima (textos,
@@ -3981,6 +4087,8 @@ func _skill_event(event: Dictionary) -> void:
 			Sfx.play(str(sounds.get(skill, "throw")), randf_range(0.94, 1.06) * (0.7 if skill == "pit" else 1.0), volume)
 			Fx.squash[int(event.player)] = GameConfig.JUICE_SQUASH_SECONDS
 			cast_started_at[int(event.player)] = elapsed
+			cast_dir[int(event.player)] = direction.normalized() if direction.length() > 0.01 else Vector2.RIGHT
+			if int(event.player) == local_player: camera_kick -= direction.normalized() * GameConfig.CAMERA_KICK_CAST
 			if skill in ["ember", "skull", "wrench"]:
 				Fx.sparks(_ws(origin + OFFSET + direction * 28.0), _skill_color(skill), 5)
 				_glow_burst(origin + direction * 26.0 + Vector2(0, -20), _skill_color(skill), 8, 160.0, 7.0, 0.3)

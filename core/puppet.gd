@@ -7,6 +7,8 @@ extends RefCounted
 ## puede ajustar sin volver a renderizar.
 
 # Fase 21: muñecos 2D planos (tools/arte/personajes2d.py). Los 3D por piezas siguen en assets/characters/piezas.
+# Fase 22: los muñecos vudú de las primeras versiones, por piezas (tools/arte/personajes_vudu.py). Son de frente:
+# piezas.json trae "view": "front" y su propio "order" (brazos detrás del cuerpo y una pieza head_back).
 const FOLDER := "res://assets/characters/piezas2d"
 const META_PATH := FOLDER + "/piezas.json"
 const ORDER := ["leg_back", "leg_front", "arm_back", "body", "head", "arm_front"]
@@ -20,6 +22,16 @@ static func meta() -> Dictionary:
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(META_PATH))
 		if parsed is Dictionary: _meta = parsed
 	return _meta
+
+
+static func order() -> Array:
+	var custom: Variant = meta().get("order", null)
+	return custom if custom is Array and not (custom as Array).is_empty() else ORDER
+
+
+## Muñecos de frente (fase 22): al andar suben las piernas y se balancean, en vez de girar las piernas de lado.
+static func front_view() -> bool:
+	return str(meta().get("view", "side")) == "front"
 
 
 static func character(character_id: String, color: String) -> Dictionary:
@@ -44,8 +56,9 @@ static func available(character_id: String, color: String) -> bool:
 static func head_height(character_id: String, color: String, scale: float) -> float:
 	var data := character(character_id, color)
 	if data.is_empty(): return 0.0
-	var head: Dictionary = data.parts.get("head", {})
-	return (float(head.corner[1]) - float(data.feet[1])) * scale
+	var top := float(data.parts.get("head", {}).get("corner", [0, data.feet[1]])[1])
+	if data.parts.has("head_back"): top = minf(top, float(data.parts.head_back.corner[1]))
+	return (top - float(data.feet[1])) * scale
 
 
 ## Pose del títere. Devuelve ángulos (radianes) y desplazamientos (en píxeles del lienzo de las piezas).
@@ -69,6 +82,24 @@ static func pose(anim: String, phase: float, speed: float, time: float, anim_tim
 			p.head_off = Vector2(0.0, -2.0 * breathe)
 			p.arm_front = 0.12 * sin(time * 2.1)
 			p.arm_back = -0.12 * sin(time * 2.1 + 0.6)
+		"walk" when front_view():
+			# Fase 22: de frente, como los muñecos de las primeras versiones pero sin saltos: los pies suben por
+			# turnos, el cuerpo bota y se balancea de lado a lado, los brazos se mecen y la cabeza llega tarde.
+			var a := phase * TAU
+			var s := sin(a)
+			var c := cos(a)
+			var k := clampf(speed, 0.35, 1.0)
+			p.leg_front = 0.12 * s * k
+			p.leg_back = 0.12 * s * k
+			p.leg_front_off = Vector2(2.0 * s * k, -14.0 * maxf(0.0, c) * k)
+			p.leg_back_off = Vector2(2.0 * s * k, -14.0 * maxf(0.0, -c) * k)
+			p.bob = 11.0 * absf(c) * k
+			p.body_rot = (0.06 + 0.1 * s) * k
+			p.arm_front = (-0.25 - 0.45 * s) * k
+			p.arm_back = (0.25 - 0.45 * s) * k
+			p.head_rot = (-0.06 * s + 0.03 * sin(a * 2.0)) * k
+			p.head_off = Vector2(-1.5 * s * k, 3.0 * absf(s) * k)
+			p.squash = Vector2(1.0 + 0.06 * absf(s) * k, 1.0 - 0.07 * absf(s) * k)
 		"walk":
 			var a := phase * TAU
 			var s := sin(a)
@@ -85,6 +116,19 @@ static func pose(anim: String, phase: float, speed: float, time: float, anim_tim
 			p.head_rot = (-0.08 * sin(a * 2.0) - 0.04) * k
 			p.head_off = Vector2(0.0, 2.5 * absf(s) * k)   # la cabeza llega un poco tarde al bote
 			p.squash = Vector2(1.0 + 0.05 * absf(s) * k, 1.0 - 0.06 * absf(s) * k)
+		"dash" when front_view():
+			# Fase 22: de frente, encogido y con los brazos echados atrás (la inclinación la pone quien dibuja).
+			var wobble := sin(time * 40.0) * 0.06
+			p.body_rot = 0.1
+			p.leg_front_off = Vector2(4.0, -9.0)
+			p.leg_back_off = Vector2(-2.0, -5.0)
+			p.leg_front = 0.3
+			p.leg_back = -0.2
+			p.arm_front = 1.25 + wobble
+			p.arm_back = 1.05 - wobble
+			p.head_rot = -0.1
+			p.head_off = Vector2(-3.0, 2.0)
+			p.lift = 6.0
 		"dash":
 			var wobble := sin(time * 40.0) * 0.05
 			p.body_rot = 0.34
@@ -170,11 +214,12 @@ static func draw(canvas: CanvasItem, character_id: String, color: String, feet: 
 		"arm_back": body * _about(_pivot(parts, "arm_back"), float(pose_data.arm_back)),
 		"body": body,
 		"head": body * _about(_pivot(parts, "head"), float(pose_data.head_rot)) * Transform2D(0.0, pose_data.head_off),
+		"head_back": body * _about(_pivot(parts, "head"), float(pose_data.head_rot) * 1.25) * Transform2D(0.0, pose_data.head_off * 1.2),
 		"arm_front": body * _about(_pivot(parts, "arm_front"), float(pose_data.arm_front)),
 	}
 	var color_mod := Color(tint.r, tint.g, tint.b, tint.a * float(pose_data.alpha))
-	for part in ORDER:
-		if not parts.has(part): continue
+	for part in order():
+		if not parts.has(part) or not transforms.has(part): continue
 		var info: Dictionary = parts[part]
 		if part == "head" and bool(pose_data.get("blink", false)) and parts.has("head_blink"): info = parts["head_blink"]
 		var region := Rect2(float(info.region[0]), float(info.region[1]), float(info.region[2]), float(info.region[3]))
