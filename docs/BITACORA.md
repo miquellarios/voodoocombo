@@ -815,3 +815,23 @@ una buena sensación al recibir, al lanzar habilidades y al moverse". Versión 0
 
 Pruebas: `tests/run_tests.gd`, `tests/fase20/prediction_probe.gd`, `tools/test-network.sh voodoo ws`,
 `tools/test-skills-network.sh ws` y vídeo de partida (normal y a media velocidad), menú, sala y podio.
+
+## Registro de Claude (fase 23: personajes nuevos y pulido, 15/12/2026)
+
+Miquel: "añade muchos más personajes con diferentes habilidades y hazme propuestas para pulir el juego". Eligió los
+8 personajes de la propuesta de `tools/arte/modular.py` y todas las mejoras propuestas. Fusionado a `main` el mismo
+día para que Joel pueda trabajar en el online (Photon y Firebase). Versión 0.24.0, "casi la versión final".
+
+- **8 personajes nuevos** (12 en total, `GameConfig.CHARACTER_IDS`): Escarcha, Garfio, Calabazo, Ratero, Herrumbre,
+  Moho, Conde Hilo y Tizón, con 16 habilidades nuevas en `SkillRules`/`MatchSim` (gancho que atrae, zonas que frenan,
+  trampas, robo directo de doblones, humo que hace invisible, embestida, curación, murciélagos, tridente que
+  atraviesa, rastro de fuego). Los bots las usan. Dibujos por piezas con `personajes_vudu.py`, iconos con
+  `export_fase23.py` y proyectiles en `proyectiles2d.py`. Tests en `_test_new_characters`.
+- **Taquilla** de 6 × 2, desbloqueo por nivel (`CHARACTER_UNLOCK_LEVELS`) y botón PROBAR (práctica contra un muñeco
+  de paja quieto, sin zona ni experiencia).
+- **Lluvia de doblones** a los 45 s, **cámara lenta** tras una baja tuya y al final, **dificultad de los bots** en la
+  sala local (`BOT_LEVEL_TUNING`) y **premios divertidos** en el podio (`MatchRanking.fun_awards`).
+- Los bots cogen personajes distintos y variados (según el código de la sala).
+- Arreglo: el estado de sensación de la partida anterior (tiempos de dash y golpes) hacía dibujar un muñeco gigante
+  al empezar otra partida; ahora se borra al empezar (`_reset_feel_state`).
+- `README.md` reescrito con todo el juego.
