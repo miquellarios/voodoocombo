@@ -863,6 +863,10 @@ func _handle_events(events: Array) -> void:
 						slowmo_left = GameConfig.SLOWMO_KILL_SECONDS   # fase 23: tras el parón, un momento a cámara lenta
 					Fx.vibrate(1.0)
 				_show_kill_feed(killer, victim, int(event.get("coins", 0)))
+				# Fase 24: baja espectacular (relleno, alfileres y trozos de tela) y anunciador.
+				_spawn_stuffing(Vector2(event.pos), Color(players[victim].color) if victim < players.size() else GameConfig.BONE_TEXT, kill_mine)
+				Sfx.play("stuffing", randf_range(0.92, 1.05), 1.0 if kill_mine else 0.55)
+				_track_kill_announce(killer, victim)
 			"respawned":
 				var spawn_at: Vector2 = Vector2(event.pos)
 				_emit_dust(spawn_at, Vector2.UP, 10, 90.0)
@@ -870,6 +874,10 @@ func _handle_events(events: Array) -> void:
 				_glow_burst(spawn_at + Vector2(0, -20), Color(0.75, 0.6, 1.0, 0.9), 18, 200.0, 8.0, 0.5)
 				respawn_rings.append({"pos": spawn_at, "time": 0.0, "color": players[int(event.player)].color if int(event.player) < players.size() else GameConfig.BONE_TEXT})
 				if int(event.player) == local_player: Sfx.play_tone(660, 0.12)
+				# Fase 24: sale de un portal en el suelo con un rebote.
+				portals.append({"pos": spawn_at, "time": 0.0, "color": players[int(event.player)].color if int(event.player) < players.size() else GameConfig.BONE_TEXT})
+				spawn_pop_at[int(event.player)] = elapsed
+				Sfx.play("portal", 1.0, 0.9 if int(event.player) == local_player else 0.4)
 			"challenge":
 				pass   # fase 21: los retos se ven al final, en los resultados (Miquel: "retos y medallas al final")
 			"medal":
@@ -1157,7 +1165,9 @@ func _update_hud() -> void:
 		var seconds := maxi(0, ceili(remaining))
 		time_label.text = ("3 · 2 · 1" if state == "countdown" else "%d:%02d" % [seconds / 60, seconds % 60])
 		_set_label_color(time_label, GameConfig.EMBER if remaining <= 15.0 and mode == "voodoo" else GameConfig.BONE_TEXT)
+		_update_final_rush(time_label)
 	var leader := _leader_index() if not players.is_empty() else -1
+	_track_comeback(leader)
 	if leader != last_leader_index:
 		last_leader_index = leader
 		leader_name_since = elapsed
@@ -2772,6 +2782,10 @@ func _update_world_fx(delta: float) -> void:
 		coin_spawn_fx[key] = float(coin_spawn_fx[key]) + delta
 		if float(coin_spawn_fx[key]) > GameConfig.COIN_SPAWN_SECONDS: coin_spawn_fx.erase(key)
 	countdown_go_left = maxf(0.0, countdown_go_left - delta)
+	_update_stuffing(delta)
+	for portal_index in range(portals.size() - 1, -1, -1):
+		portals[portal_index].time = float(portals[portal_index].time) + delta
+		if float(portals[portal_index].time) >= GameConfig.PORTAL_SECONDS: portals.remove_at(portal_index)
 	if state != "playing": return
 	for index in players.size():
 		var walk_speed := Vector2(players[index].get("vel", Vector2.ZERO)).length()
@@ -3067,6 +3081,7 @@ func _draw() -> void:
 		draw_string(name_draw.font, name_draw.pos, name_draw.text, HORIZONTAL_ALIGNMENT_CENTER, GameConfig.PLAYER_NAME_WIDTH, GameConfig.PLAYER_NAME_FONT_SIZE, name_draw.color)
 	for heart_draw in heart_draws: _draw_heart_row(heart_draw.pos, int(heart_draw.hp), int(heart_draw.player))
 	_draw_world_stars()
+	_draw_stuffing()
 	_draw_skill_shots()
 	_draw_skill_fx()
 	for projectile in pin_projectiles:
@@ -3360,6 +3375,7 @@ func _show_kill_feed(killer: int, victim: int, coins_lost: int) -> void:
 	tween.tween_callback(line.queue_free)
 
 func _draw_respawn_rings() -> void:
+	_draw_portals()
 	for ring in respawn_rings:
 		var t := float(ring.time) / 0.6
 		draw_arc(Vector2(ring.pos) + Vector2(0, 20), lerpf(10.0, 60.0, t), 0.0, TAU, 40, Color(ring.color, 1.0 - t), 4.0 * (1.0 - t) + 1.0, true)
@@ -3802,6 +3818,11 @@ func _draw_puppet_player(i: int, player: Dictionary, anim_name: String, facing: 
 			tilt += signf(aim.x) * (GameConfig.FEEL_CAST_LEAN * release - GameConfig.FEEL_CAST_LEAN * 0.6 * windup)
 	# Escala: la de siempre (arrancar, frenar, girar) + estirón en la dirección del dash/carrera + aplastón al aterrizar.
 	var extra := Fx.squash_scale(i) * _motion_scale(i, player, "side", side < 0.0)
+	var since_spawn := _since(spawn_pop_at, i)
+	if not calm and since_spawn < GameConfig.SPAWN_POP_SECONDS:
+		var su := since_spawn / GameConfig.SPAWN_POP_SECONDS
+		var pop := 1.0 - exp(-5.0 * su) * cos(su * PI * 2.2) * 0.8
+		extra *= Vector2(pop, pop * (1.0 + 0.18 * (1.0 - su)))
 	if mode == "greed": extra *= TeamRules.scale_for(int(player.coins))
 	if not calm and since_land < GameConfig.FEEL_LAND_SECONDS:
 		var u := since_land / GameConfig.FEEL_LAND_SECONDS
@@ -4600,6 +4621,17 @@ func _reset_feel_state() -> void:
 	for state_dict in [feel_lean, feel_time, dash_was, dash_start_at, dash_end_at, puppet_trails, hit_dir, cast_dir, heart_lost_at, cast_started_at]:
 		state_dict.clear()
 	camera_kick = Vector2.ZERO
+	stuffing.clear()
+	portals.clear()
+	spawn_pop_at.clear()
+	kill_times.clear()
+	deficit_peak.clear()
+	announce_queue.clear()
+	first_blood_done = false
+	final_rush_shown = false
+	if is_instance_valid(announce_layer): announce_layer.queue_free()
+	announce_layer = null
+	announce_busy = false
 
 # Fase 23: invisible mientras dura su humo (se deduce de la zona, así vale también en el online).
 func _smoke_hidden(index: int) -> bool:
@@ -4737,3 +4769,264 @@ func _draw_aim() -> void:
 		var a := tick * PI * 0.5
 		draw_line(aim_world + Vector2.from_angle(a) * (r - 4.0), aim_world + Vector2.from_angle(a) * (r + 5.0), reticle_color, 2.2, true)
 	draw_circle(aim_world, 1.8, reticle_color)
+
+
+# ---------------------------------------------------------------------------------------------
+# Fase 24: bajas espectaculares, portal al volver, anunciador y últimos 10 s con tensión.
+# ---------------------------------------------------------------------------------------------
+var stuffing: Array[Dictionary] = []
+var portals: Array[Dictionary] = []
+var spawn_pop_at := {}
+var kill_times := {}
+var deficit_peak := {}
+var first_blood_done := false
+var final_rush_shown := false
+var announce_layer: CanvasLayer
+var announce_queue: Array[Dictionary] = []
+var announce_busy := false
+var rush_vignette: TextureRect
+const STUFFING_PIN_HEADS := [Color("e8413c"), Color("ffd23f"), Color("3fa7ff"), Color("8be36b")]
+
+## Al morir, el muñeco revienta: algodón que cae despacio, alfileres que giran y trozos de su tela.
+func _spawn_stuffing(at: Vector2, color: Color, mine: bool) -> void:
+	if Settings.reduce_motion:
+		return
+	var origin := at + Vector2(0, 18)
+	var amount := 1.0 if mine else 0.7
+	for index in int(GameConfig.STUFFING_FLUFF * amount):
+		var direction := Vector2.from_angle(randf() * TAU)
+		stuffing.append({"kind": "fluff", "pos": origin + direction * randf_range(0.0, 8.0), "z": randf_range(20.0, 40.0), "vel": direction * randf_range(60.0, 230.0), "vz": randf_range(160.0, 380.0), "time": 0.0, "life": GameConfig.STUFFING_LIFE * randf_range(0.8, 1.15), "size": randf_range(4.0, 7.5), "rot": randf() * TAU, "spin": randf_range(-3.0, 3.0), "color": Color("f3ecdf").darkened(randf_range(0.0, 0.12))})
+	for index in GameConfig.STUFFING_PINS:
+		var direction := Vector2.from_angle(randf() * TAU)
+		stuffing.append({"kind": "pin", "pos": origin, "z": 30.0, "vel": direction * randf_range(140.0, 300.0), "vz": randf_range(280.0, 460.0), "time": 0.0, "life": GameConfig.STUFFING_LIFE * 1.2, "size": 15.0, "rot": randf() * TAU, "spin": randf_range(-18.0, 18.0), "color": STUFFING_PIN_HEADS[index % STUFFING_PIN_HEADS.size()]})
+	for index in GameConfig.STUFFING_PATCHES:
+		var direction := Vector2.from_angle(randf() * TAU)
+		stuffing.append({"kind": "patch", "pos": origin, "z": 26.0, "vel": direction * randf_range(90.0, 200.0), "vz": randf_range(200.0, 340.0), "time": 0.0, "life": GameConfig.STUFFING_LIFE * 1.1, "size": randf_range(7.0, 10.0), "rot": randf() * TAU, "spin": randf_range(-9.0, 9.0), "color": color})
+	world_rings.append({"pos": origin, "time": GameConfig.PICKUP_RING_SECONDS, "color": Color(1.0, 0.95, 0.9)})
+
+func _update_stuffing(delta: float) -> void:
+	for index in range(stuffing.size() - 1, -1, -1):
+		var piece: Dictionary = stuffing[index]
+		piece.time = float(piece.time) + delta
+		if float(piece.time) >= float(piece.life):
+			stuffing.remove_at(index)
+			continue
+		var fluff := str(piece.kind) == "fluff"
+		var gravity := GameConfig.STUFFING_GRAVITY * (0.42 if fluff else 1.0)
+		var airborne := float(piece.z) > 0.0 or float(piece.vz) > 0.0
+		if airborne:
+			piece.vz = float(piece.vz) - gravity * delta
+			piece.z = float(piece.z) + float(piece.vz) * delta
+			piece.rot = float(piece.rot) + float(piece.spin) * delta
+			if fluff: piece.vel = Vector2(piece.vel) * (1.0 - minf(1.0, 1.8 * delta))
+			if float(piece.z) <= 0.0:
+				piece.z = 0.0
+				# Rebota un poco (los alfileres más) y se queda en el suelo.
+				piece.vz = -float(piece.vz) * (0.42 if str(piece.kind) == "pin" else 0.25)
+				if float(piece.vz) < 60.0: piece.vz = 0.0
+				piece.vel = Vector2(piece.vel) * 0.55
+				piece.spin = float(piece.spin) * 0.4
+		else:
+			piece.vel = Vector2(piece.vel) * (1.0 - minf(1.0, 7.0 * delta))
+		piece.pos = Vector2(piece.pos) + Vector2(piece.vel) * delta
+
+func _draw_stuffing() -> void:
+	for piece in stuffing:
+		var fade := clampf((float(piece.life) - float(piece.time)) / 0.5, 0.0, 1.0)
+		var ground: Vector2 = piece.pos
+		var at := ground - Vector2(0.0, float(piece.z))
+		var size := float(piece.size)
+		if float(piece.z) > 2.0:
+			draw_circle(ground, size * 0.7, Color(0, 0, 0, 0.18 * fade))
+		match str(piece.kind):
+			"fluff":
+				var shrink := 0.6 + 0.4 * fade
+				var tint: Color = piece.color
+				for blob in 3:
+					var offset := Vector2.from_angle(float(piece.rot) + blob * TAU / 3.0) * size * 0.45
+					draw_circle(at + offset, size * 0.62 * shrink + 1.2, Color(0.25, 0.2, 0.3, 0.55 * fade))
+				for blob in 3:
+					var offset := Vector2.from_angle(float(piece.rot) + blob * TAU / 3.0) * size * 0.45
+					draw_circle(at + offset, size * 0.62 * shrink, Color(tint, fade))
+			"pin":
+				var direction := Vector2.from_angle(float(piece.rot))
+				var tip := at + direction * size * 0.5
+				var head := at - direction * size * 0.5
+				draw_line(tip, head, Color(0.1, 0.08, 0.12, 0.7 * fade), 3.5, true)
+				draw_line(tip, head, Color(0.85, 0.87, 0.92, fade), 1.8, true)
+				draw_circle(head, 3.6, Color(0.1, 0.08, 0.12, 0.7 * fade))
+				draw_circle(head, 2.8, Color(piece.color, fade))
+			"patch":
+				var points := PackedVector2Array()
+				for corner in 4:
+					var radius := size * (1.0 if corner % 2 == 0 else 0.7)
+					points.append(at + Vector2.from_angle(float(piece.rot) + corner * TAU / 4.0 + 0.3) * radius)
+				var outline := points.duplicate()
+				outline.append(points[0])
+				draw_colored_polygon(points, Color(piece.color, fade))
+				draw_polyline(outline, Color(0.1, 0.08, 0.12, 0.8 * fade), 1.6, true)
+				draw_line(points[0].lerp(points[2], 0.25), points[0].lerp(points[2], 0.75), Color(1, 1, 1, 0.55 * fade), 1.2, true)
+
+## Portal en el suelo: se abre, gira y se cierra mientras el muñeco sale de él.
+func _draw_portals() -> void:
+	for portal in portals:
+		var t := float(portal.time) / GameConfig.PORTAL_SECONDS
+		var open := smoothstep(0.0, 0.18, t) * (1.0 - smoothstep(0.7, 1.0, t))
+		if open <= 0.01: continue
+		var center: Vector2 = Vector2(portal.pos) + Vector2(0, 22)
+		var radius := 40.0 * open
+		var color: Color = portal.color
+		var fill := PackedVector2Array()
+		var inner := PackedVector2Array()
+		for step in 32:
+			var angle := step * TAU / 32.0
+			fill.append(center + Vector2(cos(angle) * radius, sin(angle) * radius * 0.42))
+			inner.append(center + Vector2(cos(angle) * radius * 0.62, sin(angle) * radius * 0.26))
+		draw_colored_polygon(fill, Color("140a22", 0.92))
+		draw_colored_polygon(inner, Color(color.lerp(Color("b98cff"), 0.5), 0.45))
+		for arm in 3:
+			var swirl := PackedVector2Array()
+			for step in 14:
+				var u := step / 13.0
+				var angle := elapsed * 7.0 + arm * TAU / 3.0 + u * 2.6
+				var r := radius * lerpf(1.0, 0.35, u)
+				swirl.append(center + Vector2(cos(angle) * r, sin(angle) * r * 0.42))
+			draw_polyline(swirl, Color(color.lightened(0.45), 0.9 * open), 2.5, true)
+		draw_arc(center, radius, 0.0, TAU, 36, Color(color.lightened(0.3), open), 2.0, true)
+
+## Anunciador: PRIMERA SANGRE, DOBLE BAJA, TRIPLE BAJA, MASACRE y REMONTADA.
+func _track_kill_announce(killer: int, victim: int) -> void:
+	if killer < 0 or killer == victim or killer >= players.size() or practice_mode: return
+	var times: Array = kill_times.get(killer, [])
+	times = times.filter(func(at: float) -> bool: return elapsed - at <= GameConfig.ANNOUNCE_MULTI_WINDOW)
+	times.append(elapsed)
+	kill_times[killer] = times
+	if times.size() >= 4: _announce("ann_multi", killer)
+	elif times.size() == 3: _announce("ann_triple", killer)
+	elif times.size() == 2: _announce("ann_double", killer)
+	elif not first_blood_done: _announce("ann_first_blood", killer)
+	first_blood_done = true
+
+func _track_comeback(leader: int) -> void:
+	if state != "playing" or leader < 0 or players.size() < 2 or practice_mode: return
+	var top := int(players[leader].score)
+	for index in players.size():
+		deficit_peak[index] = maxi(int(deficit_peak.get(index, 0)), top - int(players[index].score))
+	if leader == last_leader_index or last_leader_index < 0: return
+	# Solo si pasa a ir primero de verdad (sin empate) después de ir muy por detrás.
+	for index in players.size():
+		if index != leader and int(players[index].score) >= top: return
+	if int(deficit_peak.get(leader, 0)) >= GameConfig.ANNOUNCE_COMEBACK_DEFICIT and elapsed >= GameConfig.ANNOUNCE_COMEBACK_MIN_ELAPSED:
+		deficit_peak[leader] = 0
+		_announce("ann_comeback", leader)
+
+func _announce(key: String, player_index: int, subtitle: String = "", subtitle_color: Color = Color.WHITE) -> void:
+	var sub := subtitle
+	var sub_color := subtitle_color
+	if sub == "" and player_index >= 0 and player_index < players.size():
+		sub = String(players[player_index].name)
+		sub_color = Color(players[player_index].color).lightened(0.25)
+	var entry := {"title": I18n.t(key), "sub": sub, "color": sub_color, "mine": player_index == local_player or player_index < 0}
+	if announce_busy:
+		if announce_queue.size() < 3: announce_queue.append(entry)
+		return
+	_show_announce(entry)
+
+func _show_announce(entry: Dictionary) -> void:
+	if not is_instance_valid(announce_layer):
+		announce_layer = CanvasLayer.new()
+		announce_layer.layer = 21
+		Settings.scale_canvas_layer(announce_layer)
+		add_child(announce_layer)
+	announce_busy = true
+	var box := Control.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.size = Vector2(1280, 120)
+	box.position = Vector2(0, 168)
+	box.pivot_offset = Vector2(640, 40)
+	announce_layer.add_child(box)
+	var title := Label.new()
+	title.text = str(entry.title)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.size = Vector2(1280, 80)
+	title.add_theme_font_override("font", ThemeBuilder.title_font(58))
+	title.add_theme_font_size_override("font_size", 58)
+	title.add_theme_color_override("font_color", GameConfig.EMBER)
+	title.add_theme_constant_override("outline_size", 14)
+	title.add_theme_color_override("font_outline_color", Color("0b0710"))
+	title.add_theme_color_override("font_shadow_color", Color(1.0, 0.42, 0.17, 0.45))
+	title.add_theme_constant_override("shadow_outline_size", 22)
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(title)
+	var sub := Label.new()
+	sub.text = str(entry.sub)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.position = Vector2(0, 74)
+	sub.size = Vector2(1280, 34)
+	sub.add_theme_font_override("font", ThemeBuilder.font("Oswald-Bold.woff2"))
+	sub.add_theme_font_size_override("font_size", 26)
+	sub.add_theme_color_override("font_color", entry.color)
+	sub.add_theme_constant_override("outline_size", 8)
+	sub.add_theme_color_override("font_outline_color", Color("0b0710"))
+	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(sub)
+	Sfx.play("announce", 1.0, 1.0 if bool(entry.mine) else 0.75)
+	var tween := box.create_tween()
+	if not Settings.reduce_motion:
+		box.scale = Vector2.ONE * 2.6
+		box.rotation = deg_to_rad(-7.0)
+		box.modulate.a = 0.0
+		tween.set_parallel(true)
+		tween.tween_property(box, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tween.tween_property(box, "rotation", 0.0, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tween.tween_property(box, "modulate:a", 1.0, 0.08)
+		tween.chain().tween_callback(func(): Fx.shake.emit(5.0 if bool(entry.mine) else 2.5))
+		tween.chain().tween_property(box, "scale", Vector2.ONE * 1.05, 0.12)
+		tween.chain().tween_property(box, "scale", Vector2.ONE, 0.12)
+		tween.chain().tween_interval(GameConfig.ANNOUNCE_SECONDS - 0.75)
+		tween.chain().tween_property(box, "position:y", box.position.y - 40.0, 0.3).set_ease(Tween.EASE_IN)
+		tween.parallel().tween_property(box, "modulate:a", 0.0, 0.3)
+		tween.chain().tween_callback(func(): _announce_done(box))
+	else:
+		tween.tween_interval(GameConfig.ANNOUNCE_SECONDS)
+		tween.tween_callback(func(): _announce_done(box))
+
+func _announce_done(box: Control) -> void:
+	if is_instance_valid(box): box.queue_free()
+	announce_busy = false
+	if not announce_queue.is_empty(): _show_announce(announce_queue.pop_front())
+
+## Últimos 10 s: aviso, reloj que late en rojo y borde rojo que late con él.
+func _update_final_rush(time_label: Label) -> void:
+	var rush := state == "playing" and mode == "voodoo" and remaining <= GameConfig.FINAL_RUSH_SECONDS and remaining > 0.0 and not practice_mode
+	if rush and not final_rush_shown:
+		final_rush_shown = true
+		_announce("ann_final", -1, I18n.t("ann_final_sub"), GameConfig.GOLD)
+	var beat := 0.0
+	if rush:
+		beat = exp(-(1.0 - fposmod(remaining, 1.0)) * 7.0)
+	time_label.pivot_offset = time_label.size * 0.5
+	time_label.scale = Vector2.ONE * (1.0 + (0.0 if Settings.reduce_motion else 0.22 * beat) + (0.08 if rush else 0.0))
+	if rush: _set_label_color(time_label, GameConfig.HEART_COLOR.lerp(Color.WHITE, beat * 0.5))
+	if rush_vignette == null or not is_instance_valid(rush_vignette):
+		if not rush or hud_root == null: return
+		rush_vignette = TextureRect.new()
+		rush_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rush_vignette.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		rush_vignette.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		rush_vignette.stretch_mode = TextureRect.STRETCH_SCALE
+		var gradient := Gradient.new()
+		gradient.offsets = PackedFloat32Array([0.0, 0.74, 1.0])
+		gradient.colors = PackedColorArray([Color(0.9, 0.1, 0.12, 0.0), Color(0.9, 0.1, 0.12, 0.0), Color(0.9, 0.08, 0.1, 0.85)])
+		var texture := GradientTexture2D.new()
+		texture.gradient = gradient
+		texture.fill = GradientTexture2D.FILL_RADIAL
+		texture.fill_from = Vector2(0.5, 0.5)
+		texture.fill_to = Vector2(1.08, 0.5)
+		texture.width = 256
+		texture.height = 144
+		rush_vignette.texture = texture
+		hud_root.add_child(rush_vignette)
+		hud_root.move_child(rush_vignette, 0)
+	var strength := 0.0 if Settings.reduce_flashes else GameConfig.FINAL_RUSH_VIGNETTE
+	rush_vignette.modulate.a = (strength * (0.45 + 0.55 * beat)) if rush else 0.0

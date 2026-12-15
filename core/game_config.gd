@@ -576,7 +576,7 @@ const CAMERA_AIM_LEAD_MAX := 70.0
 const CAMERA_LIMITS := Rect2(0, -40, 1280, 780)   # hasta dónde puede ir (incluye los muros)
 const OFFSCREEN_ARROW_MARGIN := 34.0
 const OFFSCREEN_ARROW_AREA := Rect2(36, 96, 1208, 520)
-const PUPPET_SCALE := 0.34                    # fase 20: tamaño del muñeco por piezas (lienzo de 320 px)
+const PUPPET_SCALE := 0.425                   # fase 20: tamaño del muñeco por piezas (lienzo de 320 px)
 const MOVE_KICK_SPEED := 60.0
 const WALK_STRIDE_PIXELS := 200.0             # lo que avanza un paso completo (12 fotogramas) a ritmo normal                 # a partir de esta velocidad cuenta como "andando"
 const MOVE_KICK_SECONDS := 0.18
@@ -807,7 +807,7 @@ const HUD_SPELL_X := 158.0
 # Pulido: recordatorio de habilidades encima de los botones al empezar la partida.
 const SKILL_INTRO_POSITION := Vector2(14.0, 532.0)
 const SKILL_INTRO_SIZE := Vector2(430.0, 96.0)
-const SKILL_INTRO_SECONDS := 6.0
+const SKILL_INTRO_SECONDS := 5.0
 const SKILL_INTRO_FADE := 1.2
 
 # Pulido: muñecos 3D animados en el menú principal, de pie en las peanas del fondo (pies en el centro de cada peana).
@@ -835,3 +835,19 @@ const BOT_TAUNT_SECONDS := 1.2
 const BOT_CATCHUP_MARGIN := 5        # "muy por delante": más de 5 puntos + 5 % por encima de la mejor persona
 const BOT_YIELD_RATIO := 0.8         # no van a por una moneda que una persona tiene a menos del 80 % de su distancia
 const BOT_SPARE_HUMAN_SECONDS := 5.0  # tras recibir un golpe, los bots no apuntan a esa persona durante este tiempo
+
+# --- Fase 24: pulido final -------------------------------------------------------------------
+const FINAL_RUSH_SECONDS := 10.0          # últimos 10 s: el reloj late, la música sube y los doblones valen doble
+const FINAL_RUSH_COIN_MULT := 2
+const FINAL_RUSH_VIGNETTE := 0.22         # borde rojo que late (0 = nada)
+const STUFFING_FLUFF := 16                # relleno de algodón que sale al morir
+const STUFFING_PINS := 4                  # alfileres que salen volando
+const STUFFING_PATCHES := 3               # trozos de tela del color del jugador
+const STUFFING_LIFE := 2.2
+const STUFFING_GRAVITY := 950.0
+const PORTAL_SECONDS := 0.8               # portal en el suelo al volver
+const SPAWN_POP_SECONDS := 0.45           # el muñeco sale del portal con un rebote
+const ANNOUNCE_SECONDS := 1.7
+const ANNOUNCE_MULTI_WINDOW := 4.5        # dos bajas del mismo en este tiempo = DOBLE BAJA
+const ANNOUNCE_COMEBACK_DEFICIT := 10     # ir 10 puntos por detrás y pasar a primero = REMONTADA
+const ANNOUNCE_COMEBACK_MIN_ELAPSED := 25.0

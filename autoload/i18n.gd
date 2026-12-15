@@ -96,6 +96,10 @@ func _init() -> void:
 	strings.ca.merge({"name_placeholder": "El teu nom"}, true)
 	strings.en.merge({"name_placeholder": "Your name"}, true)
 	# Fase 19: muertes.
+	# Fase 24: anunciador y últimos 10 s.
+	strings.es.merge({"ann_first_blood": "¡PRIMERA SANGRE!", "ann_double": "¡DOBLE BAJA!", "ann_triple": "¡TRIPLE BAJA!", "ann_multi": "¡MASACRE!", "ann_comeback": "¡REMONTADA!", "ann_final": "¡ÚLTIMOS 10 SEGUNDOS!", "ann_final_sub": "Los doblones valen el doble"}, true)
+	strings.ca.merge({"ann_first_blood": "PRIMERA SANG!", "ann_double": "DOBLE BAIXA!", "ann_triple": "TRIPLE BAIXA!", "ann_multi": "MASSACRE!", "ann_comeback": "REMUNTADA!", "ann_final": "ÚLTIMS 10 SEGONS!", "ann_final_sub": "Els doblons valen el doble"}, true)
+	strings.en.merge({"ann_first_blood": "FIRST BLOOD!", "ann_double": "DOUBLE KILL!", "ann_triple": "TRIPLE KILL!", "ann_multi": "RAMPAGE!", "ann_comeback": "COMEBACK!", "ann_final": "FINAL 10 SECONDS!", "ann_final_sub": "Coins are worth double"}, true)
 	strings.es.merge({"ko": "¡KO!", "kill_feed": "%s eliminó a %s", "kill_feed_self": "%s cayó", "you_died": "TE HAN ELIMINADO", "respawn_in": "Vuelves en %d", "zone_hurt": "¡La niebla quema!"}, true)
 	strings.ca.merge({"ko": "KO!", "kill_feed": "%s ha eliminat %s", "kill_feed_self": "%s ha caigut", "you_died": "T'HAN ELIMINAT", "respawn_in": "Tornes en %d", "zone_hurt": "La boira crema!"}, true)
 	strings.en.merge({"ko": "KO!", "kill_feed": "%s took out %s", "kill_feed_self": "%s fell", "you_died": "YOU WERE TAKEN OUT", "respawn_in": "Back in %d", "zone_hurt": "The fog burns!"}, true)

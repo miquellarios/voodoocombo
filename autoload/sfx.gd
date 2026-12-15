@@ -65,9 +65,13 @@ func _music_loop(layer: int) -> AudioStreamWAV:
 
 func music(combo: int, frenzy: bool, seconds: float) -> void:
 	targets = [1.0, 1.0 if combo >= 5 else 0.0, 1.0 if combo >= 12 else 0.0]
-	for layer in layers: layer.pitch_scale = 1.25 * pow(2.0,2.0/12.0) if frenzy else 1.0
+	# Fase 24: los últimos 10 s la música sube un poco más y suena un latido cada segundo.
+	var pitch := 1.0
+	if frenzy: pitch = 1.25 * pow(2.0, 2.0 / 12.0)
+	if seconds <= GameConfig.FINAL_RUSH_SECONDS: pitch = 1.25 * pow(2.0, 4.0 / 12.0)
+	for layer in layers: layer.pitch_scale = pitch
 	var second := ceili(seconds)
-	if second <= 10 and second != last_second: play_tone(65,0.16,0.2)
+	if second <= GameConfig.FINAL_RUSH_SECONDS and second != last_second and second > 0: play("heartbeat", 1.0 + (10 - second) * 0.03, 1.0)
 	last_second = second
 
 func stop_music() -> void:
@@ -112,6 +116,34 @@ func _make(sound: String) -> AudioStreamWAV:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(sound)
 	match sound:
+		"heartbeat":
+			# Fase 24: latido "pum-pum" de los últimos 10 s.
+			return _render(0.42, func(t: float, i: int, count: int) -> float:
+				var a := exp(-t * 30.0) * sin(TAU * lerpf(70.0, 45.0, minf(1.0, t * 8.0)) * t)
+				var t2 := t - 0.2
+				var b := exp(-t2 * 34.0) * sin(TAU * lerpf(62.0, 40.0, minf(1.0, t2 * 8.0)) * t2) * 0.8 if t2 > 0.0 else 0.0
+				return (a + b) * 0.75)
+		"stuffing":
+			# Fase 24: la baja. Golpe sordo con un "puf" de tela que se rompe.
+			var last := [0.0]
+			return _render(0.5, func(t: float, i: int, count: int) -> float:
+				var p := float(i) / count
+				last[0] = lerpf(last[0], rng.randf_range(-1.0, 1.0), lerpf(0.5, 0.05, p))
+				var thump := sin(TAU * lerpf(120.0, 38.0, minf(1.0, t * 6.0)) * t) * exp(-t * 9.0)
+				return (thump * 0.7 + last[0] * exp(-t * 7.0) * 0.5) * minf(1.0, float(i) / 30.0))
+		"announce":
+			# Fase 24: golpe del anunciador. Acorde que sube con un bombo grave debajo.
+			return _render(0.7, func(t: float, i: int, count: int) -> float:
+				var env := minf(1.0, float(i) / 60.0) * exp(-t * 4.5)
+				var chord := sin(TAU * 220.0 * t) * 0.35 + sin(TAU * 329.6 * t) * 0.28 + sin(TAU * 440.0 * t * (1.0 + 0.02 * t)) * 0.22
+				var kick := sin(TAU * lerpf(140.0, 45.0, minf(1.0, t * 7.0)) * t) * exp(-t * 10.0)
+				return (chord * env + kick * 0.6) * 0.55)
+		"portal":
+			# Fase 24: vuelves de la tumba. Barrido que sube.
+			return _render(0.45, func(t: float, i: int, count: int) -> float:
+				var p := float(i) / count
+				var freq := lerpf(220.0, 880.0, p * p)
+				return sin(TAU * freq * t + sin(TAU * 7.0 * t) * 2.0) * sin(p * PI) * 0.22)
 		"coin":
 			# "cling": dos notas brillantes que se apagan rápido.
 			return _render(0.16, func(t: float, i: int, count: int) -> float:
