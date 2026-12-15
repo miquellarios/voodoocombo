@@ -796,7 +796,8 @@ func _update_skill_shots(delta: float) -> void:
 					(shot.near as Array).append(target)
 					if _dodging(target): events.append({"type": "near_miss", "player": target})
 				continue
-			var landed := _skill_hit(target, owner, kind, direction, SkillRules.EMBER_PUSH if kind == "ember" else 0.0)
+			var push: float = {"ember": SkillRules.EMBER_PUSH, "skull": SkillRules.SKULL_PUSH, "wrench": SkillRules.WRENCH_PUSH}.get(kind, 0.0)
+			var landed := _skill_hit(target, owner, kind, direction, push)
 			(shot.hit as Array).append(target)
 			if landed and kind == "skull":
 				players[target].slow_left = SkillRules.SKULL_SLOW_SECONDS
@@ -923,7 +924,7 @@ func _blink(index: int, target: Vector2) -> void:
 		if not _is_enemy(index, victim) or _dodging(victim): continue
 		var offset: Vector2 = Vector2(players[victim].pos) - Vector2(player.pos)
 		if offset.length() <= SkillRules.BLINK_BURST_RADIUS + GameConfig.PLAYER_RADIUS:
-			_skill_hit(victim, index, "blink", offset.normalized() if offset.length() > 1.0 else Vector2.RIGHT, 70.0)
+			_skill_hit(victim, index, "blink", offset.normalized() if offset.length() > 1.0 else Vector2.RIGHT, 110.0)
 
 # Busca el punto libre más cercano al objetivo yendo hacia atrás por la línea desde el jugador.
 func _clear_point(origin: Vector2, target: Vector2) -> Vector2:
@@ -1143,7 +1144,7 @@ func _update_safe_zone(delta: float) -> void:
 		return
 	var thresholds: Array = GameConfig.VOODOO_ZONE_TIMES
 	for step_index in range(thresholds.size()):
-		var step := step_index + 1
+		var step := (step_index + 1) * GameConfig.VOODOO_ZONE_STEP_SIZE
 		var threshold := float(thresholds[step_index])
 		if safe_zone_warning_step < step and remaining <= threshold + GameConfig.ZONE_WARNING_SECONDS:
 			safe_zone_warning_step = step

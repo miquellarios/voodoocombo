@@ -286,7 +286,7 @@ func _test_nickname_rules() -> void:
 
 func _test_safe_zone() -> void:
 	_check(ZoneRules.safe_rect(GameConfig.ZONE_MAX_STEPS).size == Vector2(GameConfig.ZONE_FINAL_GRID_SIZE) * GameConfig.CELL_SIZE, "safe zone reaches 18 by 9 cells")
-	_check(ZoneRules.step_for_remaining(25.0) == 3, "zone uses mode-specific closing times")
+	_check(ZoneRules.step_for_remaining(30.0) == 0 and ZoneRules.step_for_remaining(25.0) == GameConfig.VOODOO_ZONE_STEP_SIZE, "the zone closes once, at 25 s")
 	var drain := ZoneRules.advance_drain(GameConfig.ZONE_DRAIN_INTERVAL, 3.0, GameConfig.ZONE_DRAIN_INTERVAL)
 	_check(int(drain.ticks) == 4, "outside player loses four coins in three seconds")
 
@@ -359,6 +359,10 @@ func _test_skills() -> void:
 	_check(ember_sim.skill_shots.size() == 1, "ember ball is a real projectile")
 	for _frame in 20: ember_sim._update_skill_shots(1.0 / 30.0)
 	_check(int(ember_sim.players[1].hp) == GameConfig.PLAYER_HEARTS - 1 and int(ember_sim.players[1].coins) == 10, "ember ball hits and takes one heart (fase 19)")
+	# Fase 21: el golpe empuja hacia donde iba la bola.
+	var before_push: Vector2 = ember_sim.players[1].pos
+	for _frame in 12: ember_sim.step(1.0 / 30.0, [{}, {}] as Array[Dictionary])
+	_check(float(ember_sim.players[1].pos.x) - before_push.x > SkillRules.EMBER_PUSH * 0.6, "a skill hit pushes the victim (fase 21)")
 
 	# Fase 19: la fosa quita un corazón y deja atrapado.
 	var pit_sim := _skill_sim("nigro", "gnomo")

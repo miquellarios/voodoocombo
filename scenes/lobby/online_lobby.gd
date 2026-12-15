@@ -1125,11 +1125,19 @@ func _draw() -> void:
 			draw_set_transform(feet + Vector2(0, 14), 0.0, Vector2(1.0, 0.26))
 			draw_arc(Vector2.ZERO, 106.0, 0.0, TAU, 64, Color("7ed957", 0.6), 5.0, true)
 			draw_circle(Vector2.ZERO, 100.0, Color("7ed957", 0.08))
-		draw_set_transform(feet + Vector2(0, -lift), angle, scale_value * GameConfig.LOBBY_DOLL_SCALE)
-		var meta := CharacterAnim.metadata()
 		var anim_name := "win" if row != 0 else "idle"
-		var frame_index := CharacterAnim.frame_at(meta, anim_name, animation_time + slot * 0.37)
-		draw_texture_rect_region(sheet, Rect2(-112, -CharacterAnim.feet_y(meta), 224, 256), Rect2(frame_index * 224, (row if row != 0 else CharacterAnim.row(meta, "idle", "down")) * 256, 224, 256))
+		var color_id: String = ["coral", "azul", "lima", "hueso"][color_index]
+		if Puppet.available(str(player.character), color_id):
+			# Fase 21: muñeco 2D (títere), como en la partida y el menú.
+			var base := Transform2D(angle, scale_value * GameConfig.LOBBY_DOLL_SCALE, 0.0, feet + Vector2(0, -lift))
+			var doll_time := animation_time + slot * 0.9
+			var pose_data := Puppet.pose(anim_name, fposmod(doll_time * 1.6, 1.0), 1.0, doll_time, doll_time)
+			Puppet.draw(self, str(player.character), color_id, Vector2.ZERO, PuppetView.SCALE_IN_FRAME, 1.0, Vector2.ONE, pose_data, Color.WHITE, 0.0, base)
+		else:
+			draw_set_transform(feet + Vector2(0, -lift), angle, scale_value * GameConfig.LOBBY_DOLL_SCALE)
+			var meta := CharacterAnim.metadata()
+			var frame_index := CharacterAnim.frame_at(meta, anim_name, animation_time + slot * 0.37)
+			draw_texture_rect_region(sheet, Rect2(-112, -CharacterAnim.feet_y(meta), 224, 256), Rect2(frame_index * 224, (row if row != 0 else CharacterAnim.row(meta, "idle", "down")) * 256, 224, 256))
 		draw_set_transform(Vector2.ZERO)
 		if item.begins_with("dance"):
 			draw_string(ThemeDB.fallback_font, center + Vector2(55, -155 - lift), "♪", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, GameConfig.EMBER)

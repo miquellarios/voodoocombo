@@ -110,12 +110,12 @@ var results_elapsed := 0.0
 var results_ranking: Array[Dictionary] = []
 var results_awards: Dictionary = {}
 var results_xp := 0
-var results_characters: Array[TextureRect] = []
+var results_characters: Array[PuppetView] = []
 var results_bubbles: Array[Dictionary] = []
 var results_emote_cooldown := 0.0
 var settings_return_state := "menu"
 var result_bot_emote_at: Array[float] = []
-var character_preview: TextureRect
+var character_preview: PuppetView
 var character_preview_id := "mago"
 var character_idle := 0.0
 var locker_tab := "character"
@@ -134,12 +134,15 @@ var nick_line_edit: LineEdit
 var nick_error_label: Label
 var nick_dialog_returns_to_characters := false
 var player_name_font: Font
-var menu_dolls: Array[TextureRect] = []
+var menu_dolls: Array[PuppetView] = []
 var player_facing := {}
 # Fase 20: pequeñas animaciones hechas en código sobre las hojas: arrancar/frenar, darse la vuelta y cambiar
 # de dirección (índice del jugador → momento y tipo).
 var move_kicks := {}
 var walk_cycles := {}
+# Fase 21: cámara que te sigue con zoom (estilo LoL). Solo en partida; en menús y resultados, sin cámara.
+var camera: Camera2D
+var arrow_layer: Node2D
 var puppet_facing := {}   # fase 20: 1 mirando a la derecha, -1 a la izquierda (el títere solo se ve de lado)   # fase 20: las piernas van al ritmo de lo que avanza el muñeco (no patina)
 var was_moving := {}
 var facing_signs := {}
@@ -463,6 +466,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST: Net.stop_host_server()
 
 func _process(delta: float) -> void:
+	_update_camera(delta)
 	if state in ["loading", "countdown", "playing"]: _audit_match_node_growth(delta)
 	if state == "playing" and pickup_streak_value > 0:
 		pickup_streak_time = maxf(0.0, pickup_streak_time - delta)
@@ -570,7 +574,9 @@ func _process(delta: float) -> void:
 			if zone_display_rect.size == Vector2.ZERO or Settings.reduce_motion: zone_display_rect = safe_rect
 			var close_step := minf(1.0, delta * GameConfig.ZONE_CLOSE_SPEED)
 			zone_display_rect = Rect2(zone_display_rect.position.lerp(safe_rect.position, close_step), zone_display_rect.size.lerp(safe_rect.size, close_step))
-			fog_material.set_shader_parameter("safe_bounds", Vector4(OFFSET.x + zone_display_rect.position.x, OFFSET.y + zone_display_rect.position.y, OFFSET.x + zone_display_rect.end.x, OFFSET.y + zone_display_rect.end.y))
+			var zone_a := _ws(OFFSET + zone_display_rect.position)
+			var zone_b := _ws(OFFSET + zone_display_rect.end)
+			fog_material.set_shader_parameter("safe_bounds", Vector4(zone_a.x, zone_a.y, zone_b.x, zone_b.y))
 			fog_material.set_shader_parameter("scroll_time", 0.0 if Settings.reduce_motion else elapsed * GameConfig.ZONE_FOG_SCROLL_SPEED)
 			var outside := local_player < players.size() and mode == "voodoo" and float(players[local_player].get("dead_left", 0.0)) <= 0.0 and not safe_rect.has_point(players[local_player].pos)
 			zone_burn = move_toward(zone_burn, 1.0 if outside and not Settings.reduce_flashes else 0.0, delta * 3.0)
@@ -731,7 +737,7 @@ func _handle_events(events: Array) -> void:
 			var mine_pickup := int(event.player) == local_player
 			# Fase 17: menos ruido visual. Las monedas que vuelan al marcador y el anillo grande son solo tuyos;
 			# las de los rivales hacen un destello pequeño.
-			if mine_pickup: Fx.fly_coin(event.pos + OFFSET, label.global_position + label.size * 0.5)
+			if mine_pickup: Fx.fly_coin(_ws(event.pos + OFFSET), label.global_position + label.size * 0.5)
 			world_rings.append({"pos": event.pos, "time": GameConfig.PICKUP_RING_SECONDS * (1.0 if mine_pickup else 0.6), "color": GameConfig.EMBER if int(event.combo) >= 12 else GameConfig.GOLD})
 			Sfx.play("coin", pow(2.0, mini(int(event.combo), GameConfig.JUICE_COMBO_PITCH_STEPS) / 12.0), 1.0 if mine_pickup else 0.25)
 			if int(event.player) == local_player:
@@ -741,12 +747,12 @@ func _handle_events(events: Array) -> void:
 				pickup_streak_position = players[local_player].pos
 				if int(event.combo) == 5: Fx.shake.emit(1.5)
 			if int(event.player) < players.size() and SpellRules.is_active(players[int(event.player)], "ring"):
-				Fx.sparks(event.pos + OFFSET, GameConfig.GOLD, 3)
+				Fx.sparks(_ws(event.pos + OFFSET), GameConfig.GOLD, 3)
 		if event.type == "player_hit" and int(event.attacker) >= 0 and int(event.dropped) > 0 and bool(event.get("direct", false)) and score_number_labels.size() > int(event.victim):
 			# Robo directo (fosa de almas): los doblones vuelan de un marcador al otro.
 			Fx.fly_coin(score_number_labels[int(event.victim)].global_position, score_number_labels[int(event.attacker)].global_position)
 			if int(event.attacker) == local_player or int(event.victim) == local_player:
-				Fx.pop(I18n.t("steal"), players[int(event.attacker)].pos + OFFSET, GameConfig.EMBER)
+				Fx.pop(I18n.t("steal"), _ws(players[int(event.attacker)].pos + OFFSET), GameConfig.EMBER)
 		if event.type == "player_hit" and int(event.dropped) >= GameConfig.JUICE_HEAVY_COINS and (int(event.victim) == local_player or int(event.attacker) == local_player): _camera_punch()
 		match str(event.type):
 			"skill_cast", "skill_hit", "skill_end", "skill_bounce", "blink", "blast", "pit_open", "mine_armed", "coin_grabbed", "zone_end":
@@ -790,7 +796,7 @@ func _handle_events(events: Array) -> void:
 				Sfx.play("hit", randf_range(0.92, 1.08), 1.0 if int(event.victim) == local_player or int(event.attacker) == local_player else 0.5)
 			"deposit":
 				if int(event.team) >= 0 and int(event.team) < team_scores.size(): team_scores[int(event.team)] += int(event.value)
-				Fx.fly_coin(event.pos + OFFSET, event.base + OFFSET)
+				Fx.fly_coin(_ws(event.pos + OFFSET), _ws(event.base + OFFSET))
 				Sfx.play_tone(420,0.04)
 			"round_over":
 				Fx.pop(I18n.t("round") % int(event.next_round), Vector2(640,300), GameConfig.EMBER)
@@ -800,7 +806,7 @@ func _handle_events(events: Array) -> void:
 				_load_match_art()
 				Fx.pop(I18n.t("objective_" + mode),Vector2(640,230),GameConfig.EMBER)
 			"eliminated":
-				Fx.sparks(event.pos + OFFSET, GameConfig.BONE_TEXT, 24)
+				Fx.sparks(_ws(event.pos + OFFSET), GameConfig.BONE_TEXT, 24)
 			# Fase 19: muertes y vuelta a la partida.
 			"player_killed":
 				var victim := int(event.victim)
@@ -809,8 +815,8 @@ func _handle_events(events: Array) -> void:
 				var kill_mine := victim == local_player or killer == local_player
 				_emit_dust(Vector2(event.pos), Vector2.UP, 8 if kill_mine else 5, 120.0)
 				if kill_mine:
-					Fx.sparks(at, GameConfig.HEART_COLOR, 18)
-					Fx.pop(I18n.t("ko"), at + Vector2(0, -70), GameConfig.HEART_COLOR)
+					Fx.sparks(_ws(at), GameConfig.HEART_COLOR, 18)
+					Fx.pop(I18n.t("ko"), _ws(at + Vector2(0, -70)), GameConfig.HEART_COLOR)
 					_glow_burst(Vector2(event.pos) + Vector2(0, -20), GameConfig.HEART_COLOR, 18, 320.0, 9.0, 0.55)
 				else:
 					_glow_burst(Vector2(event.pos) + Vector2(0, -20), GameConfig.HEART_COLOR, 8, 220.0, 7.0, 0.45)
@@ -824,42 +830,16 @@ func _handle_events(events: Array) -> void:
 			"respawned":
 				var spawn_at: Vector2 = Vector2(event.pos)
 				_emit_dust(spawn_at, Vector2.UP, 10, 90.0)
-				Fx.sparks(spawn_at + OFFSET, players[int(event.player)].color if int(event.player) < players.size() else GameConfig.BONE_TEXT, 18)
+				Fx.sparks(_ws(spawn_at + OFFSET), players[int(event.player)].color if int(event.player) < players.size() else GameConfig.BONE_TEXT, 18)
 				_glow_burst(spawn_at + Vector2(0, -20), Color(0.75, 0.6, 1.0, 0.9), 18, 200.0, 8.0, 0.5)
 				respawn_rings.append({"pos": spawn_at, "time": 0.0, "color": players[int(event.player)].color if int(event.player) < players.size() else GameConfig.BONE_TEXT})
 				if int(event.player) == local_player: Sfx.play_tone(660, 0.12)
 			"challenge":
-				if int(event.player) == local_player:
-					Fx.pop(I18n.t("challenge_done") + " · " + I18n.t("challenge_" + str(event.challenge)), GameConfig.NOTICE_TOAST_POSITION, GameConfig.EMBER)
+				pass   # fase 21: los retos se ven al final, en los resultados (Miquel: "retos y medallas al final")
 			"medal":
-				var index := int(event.player)
-				if index < score_cards.size() and is_instance_valid(score_cards[index]):
-					# Pulido: la medalla va dentro de su tarjeta (se mueve con ella) y entra con un rebote.
-					var card := score_cards[index]
-					var badge := TextureRect.new()
-					badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-					badge.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-					badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-					var atlas := AtlasTexture.new()
-					atlas.atlas = MEDALS_TEXTURE
-					atlas.region = Rect2(maxi(0, GameConfig.MEDAL_IDS.find(str(event.medal))) * 128, 0, 128, 128)
-					badge.texture = atlas
-					badge.size = Vector2(34, 34)
-					badge.position = Vector2(card.size.x - 98.0, (card.size.y - 34.0) * 0.5)
-					badge.pivot_offset = badge.size * 0.5
-					badge.scale = Vector2.ONE * (1.0 if Settings.reduce_motion else 0.2)
-					card.add_child(badge)
-					var tween := badge.create_tween()
-					if not Settings.reduce_motion: tween.tween_property(badge, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-					tween.tween_interval(GameConfig.JUICE_MEDAL_SECONDS)
-					tween.tween_property(badge, "modulate:a", 0.0, 0.3)
-					tween.tween_callback(badge.queue_free)
-					if index == local_player and index < players.size():
-						# Fase 20: debajo del reloj, no encima del muñeco (tapaba la pelea).
-						Fx.pop(I18n.t("medal_" + str(event.medal)), GameConfig.NOTICE_TOAST_POSITION, GameConfig.GOLD)
-					Sfx.play_tone(980,0.12)
+				pass   # fase 21: las medallas se ven al final, en los resultados
 			"combo_lost":
-				Fx.sparks(event.pos + OFFSET, Color("b8a9d1"), 8)
+				Fx.sparks(_ws(event.pos + OFFSET), Color("b8a9d1"), 8)
 				Sfx.play_tone(110, 0.06)
 				if int(event.player) == local_player and pickup_streak_value > 0: _finish_pickup_streak()
 			"social":
@@ -873,7 +853,7 @@ func _handle_events(events: Array) -> void:
 				expression.compile("\\{([^}]+)\\}")
 				for token in expression.search_all(text):
 					text = text.replace(token.get_string(), I18n.t(token.get_string(1)))
-				Fx.pop(text, event.position, event.color)
+				Fx.pop(text, _ws(event.position), event.color)
 				if text == I18n.t("voodoo_combo") and int(event.get("player", -1)) == local_player:
 					_camera_punch()
 					Fx.flash()
@@ -889,12 +869,12 @@ func _handle_events(events: Array) -> void:
 			"item_used":
 				_spawn_spell_effect(event)
 			"cloak_broken":
-				Fx.sparks(event.pos + OFFSET, GameConfig.FROST_COLOR, 10)
+				Fx.sparks(_ws(event.pos + OFFSET), GameConfig.FROST_COLOR, 10)
 				Sfx.play_tone(GameConfig.SPELL_SOUND_CLOAK * 1.4, 0.1)
 			"frost_ended":
-				Fx.sparks(event.pos + OFFSET, GameConfig.FROST_COLOR, GameConfig.SPELL_CRYSTAL_COUNT)
+				Fx.sparks(_ws(event.pos + OFFSET), GameConfig.FROST_COLOR, GameConfig.SPELL_CRYSTAL_COUNT)
 			"sheep_transformed", "sheep_ended":
-				Fx.sparks(event.pos + OFFSET, GameConfig.BONE_TEXT, GameConfig.SPELL_SMOKE_PARTICLES)
+				Fx.sparks(_ws(event.pos + OFFSET), GameConfig.BONE_TEXT, GameConfig.SPELL_SMOKE_PARTICLES)
 				Sfx.play_tone(GameConfig.SPELL_SOUND_SHEEP * (1.2 if event.type == "sheep_ended" else 1.0), 0.12)
 			"spell_projectile_impact", "spell_projectile_end":
 				spell_effects.append({"kind":"impact","item":"pin","pos":event.pos,"age":0.0,"duration":GameConfig.SPELL_CAST_EFFECT_SECONDS})
@@ -1115,7 +1095,9 @@ func _update_hud() -> void:
 	_fade_covered_score_cards()
 	if fog_material != null and mode != "greed":
 		var bounds := ZoneRules.safe_rect(safe_zone_step)
-		fog_material.set_shader_parameter("safe_bounds", Vector4(OFFSET.x + bounds.position.x, OFFSET.y + bounds.position.y, OFFSET.x + bounds.end.x, OFFSET.y + bounds.end.y))
+		var bounds_a := _ws(OFFSET + bounds.position)
+		var bounds_b := _ws(OFFSET + bounds.end)
+		fog_material.set_shader_parameter("safe_bounds", Vector4(bounds_a.x, bounds_a.y, bounds_b.x, bounds_b.y))
 		fog_material.set_shader_parameter("scroll_time",0.0 if Settings.reduce_motion else elapsed * GameConfig.ZONE_FOG_SCROLL_SPEED)
 	if state == "playing" and not players.is_empty(): Sfx.music(int(players[local_player].combo), frenzy_notified, remaining)
 	if mode == "greed":
@@ -1280,12 +1262,23 @@ func _layout_score_cards(order: Array[int]) -> void:
 		if not active: continue
 		var x: float = positions[visual_slot]
 		var local := player_index == local_player
-		score_cards[player_index].size.x = GameConfig.SCORE_CARD_GREED_WIDTH if mode == "greed" else (GameConfig.SCORE_CARD_LOCAL_WIDTH if local else 280.0)
+		score_cards[player_index].size.x = GameConfig.SCORE_CARD_GREED_WIDTH if mode == "greed" else (GameConfig.SCORE_CARD_LOCAL_WIDTH if local else GameConfig.SCORE_CARD_RIVAL_WIDTH)
+		# Fase 21 (marcador mínimo): la tuya grande a la izquierda; los rivales, pequeños y más apagados a la derecha.
+		if mode != "greed":
+			score_cards[player_index].pivot_offset = Vector2.ZERO
+			score_cards[player_index].scale = Vector2.ONE if local else Vector2.ONE * GameConfig.SCORE_CARD_RIVAL_SCALE
+			score_cards[player_index].modulate.a = 1.0 if local else GameConfig.SCORE_CARD_RIVAL_ALPHA
+			score_name_labels[player_index].size.x = 154.0 if local else GameConfig.SCORE_CARD_RIVAL_WIDTH - 118.0
+			score_number_labels[player_index].position.x = 216.0 if local else GameConfig.SCORE_CARD_RIVAL_WIDTH - 62.0
+			score_name_labels[player_index].text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			if not local:
+				var rival_width := GameConfig.SCORE_CARD_RIVAL_WIDTH * GameConfig.SCORE_CARD_RIVAL_SCALE + 6.0
+				x = 1274.0 - rival_width * (order.size() - visual_slot)
 		if mode == "greed":
 			score_name_labels[player_index].size.x = GameConfig.SCORE_CARD_GREED_WIDTH - 66.0
 			var ring := score_cards[player_index].get_node_or_null("OwnRing") as Control
 			if ring != null: ring.size.x = GameConfig.SCORE_CARD_GREED_WIDTH + 4.0
-		var target := Vector2(x, 8.0)
+		var target := Vector2(x, 8.0 if local or mode == "greed" else 12.0)
 		if score_cards[player_index].get_meta("score_layout_target", Vector2(-10000.0, -10000.0)) != target:
 			var first_layout := not score_cards[player_index].has_meta("score_layout_target")
 			score_cards[player_index].set_meta("score_layout_target", target)
@@ -1367,38 +1360,25 @@ func _build_menu() -> void:
 	var version_label := _hud_label(root, Vector2(1050, 674), Vector2(200, 28), 16, HORIZONTAL_ALIGNMENT_RIGHT)
 	version_label.text = "v" + GameConfig.PROJECT_VERSION
 
-# Pulido: los cuatro muñecos 3D, animados, sobre las peanas del fondo (antes eran 2D y estaban pintados en la imagen).
+# Fase 21: los cuatro muñecos 2D (títeres, como en la partida), animados sobre las peanas del fondo.
 func _build_menu_dolls(root: Control, background: Control) -> void:
 	menu_dolls.clear()
 	var kinds := ["mago", "trol", "gnomo", "nigro"]
 	var colors := ["coral", "azul", "lima", "hueso"]
 	for index in 4:
-		var sheet: Texture2D = load("res://assets/characters/%s_%s.png" % [kinds[index], colors[index]])
-		if sheet == null: continue
-		var doll := TextureRect.new()
+		if not Puppet.available(kinds[index], colors[index]): continue
+		var doll := PuppetView.new().setup(kinds[index], colors[index], "idle", index * 0.9)
 		doll.name = "MenuDoll%d" % index
-		doll.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		doll.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		doll.stretch_mode = TextureRect.STRETCH_SCALE
-		var atlas := AtlasTexture.new()
-		atlas.atlas = sheet
-		atlas.region = Rect2(0, 0, 224, 256)
-		doll.texture = atlas
-		doll.size = Vector2(224, 256) * GameConfig.MENU_DOLL_SCALE
+		doll.size = PuppetView.FRAME * GameConfig.MENU_DOLL_SCALE
 		var feet: Vector2 = GameConfig.MENU_DOLL_FEET[index]
-		doll.position = feet - Vector2(112.0, CharacterAnim.feet_y(character_metadata)) * GameConfig.MENU_DOLL_SCALE
-		doll.flip_h = feet.x > 640.0
-		doll.set_meta("phase", index * 0.37)
+		doll.position = feet - PuppetView.FEET * GameConfig.MENU_DOLL_SCALE
+		doll.flip = feet.x > 640.0
 		root.add_child(doll)
 		root.move_child(doll, background.get_index() + 1)
 		menu_dolls.append(doll)
 
 func _update_menu_dolls(delta: float) -> void:
-	menu_doll_time += delta
-	for doll in menu_dolls:
-		if not is_instance_valid(doll): continue
-		var frame := 0 if Settings.reduce_motion else CharacterAnim.frame_at(character_metadata, "idle", menu_doll_time + float(doll.get_meta("phase", 0.0)))
-		(doll.texture as AtlasTexture).region = Rect2(frame * 224, CharacterAnim.row(character_metadata, "idle", "down") * 256, 224, 256)
+	menu_doll_time += delta   # los muñecos (PuppetView) se animan solos
 
 func _set_trail_preview_color(color: Color) -> void:
 	if not is_instance_valid(locker_trail_preview): return
@@ -1459,13 +1439,10 @@ func _build_locker(tab: String) -> void:
 	locker_frame_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	locker_frame_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	preview_panel.add_child(locker_frame_preview)
-	character_preview = TextureRect.new()
-	character_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	character_preview = PuppetView.new().setup(character_preview_id, "coral")
 	character_preview.name = "CharacterPreview"
 	character_preview.position = GameConfig.LOCKER_CHARACTER_RECT.position
 	character_preview.size = GameConfig.LOCKER_CHARACTER_RECT.size
-	character_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	character_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	preview_panel.add_child(character_preview)
 	_update_character_preview()
 	locker_name_label = _hud_label(preview_panel, GameConfig.LOCKER_NAME_RECT.position, GameConfig.LOCKER_NAME_RECT.size, GameConfig.LOCKER_NAME_FONT_SIZE, HORIZONTAL_ALIGNMENT_CENTER)
@@ -1821,16 +1798,7 @@ func _cycle_character(direction: int) -> void:
 
 func _update_character_preview() -> void:
 	if not is_instance_valid(character_preview): return
-	var sheet: Texture2D = load("res://assets/characters/%s_coral.png" % character_preview_id)
-	if sheet == null: return
-	var idle: Dictionary = character_metadata.get("animations", {}).get("idle", {"frames": 6, "fps": 6})
-	var width := int(character_metadata.get("frame_w", 224))
-	var height := int(character_metadata.get("frame_h", 256))
-	var frame := int(character_idle * float(idle.get("fps", 6))) % int(idle.get("frames", 6))
-	var atlas := AtlasTexture.new()
-	atlas.atlas = sheet
-	atlas.region = Rect2(frame * width, int(idle.get("row", 0)) * height, width, height)
-	character_preview.texture = atlas
+	character_preview.character_id = character_preview_id   # fase 21: muñeco 2D (PuppetView), se anima solo
 
 func _build_history() -> void:
 	_clear_hud()
@@ -1978,6 +1946,11 @@ func _build_hud() -> void:
 		fog_material.set_shader_parameter("scroll_y_ratio", GameConfig.ZONE_FOG_SCROLL_Y_RATIO)
 		fog_rect.material = fog_material
 		root.add_child(fog_rect)
+	if state in ["playing", "countdown"]:
+		arrow_layer = Node2D.new()
+		arrow_layer.z_index = 5
+		root.add_child(arrow_layer)
+		arrow_layer.draw.connect(_draw_offscreen_arrows)
 	score_name_labels.clear()
 	score_cards.clear()
 	score_tag_labels.clear()
@@ -2292,10 +2265,36 @@ func _finish_match(server_ranking: Array = [], server_awards: Dictionary = {}) -
 	state = "match_end"
 	end_wait = 0.5
 	if not results_ranking.is_empty():
-		Fx.sparks(results_ranking[0].pos + OFFSET, GameConfig.GOLD, 60)
+		Fx.sparks(_ws(results_ranking[0].pos + OFFSET), GameConfig.GOLD, 60)
 		_camera_punch()
 	var root := _new_overlay()
 	_label(root, I18n.t("time_up"), Vector2(0, 285), 64, GameConfig.EMBER, true)
+
+## Fase 21: los retos ya no avisan en mitad de la partida; se ven aquí, al final (hechos en brasa, el resto apagado).
+func _add_results_challenges(root: Control) -> void:
+	if challenges.is_empty() or players.is_empty() or local_player >= players.size(): return
+	var done: Array = players[local_player].get("challenges_done", [])
+	var text := "[center][color=#b9aecb]%s[/color]   " % I18n.t("loading_challenges_title").to_upper()
+	for index in challenges.size():
+		var id := str(challenges[index])
+		var completed := id in done
+		text += "[color=%s]%s%s[/color]" % ["#FF6A2B" if completed else "#6f6385", "+ " if completed else "", I18n.t("challenge_" + id)]
+		if index < challenges.size() - 1: text += "[color=#4a3d5e]   ·   [/color]"
+	text += "[/center]"
+	var label := RichTextLabel.new()
+	label.bbcode_enabled = true
+	label.fit_content = true
+	label.scroll_active = false
+	label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	label.position = Vector2(140.0, 148.0)
+	label.size = Vector2(1000.0, 28.0)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_override("normal_font", ThemeBuilder.font("Oswald-Bold.woff2"))
+	label.add_theme_font_size_override("normal_font_size", 16)
+	label.add_theme_constant_override("outline_size", 5)
+	label.add_theme_color_override("font_outline_color", GameConfig.OUTLINE_COLOR)
+	label.text = text
+	root.add_child(label)
 
 func _show_results() -> void:
 	Fx.clear_text()
@@ -2337,14 +2336,10 @@ func _show_results() -> void:
 		var player: Dictionary = results_ranking[place_index]
 		var place := place_index + 1
 		var center: Vector2 = GameConfig.RESULTS_PODIUM_TOPS.get(place, GameConfig.RESULTS_FOURTH_TOP)
-		var sprite := TextureRect.new()
-		sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		var sprite := PuppetView.new().setup(str(player.get("character", "mago")), str(player.get("sprite_color", "coral")), "idle", place_index * 0.7)
 		sprite.name = "ResultCharacter%d" % place_index
 		sprite.position = center - Vector2(GameConfig.RESULTS_CHARACTER_SIZE.x * 0.5, GameConfig.RESULTS_CHARACTER_SIZE.y - GameConfig.RESULTS_FEET_GAP)
 		sprite.size = GameConfig.RESULTS_CHARACTER_SIZE
-		sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		root.add_child(sprite)
 		results_characters.append(sprite)
 		podium_rank_for_player.append(place_index)
@@ -2425,6 +2420,7 @@ func _show_results() -> void:
 	xp_fill.set_corner_radius_all(5)
 	progress.add_theme_stylebox_override("fill", xp_fill)
 	root.add_child(progress)
+	_add_results_challenges(root)
 	var start_xp := Profile.xp - results_xp
 	var level_label := _hud_label(root, Vector2(440, 96), Vector2(400, 28), 17, HORIZONTAL_ALIGNMENT_CENTER)
 	level_label.text = "%s · %d/%d XP" % [I18n.t("unlock_level") % Profile.level(), posmod(Profile.xp, GameConfig.PROFILE_XP_PER_LEVEL), GameConfig.PROFILE_XP_PER_LEVEL]
@@ -2471,17 +2467,8 @@ func _show_results() -> void:
 
 func _update_result_character(index: int, animation_name: String) -> void:
 	if index < 0 or index >= results_characters.size(): return
-	var player: Dictionary = results_ranking[index]
-	var sheet: Texture2D = character_sheets.get("%s_%s" % [player.get("character", "mago"), player.get("sprite_color", "coral")])
-	if sheet == null: return
-	var anim: Dictionary = character_metadata.get("animations", {}).get(animation_name, {"row": 0, "frames": 6, "fps": 6})
-	var frame_w := int(character_metadata.get("frame_w", 224))
-	var frame_h := int(character_metadata.get("frame_h", 256))
-	var frame := posmod(floori(results_elapsed * float(anim.get("fps", 6))), int(anim.get("frames", 1)))
-	var atlas := AtlasTexture.new()
-	atlas.atlas = sheet
-	atlas.region = Rect2(frame * frame_w, int(anim.get("row", 0)) * frame_h, frame_w, frame_h)
-	results_characters[index].texture = atlas
+	# Fase 21: muñeco 2D (PuppetView); el último, cabizbajo.
+	results_characters[index].set_anim("sad" if animation_name == "hurt" else animation_name)
 
 func _build_result_emote_bar(root: Control) -> void:
 	var equipped: Array = Profile.cosmetics.get("emotes", ["risa", "enfado", "gg", "corazon"])
@@ -3019,7 +3006,7 @@ func _draw() -> void:
 		draw_string_outline(floating_coin_font if floating_coin_font != null else ThemeDB.fallback_font, streak_pos, streak_text, HORIZONTAL_ALIGNMENT_CENTER, GameConfig.PICKUP_STREAK_TEXT_WIDTH, roundi(streak_size * streak_pop), GameConfig.FLOAT_COIN_OUTLINE_SIZE, GameConfig.PLAYER_NAME_OUTLINE_COLOR)
 		draw_string(floating_coin_font if floating_coin_font != null else ThemeDB.fallback_font, streak_pos, streak_text, HORIZONTAL_ALIGNMENT_CENTER, GameConfig.PICKUP_STREAK_TEXT_WIDTH, roundi(streak_size * streak_pop), streak_color)
 	if safe_zone_warning_step > safe_zone_step:
-		var warning_rect := ZoneRules.safe_rect(safe_zone_step + 1)
+		var warning_rect := ZoneRules.safe_rect(safe_zone_step + GameConfig.VOODOO_ZONE_STEP_SIZE)
 		var warning_alpha := 0.78 if Settings.reduce_motion else (0.55 + 0.45 * sin(elapsed * GameConfig.ZONE_WARNING_FLASH_SPEED))
 		draw_rect(warning_rect, Color(GameConfig.ZONE_WARNING_COLOR, warning_alpha), false, GameConfig.ZONE_WARNING_LINE_WIDTH)
 	if roll_time > 0.0 and roll_player >= 0 and roll_player < players.size():
@@ -3747,7 +3734,7 @@ func _spawn_spell_effect(event: Dictionary) -> void:
 	Sfx.play_tone(tone, 0.14)
 	if item == "sheep":
 		var sheep_target := target_index
-		if sheep_target >= 0 and sheep_target < players.size(): Fx.sparks(players[sheep_target].pos + OFFSET, GameConfig.BONE_TEXT, GameConfig.SPELL_SMOKE_PARTICLES)
+		if sheep_target >= 0 and sheep_target < players.size(): Fx.sparks(_ws(players[sheep_target].pos + OFFSET), GameConfig.BONE_TEXT, GameConfig.SPELL_SMOKE_PARTICLES)
 	if player_index == local_player: _spell_screen_flash(_spell_color(item))
 
 func _spell_color(item: String) -> Color:
@@ -3788,7 +3775,7 @@ func _finish_pickup_streak() -> void:
 	pickup_streak_value = 0
 	pickup_streak_count = 0
 	pickup_streak_time = 0.0
-	var from := pickup_streak_position + OFFSET - Vector2(0.0, GameConfig.PICKUP_STREAK_HEIGHT)
+	var from := _ws(pickup_streak_position + OFFSET - Vector2(0.0, GameConfig.PICKUP_STREAK_HEIGHT))
 	if is_instance_valid(hud_root) and local_player >= 0 and local_player < score_number_labels.size() and is_instance_valid(score_number_labels[local_player]):
 		hud_floating_labels = hud_floating_labels.filter(func(active: Label) -> bool: return is_instance_valid(active))
 		while hud_floating_labels.size() >= GameConfig.MAX_FLOATING_LABELS:
@@ -3852,6 +3839,64 @@ func _animate_score(label: Label, old_value: int, value: int) -> void:
 		if value < old_value:
 			tween.tween_method(func(t: float): label.position.x = origin.x + sin(t * TAU * 4.0) * 3.0 * (1.0 - t), 0.0, 1.0, 0.2)
 
+func _camera_active() -> bool:
+	return not Settings.camera_fixed and state in ["countdown", "playing", "match_end"] and not players.is_empty() and local_player >= 0 and local_player < players.size()
+
+func _update_camera(delta: float) -> void:
+	if camera == null:
+		camera = Camera2D.new()
+		camera.position_smoothing_enabled = true
+		camera.position_smoothing_speed = GameConfig.CAMERA_SMOOTHING
+		camera.limit_left = int(GameConfig.CAMERA_LIMITS.position.x)
+		camera.limit_top = int(GameConfig.CAMERA_LIMITS.position.y)
+		camera.limit_right = int(GameConfig.CAMERA_LIMITS.end.x)
+		camera.limit_bottom = int(GameConfig.CAMERA_LIMITS.end.y)
+		camera.limit_smoothed = true
+		add_child(camera)
+	var active := _camera_active() and not Settings.camera_fixed
+	if not active:
+		if camera.enabled:
+			camera.enabled = false
+			camera.zoom = Vector2.ONE
+		return
+	var target: Vector2 = OFFSET + Vector2(players[local_player].pos)
+	# Un poco por delante, hacia donde apuntas (como en los MOBA), para ver a quién disparas.
+	var lead := (aim_world - Vector2(players[local_player].pos)) * GameConfig.CAMERA_AIM_LEAD
+	target += lead.limit_length(GameConfig.CAMERA_AIM_LEAD_MAX)
+	if not camera.enabled:
+		camera.enabled = true
+		camera.make_current()
+		camera.zoom = Vector2.ONE * GameConfig.CAMERA_ZOOM
+		camera.position = target
+		camera.reset_smoothing()
+	camera.position = target
+	camera.zoom = camera.zoom.lerp(Vector2.ONE * GameConfig.CAMERA_ZOOM, clampf(delta * 6.0, 0.0, 1.0))
+	if is_instance_valid(arrow_layer): arrow_layer.queue_redraw()
+
+## Fase 21: de coordenadas del mundo dibujado (OFFSET + pos) a pantalla, para lo que se pinta encima (textos,
+## chispas, flechas, la niebla de la zona) ahora que la cámara se mueve.
+func _ws(world_point: Vector2) -> Vector2:
+	return get_global_transform_with_canvas() * world_point
+
+func _draw_offscreen_arrows() -> void:
+	if not _camera_active() or camera == null or not camera.enabled: return
+	var screen := GameConfig.OFFSCREEN_ARROW_AREA   # sin tapar el marcador ni los iconos de abajo
+	for index in players.size():
+		if index == local_player or bool(players[index].get("disconnected", false)) or float(players[index].get("dead_left", 0.0)) > 0.0: continue
+		var at := _ws(OFFSET + Vector2(players[index].pos) + Vector2(0, -20))
+		if Rect2(Vector2.ZERO, Vector2(1280, 720)).has_point(at): continue
+		var center := Vector2(640, 380)
+		var direction := (at - center).normalized()
+		var edge := Vector2(clampf(at.x, screen.position.x, screen.end.x), clampf(at.y, screen.position.y, screen.end.y))
+		var color: Color = players[index].color
+		var tip := edge
+		var base := tip - direction * 22.0
+		var side := direction.orthogonal() * 11.0
+		arrow_layer.draw_colored_polygon(PackedVector2Array([tip + direction * 2.0, base + side * 1.25, base - side * 1.25]), Color("0b0710", 0.85))
+		arrow_layer.draw_colored_polygon(PackedVector2Array([tip, base + side, base - side]), color)
+		if int(players[index].get("score", 0)) > 0 and index == _leader_index():
+			arrow_layer.draw_circle(base - direction * 10.0, 6.0, GameConfig.GOLD)
+
 func _on_shake(amount: float) -> void:
 	if not Settings.reduce_motion:
 		var tween := create_tween()
@@ -3860,6 +3905,10 @@ func _on_shake(amount: float) -> void:
 
 func _camera_punch() -> void:
 	if Settings.reduce_motion: return
+	if camera != null and camera.enabled:
+		# Con la cámara que sigue, el "golpe de cámara" es un pequeño zoom que vuelve solo (en _update_camera).
+		camera.zoom = Vector2.ONE * GameConfig.CAMERA_ZOOM * GameConfig.JUICE_ZOOM
+		return
 	scale = Vector2.ONE * GameConfig.JUICE_ZOOM
 	var tween := create_tween()
 	tween.tween_property(self, "scale", Vector2.ONE, GameConfig.JUICE_ZOOM_SECONDS)
@@ -3933,12 +3982,12 @@ func _skill_event(event: Dictionary) -> void:
 			Fx.squash[int(event.player)] = GameConfig.JUICE_SQUASH_SECONDS
 			cast_started_at[int(event.player)] = elapsed
 			if skill in ["ember", "skull", "wrench"]:
-				Fx.sparks(origin + OFFSET + direction * 28.0, _skill_color(skill), 5)
+				Fx.sparks(_ws(origin + OFFSET + direction * 28.0), _skill_color(skill), 5)
 				_glow_burst(origin + direction * 26.0 + Vector2(0, -20), _skill_color(skill), 8, 160.0, 7.0, 0.3)
 			if skill == "roar": _glow_burst(origin, Color(1.0, 0.5, 0.2, 0.7), 12, 380.0, 7.0, 0.4)
 			if skill == "cleave": _glow_burst(origin + direction * 40.0, Color(1.0, 0.95, 0.85, 0.8), 12, 260.0, 6.0, 0.25)
 			if skill == "cleave":
-				skill_fx.append({"kind": "cleave", "pos": origin, "dir": direction, "age": 0.0, "dur": 0.24, "player": int(event.player)})
+				skill_fx.append({"kind": "cleave", "pos": origin, "dir": direction, "age": 0.0, "dur": 0.3, "player": int(event.player)})
 			if skill == "roar":
 				skill_fx.append({"kind": "roar", "pos": origin, "age": 0.0, "dur": 0.55})
 				if mine_event: Fx.shake.emit(3.0)
@@ -3946,7 +3995,7 @@ func _skill_event(event: Dictionary) -> void:
 		"skill_hit":
 			var hit_pos: Vector2 = event.pos
 			var color := _skill_color(str(event.skill))
-			Fx.sparks(hit_pos + OFFSET, color, 10)
+			Fx.sparks(_ws(hit_pos + OFFSET), color, 10)
 			_emit_stars(hit_pos + Vector2(0, -18), 4, 0.8)
 			Fx.squash[int(event.target)] = GameConfig.JUICE_SQUASH_SECONDS * 1.6
 			skill_fx.append({"kind": "burst", "pos": hit_pos, "color": color, "age": 0.0, "dur": 0.28, "radius": 30.0})
@@ -3958,15 +4007,15 @@ func _skill_event(event: Dictionary) -> void:
 				Sfx.play("click", 1.3, volume * 0.8)
 				return
 			skill_fx.append({"kind": "burst", "pos": event.pos, "color": _skill_color(kind), "age": 0.0, "dur": 0.22, "radius": 18.0})
-			if kind in ["ember", "skull"]: Fx.sparks(Vector2(event.pos) + OFFSET, _skill_color(kind), 4)
+			if kind in ["ember", "skull"]: Fx.sparks(_ws(Vector2(event.pos) + OFFSET), _skill_color(kind), 4)
 		"skill_bounce":
 			Sfx.play("clang", 1.7, volume * 0.5)
-			Fx.sparks(Vector2(event.pos) + OFFSET, GameConfig.STEEL_COLOR, 6)
+			Fx.sparks(_ws(Vector2(event.pos) + OFFSET), GameConfig.STEEL_COLOR, 6)
 		"blink":
 			skill_fx.append({"kind": "blink", "from": event.from, "to": event.to, "age": 0.0, "dur": 0.4})
 			_emit_dust(Vector2(event.from) + Vector2(0, 20), Vector2.ZERO, 8, 80.0)
 			_emit_dust(Vector2(event.to) + Vector2(0, 20), Vector2.ZERO, 8, 80.0)
-			Fx.sparks(Vector2(event.to) + OFFSET, GameConfig.EMBER, 10)
+			Fx.sparks(_ws(Vector2(event.to) + OFFSET), GameConfig.EMBER, 10)
 			_glow_burst(Vector2(event.to) + Vector2(0, -20), Color(1.0, 0.5, 0.15, 0.9), 12, 240.0, 8.0, 0.4)
 			_glow_burst(Vector2(event.from) + Vector2(0, -20), Color(1.0, 0.4, 0.1, 0.7), 6, 140.0, 7.0, 0.35)
 		"blast":
@@ -3982,7 +4031,7 @@ func _skill_event(event: Dictionary) -> void:
 		"pit_open":
 			skill_fx.append({"kind": "pit", "pos": event.pos, "radius": float(event.radius), "age": 0.0, "dur": 0.8})
 			Sfx.play("rumble", 1.0, volume)
-			Fx.sparks(Vector2(event.pos) + OFFSET, GameConfig.SOUL_COLOR, 12)
+			Fx.sparks(_ws(Vector2(event.pos) + OFFSET), GameConfig.SOUL_COLOR, 12)
 			for soul in 12: _spawn_glow(Vector2(event.pos) + Vector2(randf_range(-30, 30), randf_range(-14, 14)), Vector2(randf_range(-20, 20), randf_range(-120, -60)), randf_range(0.5, 0.9), randf_range(6, 10), Color(GameConfig.SOUL_COLOR, 0.85), 1.0, -6.0)
 		"mine_armed":
 			Sfx.play("click", 1.0, 0.5 if mine_event else 0.15)
@@ -4023,7 +4072,7 @@ func _draw_skill_zones() -> void:
 				draw_arc(position + Vector2(0, 6), SkillRules.MINE_TRIGGER_RADIUS, 0.0, TAU, 32, Color(owner_color, 0.22 if armed else 0.1), 2.0, true)
 				var blink := armed and floori(elapsed * 4.0 + float(zone.id)) % 2 == 0
 				if armed: _soft_glow(position + Vector2(0, -8), 16.0, Color("ff3b3b"), 0.8 if blink else 0.25)
-				_draw_projectile("mine_armed" if blink else "mine", position, 0.0, 0.62)
+				_draw_projectile("mine_armed" if blink else "mine", position, 0.0, 0.72)
 			"pit":
 				if str(zone.state) != "warn": continue
 				var progress := 1.0 - clampf(float(zone.timer) / SkillRules.PIT_WARN_SECONDS, 0.0, 1.0)
@@ -4041,7 +4090,7 @@ func _draw_skill_zones() -> void:
 				var ground := origin.lerp(target, progress)
 				draw_texture_rect(COIN_SHADOW_TEXTURE, Rect2(ground + Vector2(-14, 4), Vector2(28, 10)), false, Color(1, 1, 1, 0.6))
 				var height := sin(progress * PI) * GameConfig.BOMB_ARC_HEIGHT
-				_draw_projectile("bomb", ground - Vector2(0, height), progress * TAU * 1.5, 0.7)
+				_draw_projectile("bomb", ground - Vector2(0, height), progress * TAU * 1.5, 0.85)
 
 func _draw_skill_shots() -> void:
 	var extrapolate := minf(shots_age, GameConfig.SHOT_EXTRAPOLATE_MAX)
@@ -4049,23 +4098,37 @@ func _draw_skill_shots() -> void:
 		var direction: Vector2 = shot.get("dir", Vector2.RIGHT)
 		var position: Vector2 = Vector2(shot.pos) + direction * float(shot.get("speed", 0.0)) * extrapolate
 		var kind := str(shot.kind)
+		# Fase 21 (habilidades más claras): una franja en el suelo marca por dónde va a pasar, del color de quien la tira.
+		if str(shot.get("phase", "out")) == "out":
+			var owner_index := int(shot.get("owner", -1))
+			var lane_color: Color = players[owner_index].color if owner_index >= 0 and owner_index < players.size() else GameConfig.BONE_TEXT
+			_draw_danger_lane(position, direction, minf(float(shot.get("speed", 0.0)) * GameConfig.SHOT_LANE_SECONDS, GameConfig.SHOT_LANE_MAX), lane_color)
 		match kind:
 			"ember":
 				for trail in 4:
-					var back := position - direction * (10.0 + trail * 9.0)
-					draw_circle(back, 7.0 - trail * 1.4, Color(GameConfig.EMBER, 0.35 - trail * 0.07))
-				_soft_glow(position, 30.0, GameConfig.EMBER, 1.2)
-				_draw_projectile("ember", position, direction.angle(), 0.8)
+					var back := position - direction * (12.0 + trail * 11.0)
+					draw_circle(back, 9.0 - trail * 1.6, Color(GameConfig.EMBER, 0.35 - trail * 0.07))
+				_soft_glow(position, 34.0, GameConfig.EMBER, 1.2)
+				_draw_projectile("ember", position, direction.angle(), GameConfig.SHOT_DRAW_SCALE.ember)
 			"skull":
 				for trail in 4:
 					var wobble := direction.orthogonal() * sin(elapsed * 18.0 + trail) * 4.0
 					draw_circle(position - direction * (12.0 + trail * 9.0) + wobble, 6.0 - trail, Color(GameConfig.SOUL_COLOR, 0.3 - trail * 0.06))
-				_soft_glow(position, 28.0, GameConfig.SOUL_COLOR, 1.0)
+				_soft_glow(position, 32.0, GameConfig.SOUL_COLOR, 1.0)
 				var flip := direction.x < 0.0
-				_draw_projectile("skull", position + Vector2(0, sin(elapsed * 12.0) * 2.0), direction.angle() + (PI if flip else 0.0), 0.75, flip)
+				_draw_projectile("skull", position + Vector2(0, sin(elapsed * 12.0) * 2.0), direction.angle() + (PI if flip else 0.0), GameConfig.SHOT_DRAW_SCALE.skull, flip)
 			"wrench":
-				_soft_glow(position, 22.0, GameConfig.STEEL_COLOR, 0.6)
-				_draw_projectile("wrench", position, elapsed * 20.0, 0.7)
+				_soft_glow(position, 26.0, GameConfig.STEEL_COLOR, 0.6)
+				_draw_projectile("wrench", position, elapsed * 16.0, GameConfig.SHOT_DRAW_SCALE.wrench)
+
+func _draw_danger_lane(from: Vector2, direction: Vector2, length: float, color: Color) -> void:
+	if length <= 4.0: return
+	var side := direction.orthogonal()
+	var width := GameConfig.SHOT_LANE_WIDTH
+	var tip := from + direction * length
+	var points := PackedVector2Array([from + side * width, tip + side * width * 0.35, tip - side * width * 0.35, from - side * width])
+	var colors := PackedColorArray([Color(color, 0.34), Color(color, 0.0), Color(color, 0.0), Color(color, 0.34)])
+	draw_polygon(points, colors)
 
 func _draw_skill_fx() -> void:
 	for effect in skill_fx:
@@ -4073,46 +4136,70 @@ func _draw_skill_fx() -> void:
 		var fade := 1.0 - t
 		match str(effect.kind):
 			"cleave":
+				# Fase 21: tajo de dibujo animado (media luna con contorno y líneas de velocidad).
 				var player_index := int(effect.player)
 				var center: Vector2 = players[player_index].pos if player_index < players.size() else Vector2(effect.pos)
+				center += Vector2(0, -14)
 				var direction: Vector2 = effect.dir
 				var reach := SkillRules.range_of("cleave") + 8.0
 				var half := SkillRules.CLEAVE_HALF_ANGLE
-				var sweep := lerpf(-half, half, 1.0 - pow(1.0 - t, 3.0))
-				var points := PackedVector2Array()
-				var steps := 14
-				for step in range(steps + 1):
-					var a := direction.angle() - half + (sweep + half) * float(step) / steps
-					points.append(center + Vector2.from_angle(a) * reach)
-				for step in range(steps, -1, -1):
-					var a := direction.angle() - half + (sweep + half) * float(step) / steps
-					points.append(center + Vector2.from_angle(a) * reach * 0.55)
-				if points.size() >= 3: draw_colored_polygon(points, Color(GameConfig.BONE_TEXT, 0.45 * fade))
-				draw_arc(center, reach, direction.angle() - half, direction.angle() + sweep, 20, Color(1, 1, 1, 0.9 * fade), 4.0, true)
+				var head := lerpf(-half, half, 1.0 - pow(1.0 - minf(1.0, t * 1.6), 3.0))
+				var tail := lerpf(-half, half, clampf((t - 0.25) / 0.75, 0.0, 1.0))
+				var tint: Color = players[player_index].color if player_index < players.size() else GameConfig.BONE_TEXT
+				_draw_crescent(center, direction.angle() + tail, direction.angle() + head, reach, reach * 0.36, Color(1, 1, 1, 0.95 * fade), Color(tint, 0.9 * fade))
+				if t < 0.6:
+					for line in 3:
+						var a := direction.angle() + head - 0.12 - line * 0.16
+						var p0 := center + Vector2.from_angle(a) * (reach + 10.0 + line * 6.0)
+						draw_line(p0, p0 + Vector2.from_angle(a + PI * 0.5) * -18.0, Color(1, 1, 1, 0.7 * (1.0 - t / 0.6)), 3.0, true)
 			"roar":
-				# Fase 20: dos ondas finas (antes tres gruesas que tapaban medio mapa).
+				# Fase 21: onda de choque con contorno y polvo que sale hacia fuera (se nota el empujón).
 				for ring in 2:
 					var rt := clampf(t * 1.25 - ring * 0.2, 0.0, 1.0)
 					if rt <= 0.0: continue
-					draw_arc(effect.pos, lerpf(20.0, SkillRules.range_of("roar"), 1.0 - pow(1.0 - rt, 2.0)), 0.0, TAU, 56, Color(GameConfig.EMBER, (1.0 - rt) * 0.55), lerpf(4.0, 1.5, rt), true)
+					var radius := lerpf(20.0, SkillRules.range_of("roar"), 1.0 - pow(1.0 - rt, 2.0))
+					var width := lerpf(7.0, 2.0, rt)
+					draw_arc(effect.pos, radius, 0.0, TAU, 56, Color(GameConfig.OUTLINE_COLOR, (1.0 - rt) * 0.45), width + 4.0, true)
+					draw_arc(effect.pos, radius, 0.0, TAU, 56, Color(GameConfig.EMBER, (1.0 - rt) * 0.8), width, true)
+				for puff in 10:
+					var angle := puff * TAU / 10.0 + 0.3
+					var distance := lerpf(26.0, SkillRules.range_of("roar") * 0.9, 1.0 - pow(1.0 - t, 2.0))
+					_outlined_circle(Vector2(effect.pos) + Vector2.from_angle(angle) * distance, 7.0 * fade, Color("c9b9a6"), fade * 0.85)
 			"burst":
 				var radius := float(effect.radius) * lerpf(0.4, 1.3, 1.0 - pow(1.0 - t, 2.0))
-				draw_circle(effect.pos, radius, Color(effect.color, 0.28 * fade))
-				draw_arc(effect.pos, radius, 0.0, TAU, 24, Color(effect.color, 0.8 * fade), 3.0, true)
+				draw_circle(effect.pos, radius, Color(effect.color, 0.22 * fade))
+				draw_arc(effect.pos, radius, 0.0, TAU, 24, Color(GameConfig.OUTLINE_COLOR, 0.5 * fade), 6.0, true)
+				draw_arc(effect.pos, radius, 0.0, TAU, 24, Color(effect.color, 0.9 * fade), 3.0, true)
+				for spark in 6:
+					var a := spark * TAU / 6.0 + float(effect.pos.y) * 0.05
+					var p0: Vector2 = Vector2(effect.pos) + Vector2.from_angle(a) * radius * 0.8
+					draw_line(p0, p0 + Vector2.from_angle(a) * 14.0 * fade, Color(effect.color, fade), 3.0, true)
 			"blink":
 				var start: Vector2 = effect.from
 				var finish: Vector2 = effect.to
 				for dot in 8:
 					var u := float(dot) / 7.0
 					draw_circle(start.lerp(finish, u) + Vector2(0, -16), lerpf(3.0, 8.0, u) * fade, Color(GameConfig.EMBER, (0.3 + 0.6 * u) * fade))
-				draw_circle(finish, 34.0 * (0.5 + t), Color(GameConfig.EMBER, 0.3 * fade))
-				draw_arc(start, 26.0 * (0.4 + t), 0.0, TAU, 24, Color(GameConfig.EMBER, 0.7 * fade), 3.0, true)
+				# Fase 21: nube al salir y estallido de llamas al llegar.
+				for puff in 6:
+					var angle := puff * TAU / 6.0
+					_outlined_circle(start + Vector2(0, -10) + Vector2.from_angle(angle) * lerpf(8.0, 30.0, t), lerpf(11.0, 3.0, t), Color("8c7f96"), fade * 0.8)
+				draw_circle(finish, 34.0 * (0.5 + t), Color(GameConfig.EMBER, 0.25 * fade))
+				for ray in 8:
+					var a := ray * TAU / 8.0 + 0.2
+					var inner := lerpf(14.0, 40.0, t)
+					draw_line(finish + Vector2.from_angle(a) * inner, finish + Vector2.from_angle(a) * (inner + 16.0 * fade), Color(GameConfig.EMBER, 0.9 * fade), 4.0, true)
 			"blast":
+				# Fase 21: explosión de dibujo animado: destello, nube de humo con contorno y anillo.
 				var blast_radius := float(effect.radius)
 				var grow := 1.0 - pow(1.0 - minf(1.0, t * 2.2), 3.0)
-				draw_circle(effect.pos, blast_radius * grow, Color(1.0, 0.85, 0.5, 0.55 * fade * fade))
-				draw_circle(effect.pos, blast_radius * grow * 0.6, Color(1, 1, 0.9, 0.7 * maxf(0.0, 1.0 - t * 3.0)))
 				draw_arc(effect.pos, blast_radius * grow, 0.0, TAU, 48, Color(effect.color, 0.9 * fade), 5.0 * fade + 1.0, true)
+				var smoke := Color("ffd36b").lerp(Color("ff7a33"), clampf(t * 3.0, 0.0, 1.0)).lerp(Color("5e5566"), clampf((t - 0.35) * 2.0, 0.0, 1.0))
+				for puff in 7:
+					var angle := puff * TAU / 7.0 + float(effect.pos.x) * 0.02
+					var spot: Vector2 = Vector2(effect.pos) + Vector2.from_angle(angle) * blast_radius * 0.5 * grow + Vector2(0, -t * 26.0)
+					_outlined_circle(spot, blast_radius * 0.34 * grow * lerpf(1.0, 0.6, t), smoke, fade)
+				_outlined_circle(Vector2(effect.pos) + Vector2(0, -t * 20.0), blast_radius * 0.42 * grow, smoke.lerp(Color(1, 0.95, 0.75), maxf(0.0, 1.0 - t * 3.0)), fade)
 			"pit":
 				var pit_radius := float(effect.radius)
 				draw_circle(effect.pos, pit_radius, Color(0.03, 0.01, 0.06, 0.55 * fade))
@@ -4121,7 +4208,32 @@ func _draw_skill_fx() -> void:
 					var angle := soul * TAU / 7.0 + float(effect.pos.x) * 0.01
 					var base: Vector2 = Vector2(effect.pos) + Vector2.from_angle(angle) * pit_radius * 0.6
 					var rise := t * 70.0
-					draw_circle(base + Vector2(sin(t * 12.0 + soul) * 5.0, -rise), 6.0 * fade + 1.0, Color(GameConfig.SOUL_COLOR, 0.75 * fade))
+					_outlined_circle(base + Vector2(sin(t * 12.0 + soul) * 5.0, -rise), 6.0 * fade + 1.0, GameConfig.SOUL_COLOR, 0.85 * fade)
+
+# Fase 21: piezas de dibujo con contorno oscuro, como los muñecos 2D.
+func _outlined_circle(center: Vector2, radius: float, color: Color, alpha: float) -> void:
+	if radius <= 0.5 or alpha <= 0.01: return
+	draw_circle(center, radius + 2.5, Color(GameConfig.OUTLINE_COLOR, alpha * 0.8))
+	draw_circle(center, radius, Color(color, alpha))
+
+func _draw_crescent(center: Vector2, from_angle: float, to_angle: float, radius: float, thickness: float, fill: Color, edge: Color) -> void:
+	if to_angle - from_angle < 0.05: return
+	var steps := 16
+	var outer := PackedVector2Array()
+	var inner := PackedVector2Array()
+	for step in range(steps + 1):
+		var u := float(step) / steps
+		var a := lerpf(from_angle, to_angle, u)
+		outer.append(center + Vector2.from_angle(a) * radius)
+		# La punta (to_angle) es la parte gruesa; la cola se afila.
+		inner.append(center + Vector2.from_angle(a) * (radius - thickness * pow(u, 0.7)))
+	var shape := outer.duplicate()
+	for step in range(steps, -1, -1): shape.append(inner[step])
+	var outline := shape.duplicate()
+	outline.append(shape[0])
+	draw_polyline(outline, Color(GameConfig.OUTLINE_COLOR, fill.a * 0.8), 6.0, true)
+	draw_colored_polygon(shape, fill)
+	draw_polyline(outer, edge, 3.0, true)
 
 # Mira del ratón y puntos hacia donde saldrá la habilidad principal.
 func _draw_skill_preview(skill: String, origin: Vector2, direction: Vector2, ready: bool, primary: bool) -> void:

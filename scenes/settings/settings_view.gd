@@ -94,6 +94,7 @@ func _refresh() -> void:
 			_add_choice("settings_vibration", ["settings_no", "settings_yes"], func() -> int: return int(Settings.vibration), func(v: int) -> void: Settings.vibration = v == 1)
 			_add_choice("settings_language", ["settings_language_es", "settings_language_ca", "settings_language_en"], _get_language_index, _set_language_index, true)
 		1:
+			_add_choice("settings_camera", ["settings_camera_follow", "settings_camera_fixed"], func() -> int: return int(Settings.camera_fixed), func(v: int) -> void: Settings.camera_fixed = v == 1)
 			_add_choice("settings_display_mode", ["settings_windowed", "settings_fullscreen"], func() -> int: return int(Settings.window_fullscreen), func(v: int) -> void: Settings.window_fullscreen = v == 1; Settings.apply_display())
 			var sizes: Array[String] = []
 			for size: Vector2i in GameConfig.WINDOW_SIZE_OPTIONS: sizes.append("%d × %d" % [size.x, size.y])

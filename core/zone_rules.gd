@@ -24,5 +24,5 @@ static func step_for_remaining(remaining: float) -> int:
 	var thresholds: Array = GameConfig.VOODOO_ZONE_TIMES
 	var step := 0
 	for threshold in thresholds:
-		if remaining <= float(threshold): step += 1
+		if remaining <= float(threshold): step += GameConfig.VOODOO_ZONE_STEP_SIZE
 	return step

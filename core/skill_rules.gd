@@ -12,11 +12,12 @@ const KITS := {
 	"nigro": ["skull", "pit"],
 }
 
+# Fase 21 (Miquel: "2 habilidades pero más claras"): algo más de espera entre usos, así hay menos cosas a la vez.
 const COOLDOWNS := {
-	"ember": 1.5, "blink": 6.0,
-	"cleave": 1.15, "roar": 7.0,
-	"wrench": 2.2, "mine": 5.5,
-	"skull": 1.6, "pit": 7.5,
+	"ember": 1.9, "blink": 7.0,
+	"cleave": 1.4, "roar": 8.0,
+	"wrench": 2.6, "mine": 6.5,
+	"skull": 2.0, "pit": 8.5,
 }
 
 # Alcance máximo: distancia del proyectil o hasta dónde se puede colocar el efecto.
@@ -40,25 +41,28 @@ const HITS := {
 }
 
 # Proyectiles: velocidad (px/s) y radio de impacto.
-const EMBER_SPEED := 640.0
-const EMBER_RADIUS := 22.0
-const EMBER_PUSH := 55.0
-const SKULL_SPEED := 470.0
-const SKULL_RADIUS := 24.0
+# Fase 21: proyectiles más grandes y algo más lentos (se ven venir y se pueden esquivar) y que empujan.
+const EMBER_SPEED := 540.0
+const EMBER_RADIUS := 26.0
+const EMBER_PUSH := 100.0
+const SKULL_SPEED := 400.0
+const SKULL_RADIUS := 28.0
+const SKULL_PUSH := 70.0
 const SKULL_TURN := 1.6          # radianes por segundo que gira hacia el rival más cercano
 const SKULL_SEEK_RADIUS := 170.0
 const SKULL_SLOW := 0.5          # multiplica la velocidad del que recibe
 const SKULL_SLOW_SECONDS := 1.5
-const WRENCH_SPEED := 560.0
-const WRENCH_RETURN_SPEED := 640.0
-const WRENCH_RADIUS := 26.0
+const WRENCH_SPEED := 480.0
+const WRENCH_RETURN_SPEED := 560.0
+const WRENCH_RADIUS := 30.0
+const WRENCH_PUSH := 80.0
 const WRENCH_COIN_RADIUS := 30.0
 const SPAWN_OFFSET := 26.0
 
 # Golpe del trol: cono delante del muñeco.
 const CLEAVE_HALF_ANGLE := deg_to_rad(58.0)
-const CLEAVE_PUSH := 95.0
-const ROAR_PUSH := 120.0
+const CLEAVE_PUSH := 130.0
+const ROAR_PUSH := 160.0
 const ROAR_SLOW := 0.6
 const ROAR_SLOW_SECONDS := 1.2
 const ROAR_STUN := 0.15
@@ -71,7 +75,7 @@ const BLINK_INVULN := 0.25
 const MINE_ARM_SECONDS := 0.6
 const MINE_TRIGGER_RADIUS := 42.0
 const MINE_BLAST_RADIUS := 84.0
-const MINE_PUSH := 110.0
+const MINE_PUSH := 140.0
 const MINE_LIFETIME := 14.0
 const MINE_MAX := 2
 
@@ -85,7 +89,7 @@ const PIT_LINGER_SECONDS := 0.5
 # Hechizos nuevos de cofre.
 const BOMB_FLIGHT_SECONDS := 0.65
 const BOMB_RADIUS := 110.0
-const BOMB_PUSH := 120.0
+const BOMB_PUSH := 150.0
 const GOLD_RAIN_COINS := 5
 const GOLD_RAIN_MIN := 70.0
 const GOLD_RAIN_MAX := 120.0

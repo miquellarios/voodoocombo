@@ -6,7 +6,9 @@ extends RefCounted
 ## desde los pies. Así el movimiento es continuo a cualquier velocidad (no hay saltos entre fotogramas) y se
 ## puede ajustar sin volver a renderizar.
 
-const META_PATH := "res://assets/characters/piezas/piezas.json"
+# Fase 21: muñecos 2D planos (tools/arte/personajes2d.py). Los 3D por piezas siguen en assets/characters/piezas.
+const FOLDER := "res://assets/characters/piezas2d"
+const META_PATH := FOLDER + "/piezas.json"
 const ORDER := ["leg_back", "leg_front", "arm_back", "body", "head", "arm_front"]
 
 static var _meta: Dictionary = {}
@@ -29,7 +31,7 @@ static func character(character_id: String, color: String) -> Dictionary:
 static func texture(character_id: String, color: String) -> Texture2D:
 	var key := "%s_%s" % [character_id, color]
 	if not _textures.has(key):
-		var path := "res://assets/characters/piezas/%s.png" % key
+		var path := FOLDER + "/%s.png" % key
 		_textures[key] = load(path) if ResourceLoader.exists(path) else null
 	return _textures[key]
 
@@ -47,7 +49,7 @@ static func head_height(character_id: String, color: String, scale: float) -> fl
 
 
 ## Pose del títere. Devuelve ángulos (radianes) y desplazamientos (en píxeles del lienzo de las piezas).
-## anim: idle, walk, dash, hurt, cast, death, win. phase: ciclo de paso 0..1. speed: 0..1.
+## anim: idle, walk, dash, hurt, cast, death, win, sad. phase: ciclo de paso 0..1. speed: 0..1.
 static func pose(anim: String, phase: float, speed: float, time: float, anim_time: float) -> Dictionary:
 	var p := {
 		"root_rot": 0.0, "lift": 0.0, "squash": Vector2.ONE,
@@ -56,28 +58,33 @@ static func pose(anim: String, phase: float, speed: float, time: float, anim_tim
 		"leg_front_off": Vector2.ZERO, "leg_back_off": Vector2.ZERO, "alpha": 1.0,
 	}
 	var breathe := sin(time * 3.0)
+	# Parpadea un momento cada ~3,4 s (cada muñeco a su ritmo por el desfase de time).
+	p["blink"] = fposmod(time, 3.4) < 0.12 and anim != "death"
 	match anim:
 		"idle":
-			p.squash = Vector2(1.0 - 0.012 * breathe, 1.0 + 0.018 * breathe)
-			p.head_rot = 0.035 * sin(time * 1.7)
-			p.head_off = Vector2(0.0, -1.2 * breathe)
-			p.arm_front = 0.06 * sin(time * 2.1)
-			p.arm_back = -0.06 * sin(time * 2.1 + 0.6)
+			# Fase 21: más vivo quieto (respira, se balancea, mueve la cabeza y los brazos).
+			p.squash = Vector2(1.0 - 0.025 * breathe, 1.0 + 0.035 * breathe)
+			p.body_rot = 0.03 * sin(time * 1.3)
+			p.head_rot = 0.07 * sin(time * 1.7)
+			p.head_off = Vector2(0.0, -2.0 * breathe)
+			p.arm_front = 0.12 * sin(time * 2.1)
+			p.arm_back = -0.12 * sin(time * 2.1 + 0.6)
 		"walk":
 			var a := phase * TAU
 			var s := sin(a)
 			var c := cos(a)
 			var k := clampf(speed, 0.35, 1.0)
-			p.leg_front = 0.55 * s * k
-			p.leg_back = -0.55 * s * k
-			p.leg_front_off = Vector2(0.0, -7.0 * maxf(0.0, c) * k)
-			p.leg_back_off = Vector2(0.0, -7.0 * maxf(0.0, -c) * k)
-			p.bob = 6.0 * (1.0 - absf(s)) * k
-			p.body_rot = (0.09 + 0.035 * s) * k
-			p.arm_front = -0.6 * s * k
-			p.arm_back = 0.6 * s * k
-			p.head_rot = -0.05 * sin(a * 2.0) * k
-			p.squash = Vector2(1.0 + 0.025 * absf(s) * k, 1.0 - 0.03 * absf(s) * k)
+			p.leg_front = 0.6 * s * k
+			p.leg_back = -0.6 * s * k
+			p.leg_front_off = Vector2(0.0, -10.0 * maxf(0.0, c) * k)
+			p.leg_back_off = Vector2(0.0, -10.0 * maxf(0.0, -c) * k)
+			p.bob = 9.0 * (1.0 - absf(s)) * k
+			p.body_rot = (0.1 + 0.05 * s) * k
+			p.arm_front = -0.75 * s * k
+			p.arm_back = 0.75 * s * k
+			p.head_rot = (-0.08 * sin(a * 2.0) - 0.04) * k
+			p.head_off = Vector2(0.0, 2.5 * absf(s) * k)   # la cabeza llega un poco tarde al bote
+			p.squash = Vector2(1.0 + 0.05 * absf(s) * k, 1.0 - 0.06 * absf(s) * k)
 		"dash":
 			var wobble := sin(time * 40.0) * 0.05
 			p.body_rot = 0.34
@@ -121,6 +128,14 @@ static func pose(anim: String, phase: float, speed: float, time: float, anim_tim
 			p.leg_front = 0.4 * fall
 			p.head_rot = -0.4 * fall
 			p.alpha = clampf(1.0 - (u - 0.7) / 0.3, 0.0, 1.0)
+		"sad":
+			# Fase 21: el último del podio, cabizbajo (antes era el fotograma de "hurt" de la hoja).
+			p.squash = Vector2(1.03 - 0.01 * breathe, 0.95 + 0.015 * breathe)
+			p.body_rot = -0.06
+			p.head_rot = 0.22 + 0.03 * sin(time * 1.1)
+			p.head_off = Vector2(2.0, 5.0)
+			p.arm_front = 0.15
+			p.arm_back = -0.1
 		"win":
 			var a := time * 9.0
 			var jump := maxf(0.0, sin(a))
@@ -140,14 +155,14 @@ static func _about(point: Vector2, angle: float) -> Transform2D:
 
 ## Dibuja el títere con los pies en `feet` (coordenadas del lienzo donde se dibuja). facing: 1 derecha, -1
 ## izquierda (vale cualquier número entre medias: el giro de carta pasa por 0).
-static func draw(canvas: CanvasItem, character_id: String, color: String, feet: Vector2, scale: float, facing: float, extra_scale: Vector2, pose_data: Dictionary, tint: Color, root_angle: float = 0.0) -> void:
+static func draw(canvas: CanvasItem, character_id: String, color: String, feet: Vector2, scale: float, facing: float, extra_scale: Vector2, pose_data: Dictionary, tint: Color, root_angle: float = 0.0, base: Transform2D = Transform2D.IDENTITY) -> void:
 	var data := character(character_id, color)
 	var tex := texture(character_id, color)
 	if data.is_empty() or tex == null: return
 	var parts: Dictionary = data.parts
 	var anchor := Vector2(float(data.feet[0]), float(data.feet[1]))
 	var squash: Vector2 = pose_data.squash
-	var root := Transform2D(root_angle + float(pose_data.root_rot) * signf(facing if absf(facing) > 0.01 else 1.0), Vector2(scale * facing * squash.x * extra_scale.x, scale * squash.y * extra_scale.y), 0.0, feet + Vector2(0.0, -float(pose_data.lift) * scale)) * Transform2D(0.0, -anchor)
+	var root := base * Transform2D(root_angle + float(pose_data.root_rot) * signf(facing if absf(facing) > 0.01 else 1.0), Vector2(scale * facing * squash.x * extra_scale.x, scale * squash.y * extra_scale.y), 0.0, feet + Vector2(0.0, -float(pose_data.lift) * scale)) * Transform2D(0.0, -anchor)
 	var body := root * _about(anchor, float(pose_data.body_rot)) * Transform2D(0.0, Vector2(0.0, -float(pose_data.bob)))
 	var transforms := {
 		"leg_back": root * _about(_pivot(parts, "leg_back"), float(pose_data.leg_back)) * Transform2D(0.0, pose_data.leg_back_off),
@@ -161,6 +176,7 @@ static func draw(canvas: CanvasItem, character_id: String, color: String, feet: 
 	for part in ORDER:
 		if not parts.has(part): continue
 		var info: Dictionary = parts[part]
+		if part == "head" and bool(pose_data.get("blink", false)) and parts.has("head_blink"): info = parts["head_blink"]
 		var region := Rect2(float(info.region[0]), float(info.region[1]), float(info.region[2]), float(info.region[3]))
 		canvas.draw_set_transform_matrix(transforms[part])
 		canvas.draw_texture_rect_region(tex, Rect2(Vector2(float(info.corner[0]), float(info.corner[1])), region.size), region, color_mod)
