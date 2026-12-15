@@ -755,3 +755,37 @@ Eligió (preguntado) la **mezcla**.
   correr; el alfiler deja estela; destellos en la capa de luz al lanzar cualquiera.
 - Oclusión de obstáculos con los pies de verdad (a veces tapaban a un muñeco que estaba delante).
 
+
+## Registro de Claude (fase 21: claridad y muñecos 2D, 15/12/2026)
+
+Miquel (tras la 0.21.0): "siento que el juego está muy caótico y lioso; si eso cambia el diseño de los personajes,
+que sea más smooth todo y se sienta súper bien jugar; animaciones y dibujos de las habilidades mejores; hazme
+preguntas". Respuestas: cámara "flow como en League of Legends", animaciones menos estáticas, retos y medallas al
+final, zona solo al final, 2 habilidades pero más claras, muñecos 2D plano tipo dibujo (estilo con contorno), golpes
+que empujan, marcador mínimo, 3 bots como ahora y mapas más limpios. Versión 0.22.0, rama `fase-20-sensacion`.
+
+- **Muñecos 2D con contorno (`tools/arte/personajes2d.py`):** Ember, Tusk, Sprocket y Hex dibujados con Cairo por
+  piezas (las mismas del títere de la fase 20) en `assets/characters/piezas2d/`. Parpadean (pieza `head_blink`),
+  respiran y se balancean quietos, y al andar mueven más brazos y piernas, botan y la cabeza llega un poco tarde.
+  Se ven igual en todas partes: partida, menú, sala, taquilla y podio (`core/puppet_view.gd`); el último del podio
+  sale cabizbajo (pose `sad`). Retratos del marcador y de la votación hechos con las mismas cabezas.
+- **Cámara que sigue al jugador** (zoom 1,35, suavizada y un poco adelantada hacia donde apuntas, sin salirse de la
+  arena). Flechas en el borde con el color de cada rival que no se ve (y un punto si es el líder). Los textos,
+  chispas, monedas que vuelan y la niebla de la zona se convierten a pantalla (`_ws`). Ajustes → Pantalla →
+  Cámara: "Sigue al jugador" o "Fija (toda la arena)".
+- **Marcador mínimo:** tu tarjeta grande a la izquierda; las de los rivales, pequeñas y algo apagadas a la derecha.
+- **Habilidades más claras:** proyectiles más lentos y más grandes (bola de brasa 540 px/s, calavera 400, llave
+  480; radios 26-30), con más recarga, y una franja en el suelo del color de quien la lanza que marca por dónde va
+  a pasar. Proyectiles redibujados en 2D con contorno (`tools/arte/proyectiles2d.py`). Tajo en media luna con
+  líneas de velocidad, rugido con onda y polvo, explosiones de dibujo animado (destello, humo con contorno), nube
+  al saltar y estallido al llegar.
+- **Golpes que empujan:** bola de brasa, calavera, llave, tajo, rugido, mina, bomba y salto de llama empujan a quien
+  tocan (`SkillRules.*_PUSH`).
+- **Zona una sola vez**, a los 25 s, cerrando dos pasos de golpe (`VOODOO_ZONE_TIMES`, `VOODOO_ZONE_STEP_SIZE`).
+- **Retos y medallas al final:** ya no salen avisos en mitad de la partida; los resultados enseñan los retos (los
+  hechos en brasa) y las medallas en cada placa.
+- **Arenas más limpias:** `CLEAN_FACTOR = 0.3` en `tools/arte/arenas3d.py` y sin círculos de runas; las cuatro
+  arenas vueltas a renderizar.
+
+Pruebas: `tests/run_tests.gd`, `tests/fase20/prediction_probe.gd` (0,02 px), `tools/test-network.sh voodoo ws`,
+`tools/test-skills-network.sh ws` y capturas de partida, menú, taquilla y podio con xvfb.

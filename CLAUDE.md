@@ -38,6 +38,8 @@ Antes de empezar, Codex lee el "Registro de Claude" de `docs/BITACORA.md`.
 | **18 (pulido)** | Claude, 11/12/2026, fusionada a `main` (v0.18.0): rendimiento (marcador, parones), simulación local a 60 Hz, esquinas que no atascan, pantalla completa y texturas nítidas, vista previa y panel de habilidades, menú con muñecos 3D, sala, JUGAR, pausa y taquilla. Detalle en el "Registro de Claude" de la bitácora. |
 | **18b (arreglos)** | Claude, 11/12/2026, fusionada a `main` (v0.18.2): no entraba en partida, muñecos vistos desde arriba en partida (`assets/characters/cenital`, `core/character_anim.gd`), bots que bailan si van muy por delante, Codicia sin tapar la arena y muchos arreglos de interfaz. Probado en el PC de Miquel. Detalle en la bitácora. |
 | **19 (combate)** | Claude, 11-14/12/2026, fusionada a `main` el 14/12/2026 (v0.19.2): tres corazones, bajas que dan 5 puntos y sueltan los doblones, vuelta a los 3 s, 8 monedas, zona que quita corazones, arenas en 3D (`tools/arte/arenas3d.py`), niebla de la zona nueva, capa de luz para habilidades, animaciones de lanzar y morir, bots que esquivan las trampas, Codicia con resultados por equipos. Probado en el PC de Miquel en los tres modos. Detalle en la bitácora. Falta: montar el online (Oracle). |
+| **20 (sensación)** | Claude, 14/12/2026, rama `fase-20-sensacion` (v0.21.0): moverse con algo de peso (`core/move_rules.gd`), muñecos títere por piezas (`core/puppet.gd`), solo el modo Voodoo Combo, menos textos y destellos, aviso de hechizo pequeño. |
+| **21 (claridad)** | Claude, 15/12/2026, misma rama (v0.22.0), **sin fusionar a `main` hasta que Miquel lo apruebe**: muñecos 2D con contorno (`tools/arte/personajes2d.py`) en partida, menú, sala, taquilla, podio y retratos; cámara que sigue al jugador (opción "Cámara fija" en Ajustes); marcador mínimo; proyectiles 2D más grandes y lentos con franja de aviso; golpes que empujan; efectos de habilidades con contorno; zona una sola vez; retos y medallas solo al final; arenas más limpias. |
 
 **Cómo probar el online sin Oracle** (lo que hace Claude):
 - `tools/test-network.sh voodoo ws`: servidor WebSocket + 5 clientes headless.
@@ -119,13 +121,23 @@ Qué trae cada fase:
 - Cada personaje tiene dos habilidades propias que se apuntan con el ratón. Los hechizos solo salen de los cofres.
 - El dash ya no golpea: es solo para moverse y esquivar.
 - Personajes en 3D renderizados a sprites con `tools/arte/personajes3d.py` (Blender por código, sin assets de terceros).
-- En partida (fase 20, elegido por Miquel: "mezcla"): los mismos muñecos 3D de 3/4, renderizados por piezas (`tools/arte/personajes_piezas.py`) y animados en código como un títere (`core/puppet.gd`); miran a izquierda o derecha. En menús, las hojas de 3/4. (Antes, fase 18b: vistos desde arriba con `personajes3d_cenital.py`.)
+- **Fase 21 (elegido por Miquel: "2D plano tipo dibujo", estilo "con contorno"):** muñecos dibujados con Cairo por piezas (`tools/arte/personajes2d.py` → `assets/characters/piezas2d/`) y animados en código como un títere (`core/puppet.gd`), en todas partes: partida, menú, sala, taquilla y podio (`core/puppet_view.gd`). Los retratos del marcador y de la votación salen del mismo script (`--portraits`). Miran a izquierda o derecha.
+- Antes: fase 20, los muñecos 3D por piezas (`personajes_piezas.py`, en `assets/characters/piezas/`, de reserva); fase 18b, vistos desde arriba (`personajes3d_cenital.py`). Las hojas de 3/4 (`assets/characters/<personaje>_<color>.png`) ya solo se usan si falta un muñeco 2D.
 
 **Trampas, partida y hechizos**
 - Las trampas quitan un corazón (fase 19; antes, un 15 % de los doblones).
 - Partidas de 90 s, de 2 a 4 jugadores.
-- La zona se encoge a los 45, 35 y 25 s para que nadie se quede esperando en un sitio.
+- La zona se encoge **una sola vez, a los 25 s** (fase 21, Miquel: "zona solo al final"; antes a los 45, 35 y 25 s).
 - Hay un solo hueco de hechizo, y el hechizo solo se lanza con la tecla E.
+
+**Claridad (fase 21, decidido por Miquel el 15/12/2026)**
+- Cámara que sigue al jugador, como en los MOBA (zoom 1,35, un poco adelantada hacia donde apuntas); flechas en el borde para los rivales que no se ven. En Ajustes se puede poner fija.
+- Marcador mínimo: tu tarjeta grande a la izquierda, el reloj en el centro y los rivales pequeños a la derecha.
+- Dos habilidades por personaje, pero más claras: proyectiles más grandes y lentos, con una franja en el suelo que avisa de por dónde van, y más recarga.
+- Los golpes de habilidad empujan.
+- Retos y medallas solo al final (en los resultados), no en mitad de la partida.
+- Arenas más limpias: menos huesos y cosas por el suelo, sin círculo de runas.
+- 3 bots, como antes.
 
 **Pantallas**
 - Pantalla de carga de 15 s con consejos, que hace de tutorial.
@@ -201,7 +213,9 @@ python3 instalar_fuentes.py            # copia las fuentes de assets/fonts a ~/.
 | `personajes3d_cenital.py` y `recortar_cenital.py` | Fase 18b: muñecos de la partida vistos desde arriba, en 3 direcciones (ver `assets/characters/SPRITES.md`) |
 | `personajes_piezas.py` | Fase 20: muñecos por piezas para el títere de la partida (`assets/characters/piezas/`) |
 | `proyectiles3d.py` | Fase 20: bola de brasa, calavera, llave, bomba y mina en 3D (`assets/items/proyectiles.png`) |
-| `arenas3d.py` | Fase 19: las cuatro arenas en 3D con Blender (`fondo3d.png`, `objetos3d.png/json`; ver `assets/arenas/ARENAS.md`) |
+| `arenas3d.py` | Fase 19: las cuatro arenas en 3D con Blender (`fondo3d.png`, `objetos3d.png/json`; ver `assets/arenas/ARENAS.md`). Fase 21: `CLEAN_FACTOR` deja menos cosas por el suelo |
+| `personajes2d.py` | Fase 21: muñecos 2D con contorno por piezas (`assets/characters/piezas2d/`) y, con `--portraits`, los retratos |
+| `proyectiles2d.py` | Fase 21: bola de brasa, calavera, llave, bomba y mina en 2D (`assets/items/proyectiles.png`) |
 
 **Cómo se trabaja el arte**
 1. Generar en `out/`, que git ignora.

@@ -31,3 +31,10 @@ func draw_strip_frame(tex: Texture2D, frame_size: Vector2, frame: int, pos: Vect
 ```
 
 Con nodos también vale: `AnimatedSprite2D` con un `SpriteFrames` hecho de `AtlasTexture` (igual que en `assets/arenas/ARENAS.md`) y `scale = 0.5`.
+
+## Proyectiles de las habilidades (fase 21)
+
+`proyectiles.png`: 6 fotogramas de 192 px en fila (`ember`, `skull`, `wrench`, `bomb`, `mine`, `mine_armed`),
+dibujados en 2D con contorno como los muñecos (`python3 tools/arte/proyectiles2d.py`). Miran a la derecha; el juego
+los gira hacia donde van y los dibuja a `GameConfig.SHOT_DRAW_SCALE` (sobre 96 px). La versión 3D de la fase 20
+sigue en `tools/arte/proyectiles3d.py`.

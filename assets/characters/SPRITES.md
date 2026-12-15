@@ -158,3 +158,21 @@ calcula la pose (idle, walk, dash, hurt, cast, death, win) y la dibuja; `GameCon
 /opt/bpyenv/bin/python tools/arte/personajes_piezas.py --only mago --colors coral
 ```
 
+
+## Fase 21: muñecos 2D con contorno (en todas partes)
+
+Miquel eligió "2D plano tipo dibujo", estilo "con contorno". Los muñecos se dibujan con Cairo, por piezas, en
+`tools/arte/personajes2d.py`: relleno plano, sombra recortada, brillo pequeño y contorno oscuro grueso. Salen a
+`assets/characters/piezas2d/<personaje>_<color>.png` + `piezas.json`, con el mismo formato que los de la fase 20
+(mismas piezas, lienzo de 320 px y pies en 160,284) y una pieza más, `head_blink` (ojos cerrados, para parpadear).
+`core/puppet.gd` lee esta carpeta (`Puppet.FOLDER`); los 3D por piezas siguen en `piezas/` de reserva.
+
+Se usan en la partida, en el menú, en la sala, en la taquilla y en el podio. Fuera de la partida, cada muñeco es un
+`PuppetView` (`core/puppet_view.gd`): un Control del tamaño de un fotograma de las hojas antiguas (224×256, pies en
+112,237) que se anima solo (idle, win, sad...). La sala (`online_lobby.gd`) lo dibuja con `Puppet.draw(..., base)`.
+
+```bash
+python3 tools/arte/personajes2d.py                       # piezas de los 16 (4 personajes × 4 colores)
+python3 tools/arte/personajes2d.py --portraits           # retratos del marcador (assets/ui/retrato_*) y de la votación (portrait_*)
+python3 tools/arte/personajes2d.py --sheet /tmp/hoja.png # hoja de muestra para enseñar
+```
