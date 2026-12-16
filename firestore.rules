@@ -22,6 +22,7 @@ service cloud.firestore {
 
       allow get: if isOwner();
       allow create, update: if isOwner() && validProfile();
+      allow delete: if isOwner();
     }
   }
 }

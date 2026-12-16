@@ -8,6 +8,9 @@ var strings := {
 }
 
 func _init() -> void:
+	var account_strings: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/ui/account_strings.json"))
+	if account_strings is Dictionary:
+		for locale: String in account_strings: strings[locale].merge(account_strings[locale], true)
 	var online: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/ui/online_strings.json"))
 	if online is Dictionary:
 		for locale: String in online: strings[locale].merge(online[locale], true)

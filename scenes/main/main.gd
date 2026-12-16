@@ -1403,10 +1403,20 @@ func _build_menu() -> void:
 			var tween := create_tween()
 			tween.tween_interval(index * 0.05)
 			tween.tween_property(button, "modulate:a", 1.0, 0.2)
+	var account_button := _button(root, I18n.t("account"), Vector2.ZERO, _open_account)
+	account_button.position = Vector2(24, 24)
+	account_button.size = Vector2(220, 48)
+	account_button.add_theme_font_size_override("font_size", 22)
 	_build_menu_dolls(root, background)
 	_label(root, I18n.t("menu_controls"), Vector2(0, 682), 16, Color("b8a9d1"), false)
 	var version_label := _hud_label(root, Vector2(1050, 674), Vector2(200, 28), 16, HORIZONTAL_ALIGNMENT_RIGHT)
 	version_label.text = "v" + GameConfig.PROJECT_VERSION
+
+func _open_account() -> void:
+	state = "account"
+	var panel := preload("res://ui/widgets/account_panel.gd").new()
+	add_child(panel)
+	panel.closed.connect(_build_menu)
 
 # Fase 21: los cuatro muñecos 2D (títeres, como en la partida), animados sobre las peanas del fondo.
 func _build_menu_dolls(root: Control, background: Control) -> void:

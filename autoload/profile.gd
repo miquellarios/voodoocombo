@@ -1,5 +1,7 @@
 extends Node
 
+signal profile_saved
+
 var nick := ""
 var character := "mago"
 var xp := 0
@@ -94,4 +96,51 @@ func save() -> void:
 	config.set_value("profile", "cosmetics", cosmetics)
 	config.set_value("profile", "preferred_arena_id", preferred_arena_id)
 	config.set_value("profile", "last_arena_id", last_arena_id)
-	config.save("user://profile.cfg")
+	if config.save("user://profile.cfg") == OK:
+		profile_saved.emit()
+
+func cloud_profile() -> Dictionary:
+	return {"schema_version": 1, "nick": nick, "character": character, "xp": xp,
+		"games": games, "wins": wins, "medals": medal_totals.duplicate(true),
+		"cosmetics": cosmetics.duplicate(true)}
+
+func backup_local_profile() -> bool:
+	if not FileAccess.file_exists("user://profile.cfg"): return true
+	var source := ProjectSettings.globalize_path("user://profile.cfg")
+	var destination := ProjectSettings.globalize_path("user://profile-backup-%s.cfg" % Time.get_ticks_usec())
+	return DirAccess.copy_absolute(source, destination) == OK
+
+func apply_cloud_profile(data: Dictionary) -> bool:
+	if int(data.get("schema_version", 0)) != 1: return false
+	var incoming_nick := NicknameRules.normalize(str(data.get("nick", "")))
+	if not NicknameRules.is_valid(incoming_nick): return false
+	if not GameConfig.CHARACTER_IDS.has(str(data.get("character", ""))): return false
+	if not data.get("medals") is Dictionary or not data.get("cosmetics") is Dictionary: return false
+	if data.cosmetics.has("social") and not data.cosmetics.social is Array: return false
+	if int(data.get("xp", -1)) < 0 or int(data.get("games", -1)) < 0: return false
+	if int(data.get("wins", -1)) < 0 or int(data.wins) > int(data.games): return false
+	if not backup_local_profile(): return false
+	nick = incoming_nick
+	character = str(data.character)
+	xp = int(data.xp)
+	games = int(data.games)
+	wins = int(data.wins)
+	medal_totals = data.medals.duplicate(true)
+	cosmetics = data.cosmetics.duplicate(true)
+	_normalize_cosmetics()
+	save()
+	return true
+
+func reset_for_guest() -> bool:
+	if not backup_local_profile(): return false
+	nick = "Invitado"
+	character = "mago"
+	xp = 0
+	games = 0
+	wins = 0
+	medal_totals = {}
+	cosmetics = {"frame": "madera", "trail": "color", "emotes": ["risa", "enfado", "gg", "corazon"]}
+	preferred_arena_id = "random"
+	last_arena_id = ""
+	save()
+	return true

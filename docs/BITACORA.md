@@ -2,6 +2,12 @@
 
 ## Registro de Codex
 
+### Firebase — cuentas con correo y contraseña
+- Habilitado el proveedor de correo y contraseña junto al acceso anónimo. Añadida la pantalla Cuenta al menú y el cliente de Firebase para registro, inicio y cierre de sesión, renovación de tokens y sincronización de perfiles.
+- El registro vincula el invitado a su cuenta conservando el UID. El inicio de sesión guarda una copia local antes de cargar el perfil remoto. El cierre de sesión crea un perfil de invitado nuevo tras guardar una copia local.
+- Las reglas permiten eliminar el perfil propio. La prueba en vivo con Godot 4.7.2 pasó para la creación de invitado, vinculación con la cuenta de correo, inicio de sesión, renovación de sesión, escritura, lectura y eliminación del perfil temporal. También pasaron la suite principal y el arranque headless.
+- Humanos: revisar visualmente la pantalla en Windows y web; probar el mismo correo desde dos dispositivos, reinicio con sesión guardada, cierre de sesión y sincronización tras perder la conexión.
+
 ### Firebase — configuración de invitados
 - Creado el proyecto `voodoocombo-aaaa17fc` y habilitado Authentication anónima. Firestore está en Madrid (`europe-southwest1`), edición Standard y nivel gratuito. No se activó facturación.
 - Añadidos `firebase.json`, `.firebaserc` y reglas para que cada invitado consulte y actualice únicamente su perfil. El esquema y el despliegue están descritos en `docs/FIREBASE-INVITADOS.md`.
