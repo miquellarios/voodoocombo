@@ -2,6 +2,12 @@
 
 ## Registro de Codex
 
+## Registro de Codex (0.26.6: icono y portada, 16/12/2026)
+
+- Añadida una portada horizontal con los muñecos vudú para la página principal de GitHub.
+- Publicada la configuración de icono de Windows del proyecto en una compilación nueva: icono del `.exe`, barra de tareas y lanzador; la pantalla de arranque también usa el arte de VoodooCombo en vez del logo de Godot.
+- Actualizadas las versiones del juego y del lanzador a `0.26.6`. La versión de protocolo Photon se mantiene, porque este cambio solo afecta a la identidad visual.
+
 ## Registro de Codex (0.26.5: taquilla, invitaciones y emotes, 16/12/2026)
 
 - Las tarjetas de personaje se seleccionan al pulsarlas y muestran solo el retrato y el nombre; el borde marca cuál está equipado.
