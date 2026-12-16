@@ -1,4 +1,4 @@
-# AGENTS.md: VoodooCombo (estado actual, v0.26.3)
+# AGENTS.md: VoodooCombo (estado actual, v0.26.4)
 
 > Instrucciones para los agentes que programan en este repositorio (Codex, Claude). Describe **cómo es el juego ahora**.
 > Si un prompt contradice este archivo, pregunta antes de programar.
@@ -18,7 +18,7 @@ Si una regla no se entiende en 5 segundos, no entra.
 | Parte | Quién |
 |---|---|
 | **Online desde casa (Photon Fusion + Firebase)** | Photon Fusion Client-Host; el creador de la sala aloja la simulación. Firebase Authentication admite invitado, correo y Google; Firestore guarda perfiles. Google OAuth nativo usa el navegador del sistema y PKCE. |
-| Juego, arte, sensación, bots, pantallas, documentación | Claude (con Miquel) hasta la v0.25.0; correcciones y entrega v0.26.0-0.26.3. |
+| Juego, arte, sensación, bots, pantallas, documentación | Claude (con Miquel) hasta la v0.25.0; correcciones y entrega v0.26.0-0.26.4. |
 
 - `main` es la única rama y **siempre tiene que funcionar**. Trabaja en una rama y fusiona cuando pase los tests.
 

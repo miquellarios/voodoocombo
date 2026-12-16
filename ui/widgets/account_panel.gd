@@ -5,6 +5,9 @@ signal closed
 var email_field: LineEdit
 var password_field: LineEdit
 var identity: Label
+var hint: Label
+var google_button: Button
+var email_separator: HBoxContainer
 var status: Label
 var actions: VBoxContainer
 var confirmation: HBoxContainer
@@ -59,6 +62,7 @@ func _ready() -> void:
 	seal.add_child(seal_mark)
 	var heading := VBoxContainer.new()
 	heading.add_theme_constant_override("separation", 0)
+	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(heading)
 	var title := Label.new()
 	title.text = I18n.t("account_title")
@@ -70,6 +74,17 @@ func _ready() -> void:
 	subtitle.add_theme_font_size_override("font_size", 14)
 	subtitle.add_theme_color_override("font_color", GameConfig.LOADING_MUTED_TEXT)
 	heading.add_child(subtitle)
+	var close_button := Button.new()
+	close_button.text = "×"
+	close_button.tooltip_text = I18n.t("account_close")
+	close_button.custom_minimum_size = Vector2(44, 44)
+	close_button.add_theme_stylebox_override("normal", _style(Color("302342"), Color("5d496f"), 10))
+	close_button.add_theme_stylebox_override("hover", _style(Color("3b2b50"), Color("ffd18d"), 10))
+	close_button.add_theme_stylebox_override("pressed", _style(Color("1a1225"), GameConfig.EMBER, 10))
+	close_button.add_theme_color_override("font_color", GameConfig.BONE_TEXT)
+	close_button.add_theme_font_size_override("font_size", 27)
+	close_button.pressed.connect(_close)
+	header.add_child(close_button)
 
 	var identity_card := PanelContainer.new()
 	identity_card.add_theme_stylebox_override("panel", _style(Color("1a1225"), Color("493657"), 10))
@@ -79,14 +94,14 @@ func _ready() -> void:
 	identity.add_theme_font_size_override("font_size", 17)
 	identity_card.add_child(identity)
 
-	var hint := Label.new()
+	hint = Label.new()
 	hint.text = I18n.t("account_hint")
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_font_size_override("font_size", 15)
 	hint.add_theme_color_override("font_color", Color("c4b8cc"))
 	column.add_child(hint)
 
-	var google_button := Button.new()
+	google_button = Button.new()
 	google_button.custom_minimum_size.y = 50
 	google_button.add_theme_stylebox_override("normal", _style(Color("f5f0e8"), Color("ffffff"), 11))
 	google_button.add_theme_stylebox_override("hover", _style(Color("ffffff"), Color("ffb16e"), 11))
@@ -99,22 +114,22 @@ func _ready() -> void:
 	google_button.pressed.connect(func(): _run("google"))
 	column.add_child(google_button)
 
-	var separator := HBoxContainer.new()
-	separator.add_theme_constant_override("separation", 10)
-	column.add_child(separator)
+	email_separator = HBoxContainer.new()
+	email_separator.add_theme_constant_override("separation", 10)
+	column.add_child(email_separator)
 	var left_rule := HSeparator.new()
 	left_rule.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left_rule.add_theme_color_override("separator", Color("564564"))
-	separator.add_child(left_rule)
+	email_separator.add_child(left_rule)
 	var divider_label := Label.new()
 	divider_label.text = I18n.t("account_or_email")
 	divider_label.add_theme_font_size_override("font_size", 12)
 	divider_label.add_theme_color_override("font_color", GameConfig.LOADING_MUTED_TEXT)
-	separator.add_child(divider_label)
+	email_separator.add_child(divider_label)
 	var right_rule := HSeparator.new()
 	right_rule.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right_rule.add_theme_color_override("separator", Color("564564"))
-	separator.add_child(right_rule)
+	email_separator.add_child(right_rule)
 
 	email_field = LineEdit.new()
 	email_field.placeholder_text = I18n.t("account_email")
@@ -148,7 +163,9 @@ func _ready() -> void:
 
 	_refresh_actions()
 	if not email_field.visible:
-		google_button.grab_focus()
+		var first_row := actions.get_child(0) as HBoxContainer
+		if first_row != null and first_row.get_child_count() > 0:
+			(first_row.get_child(0) as Button).grab_focus()
 	else:
 		email_field.grab_focus()
 
@@ -204,6 +221,9 @@ func _refresh_actions() -> void:
 	confirmation.visible = false
 	var registered := not FirebaseAccount.email.is_empty()
 	identity.text = (I18n.t("account_connected") + "  ·  " + FirebaseAccount.email) if registered else I18n.t("account_guest")
+	hint.text = I18n.t("account_connected_hint") if registered else I18n.t("account_hint")
+	google_button.visible = not registered
+	email_separator.visible = not registered
 	email_field.visible = not registered
 	password_field.visible = not registered
 	if not registered:
@@ -268,7 +288,10 @@ func _run(action: String) -> void:
 	password_field.editable = true
 	if result.ok:
 		password_field.clear()
-		status.text = I18n.t("account_sync_pending" if FirebaseAccount.dirty else "account_ok")
+		if action == "google":
+			status.text = I18n.t("account_google_success")
+		else:
+			status.text = I18n.t("account_sync_pending" if FirebaseAccount.dirty else "account_ok")
 	else:
 		var error := str(result.get("error", ""))
 		if error == "NETWORK": status.text = I18n.t("account_network")

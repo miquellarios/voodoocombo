@@ -908,3 +908,11 @@ El SDK oficial Fusion Godot 3.0.0 Preview Build 684 se instala localmente en `ad
 - Actualizadas las versiones del juego, el protocolo Photon y el lanzador a `0.26.3`.
 - Para generar el ejecutable de entrega, guardar el secreto OAuth de escritorio en `%LOCALAPPDATA%\VoodooCombo\google-oauth-client-secret.txt` y ejecutar `tools/distribution/export-windows.ps1` antes de publicar el lanzador.
 - Pasan `tests/run_tests.gd`, el estrés de 12 partidas, la red ENet y WebSocket, las habilidades por WebSocket y la prueba de entrada del lobby. En esta última Fusion imprime `Capture not registered: 'fusion'` al cerrar, aunque la prueba termina con código 0. Falta que Miquel pruebe el inicio de sesión Google desde el ejecutable publicado.
+
+## Registro de Codex (0.26.4: panel de cuenta y entrega OAuth, 16/12/2026)
+
+- La pantalla de cuenta muestra un botón × en la cabecera para cerrarla con el ratón, además del control de volver.
+- La página de retorno de Google confirma «Cuenta conectada correctamente» y ofrece cerrar la pestaña; si el navegador bloquea ese cierre, indica cómo cerrarla manualmente.
+- Al conectar una cuenta, el panel muestra el estado vinculado y mantiene sincronizar, cerrar sesión con confirmación y volver. El acceso desde el botón Cuenta del menú sigue disponible.
+- Exportación Windows realizada con `tools/distribution/export-windows.ps1` para inyectar el secreto OAuth desde `%LOCALAPPDATA%` sin guardarlo en Git, seguida de la publicación del lanzador que integra juego y DLL de Fusion.
+- Actualizadas las versiones del juego, el protocolo Photon y el lanzador a `0.26.4`.

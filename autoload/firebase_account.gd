@@ -158,8 +158,12 @@ func sign_in_with_google() -> Dictionary:
 		return {"ok": false, "error": "GOOGLE_CLIENT_SECRET_MISSING", "detail": "Esta compilación no incluye el secreto OAuth de escritorio."}
 	busy = true
 	var oauth_result: Dictionary = await _google_authorize(client_id, client_secret)
-	if not oauth_result.ok: return _finish(oauth_result)
-	if not uid.is_empty() and not await _ensure_token(): return _finish({"ok": false, "error": "SESSION_EXPIRED"})
+	if not oauth_result.ok:
+		_reply_google_callback(oauth_result, false)
+		return _finish(oauth_result)
+	if not uid.is_empty() and not await _ensure_token():
+		_reply_google_callback(oauth_result, false)
+		return _finish({"ok": false, "error": "SESSION_EXPIRED"})
 
 	var link_to_current := not uid.is_empty()
 	var result: Dictionary = await _google_firebase_sign_in(str(oauth_result.access_token), str(oauth_result.request_uri), link_to_current)
@@ -167,20 +171,29 @@ func sign_in_with_google() -> Dictionary:
 		# Si esa cuenta Google ya existe, inicia sesión en ella y conserva una copia local
 		# al sustituir el perfil, igual que hace el acceso con correo y contraseña.
 		result = await _google_firebase_sign_in(str(oauth_result.access_token), str(oauth_result.request_uri), false)
-	if not result.ok: return _finish(result)
+	if not result.ok:
+		_reply_google_callback(oauth_result, false)
+		return _finish(result)
 
 	var account: Dictionary = result.data
 	var next_uid := str(account.get("localId", ""))
-	if next_uid.is_empty(): return _finish({"ok": false, "error": "GOOGLE_PROFILE_INVALID"})
+	if next_uid.is_empty():
+		_reply_google_callback(oauth_result, false)
+		return _finish({"ok": false, "error": "GOOGLE_PROFILE_INVALID"})
 	if next_uid != uid:
 		var profile_result := await _read_profile(next_uid, str(account.get("idToken", "")))
-		if not profile_result.ok: return _finish(profile_result)
+		if not profile_result.ok:
+			_reply_google_callback(oauth_result, false)
+			return _finish(profile_result)
 		if profile_result.exists:
-			if not Profile.apply_cloud_profile(profile_result.profile): return _finish({"ok": false, "error": "PROFILE_INVALID"})
+			if not Profile.apply_cloud_profile(profile_result.profile):
+				_reply_google_callback(oauth_result, false)
+				return _finish({"ok": false, "error": "PROFILE_INVALID"})
 		else:
 			dirty = true
 	email = str(account.get("email", email))
 	_store_session(account)
+	_reply_google_callback(oauth_result, true)
 	return _finish({"ok": true})
 
 func _google_firebase_sign_in(access_token: String, request_uri: String, link_current_user: bool) -> Dictionary:
@@ -219,6 +232,7 @@ func _google_authorize(client_id: String, client_secret: String) -> Dictionary:
 
 	var authorization_code := ""
 	var authorization_error := ""
+	var callback_peer: StreamPeerTCP
 	var deadline := Time.get_ticks_msec() + GOOGLE_AUTH_TIMEOUT_SECONDS * 1000
 	while Time.get_ticks_msec() < deadline and authorization_code.is_empty() and authorization_error.is_empty():
 		if server.is_connection_available():
@@ -233,8 +247,11 @@ func _google_authorize(client_id: String, client_secret: String) -> Dictionary:
 				_send_google_callback_page(peer, false)
 				continue
 			authorization_code = str(callback.get("code", ""))
-			_send_google_callback_page(peer, not authorization_code.is_empty())
-			if authorization_code.is_empty(): authorization_error = "GOOGLE_AUTH_FAILED"
+			if authorization_code.is_empty():
+				_send_google_callback_page(peer, false)
+				authorization_error = "GOOGLE_AUTH_FAILED"
+			else:
+				callback_peer = peer
 			break
 		await get_tree().create_timer(0.1).timeout
 	server.stop()
@@ -254,10 +271,10 @@ func _google_authorize(client_id: String, client_secret: String) -> Dictionary:
 		var detail := str(token_result.get("error", ""))
 		var description := str(token_result.get("detail", ""))
 		if not description.is_empty(): detail += ": " + description
-		return {"ok": false, "error": "GOOGLE_TOKEN_EXCHANGE_FAILED", "detail": detail, "http_status": int(token_result.get("status", 0))}
+		return {"ok": false, "error": "GOOGLE_TOKEN_EXCHANGE_FAILED", "detail": detail, "http_status": int(token_result.get("status", 0)), "callback_peer": callback_peer}
 	var access_token := str(token_result.data.get("access_token", ""))
-	if access_token.is_empty(): return {"ok": false, "error": "GOOGLE_TOKEN_EXCHANGE_FAILED", "detail": "La respuesta OAuth no contenía access_token."}
-	return {"ok": true, "access_token": access_token, "redirect_uri": redirect_uri, "request_uri": "http://localhost"}
+	if access_token.is_empty(): return {"ok": false, "error": "GOOGLE_TOKEN_EXCHANGE_FAILED", "detail": "La respuesta OAuth no contenía access_token.", "callback_peer": callback_peer}
+	return {"ok": true, "access_token": access_token, "redirect_uri": redirect_uri, "request_uri": "http://localhost", "callback_peer": callback_peer}
 
 func _listen_google_callback(server: TCPServer, crypto: Crypto) -> int:
 	for attempt in 32:
@@ -293,14 +310,30 @@ func _read_google_callback(peer: StreamPeerTCP) -> Dictionary:
 	return values
 
 func _send_google_callback_page(peer: StreamPeerTCP, success: bool) -> void:
-	var title := "VoodooCombo conectado" if success else "No se pudo conectar"
-	var message := "Ya puedes volver al juego y cerrar esta pestaña." if success else "Vuelve al juego e inténtalo otra vez."
-	var body := "<!doctype html><meta charset=utf-8><title>%s</title><body style='background:#170f24;color:#f6eee0;font:20px sans-serif;text-align:center;padding:15vh 1rem'><h1>%s</h1><p>%s</p></body>" % [title, title, message]
+	var title := I18n.t("account_google_success") if success else I18n.t("account_google_failure_title")
+	var message := I18n.t("account_google_success_hint") if success else I18n.t("account_google_failure_hint")
+	var close_button := I18n.t("account_google_close_tab")
+	var close_fallback := I18n.t("account_google_close_fallback")
+	var body := """<!doctype html>
+<html lang="%s"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>%s</title><style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#100a18;color:#f6eee0;font:18px system-ui,sans-serif;padding:24px}
+main{width:min(560px,100%%);padding:40px 32px;text-align:center;background:#241838;border:2px solid #ff682b;border-radius:22px;box-shadow:0 18px 55px #0008}
+.seal{margin:0 auto 20px;width:62px;height:62px;display:grid;place-items:center;background:#ff682b;border-radius:18px;color:#241838;font:700 28px Georgia,serif}
+h1{font:700 clamp(25px,5vw,36px) Georgia,serif;margin:0 0 16px}p{line-height:1.55;color:#cfc4d8}
+button{margin-top:16px;min-height:50px;padding:0 24px;border:0;border-radius:12px;background:#f5f0e8;color:#241838;font-size:17px;font-weight:700;cursor:pointer}
+button:hover{background:#fff}#fallback{font-size:14px;color:#ffd18d;margin-top:18px}
+</style></head><body><main><div class="seal">V</div><h1>%s</h1><p>%s</p><button id="close-tab" type="button">%s</button><p id="fallback" hidden>%s</p></main>
+<script>document.getElementById('close-tab').addEventListener('click',function(){window.close();setTimeout(function(){if(!window.closed){document.getElementById('fallback').hidden=false;}},150);});</script></body></html>""" % [I18n.language, title, title, message, close_button, close_fallback]
 	var bytes := body.to_utf8_buffer()
-	var response := "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % bytes.size()
+	var response := "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % bytes.size()
 	peer.put_data(response.to_utf8_buffer())
 	peer.put_data(bytes)
 	peer.disconnect_from_host()
+
+func _reply_google_callback(result: Dictionary, success: bool) -> void:
+	var peer := result.get("callback_peer") as StreamPeerTCP
+	if peer != null: _send_google_callback_page(peer, success)
 
 func _url_query(values: Dictionary) -> String:
 	var parts := PackedStringArray()
