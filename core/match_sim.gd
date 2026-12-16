@@ -846,6 +846,7 @@ func _update_skill_shots(delta: float) -> void:
 		shot.dir = direction
 		var spec := SkillRules.shot_spec(kind)
 		var radius := float(spec.radius)
+		_ignite_barrels_on_segment(start, finish, radius)
 		var consumed := false
 		for target in players.size():
 			if not _is_enemy(owner, target): continue
@@ -888,7 +889,6 @@ func _update_skill_shots(delta: float) -> void:
 				shot.phase = "back"
 				shot.speed = SkillRules.WRENCH_RETURN_SPEED
 		elif kind in ["ember", "skull"]:
-			_ignite_barrels(finish)
 			if float(shot.dist) >= float(shot.max): _end_shot(shot_index, finish)
 		elif float(shot.dist) >= float(shot.max):
 			_end_shot(shot_index, finish)
@@ -936,19 +936,49 @@ func _release_carried(shot_id: int, position: Vector2) -> void:
 			coin.pos = position
 			coin.lock = 0.0
 
-func _ignite_barrels(position: Vector2) -> void:
+func _ignite_barrels_on_segment(start: Vector2, finish: Vector2, impact_radius: float = 0.0) -> void:
 	var hazards: Array = arena.get("hazards", [])
 	for hazard_index in range(mini(hazards.size(), hazard_runtime.size())):
 		if String(hazards[hazard_index].get("type", "")) != "barril": continue
 		var runtime: Dictionary = hazard_runtime[hazard_index]
 		if String(runtime.barrel_state) != "idle": continue
-		if position.distance_to(_json_point(hazards[hazard_index].get("center", []))) <= GameConfig.BARREL_CONTACT_RADIUS:
-			runtime.barrel_state = "fusing"
-			runtime.barrel_timer = GameConfig.BARREL_FUSE_SECONDS
-			_tone(330.0, 0.12)
+		var center := _json_point(hazards[hazard_index].get("center", []))
+		if HazardRules.point_segment_distance(center, start, finish) <= GameConfig.BARREL_CONTACT_RADIUS + impact_radius:
+			_ignite_barrel(runtime)
+
+func _ignite_barrels_in_radius(position: Vector2, radius: float) -> void:
+	var hazards: Array = arena.get("hazards", [])
+	for hazard_index in range(mini(hazards.size(), hazard_runtime.size())):
+		if String(hazards[hazard_index].get("type", "")) != "barril": continue
+		var runtime: Dictionary = hazard_runtime[hazard_index]
+		if String(runtime.barrel_state) != "idle": continue
+		var center := _json_point(hazards[hazard_index].get("center", []))
+		if position.distance_to(center) <= GameConfig.BARREL_CONTACT_RADIUS + radius:
+			_ignite_barrel(runtime)
+
+func _ignite_barrels_in_cone(origin: Vector2, direction: Vector2, reach: float, half_angle: float) -> void:
+	var hazards: Array = arena.get("hazards", [])
+	for hazard_index in range(mini(hazards.size(), hazard_runtime.size())):
+		if String(hazards[hazard_index].get("type", "")) != "barril": continue
+		var runtime: Dictionary = hazard_runtime[hazard_index]
+		if String(runtime.barrel_state) != "idle": continue
+		var offset := _json_point(hazards[hazard_index].get("center", [])) - origin
+		var distance := offset.length()
+		var contact := GameConfig.BARREL_CONTACT_RADIUS
+		if distance > reach + contact: continue
+		if distance > contact:
+			var contact_angle := asin(clampf(contact / distance, 0.0, 1.0))
+			if absf(direction.angle_to(offset)) > half_angle + contact_angle: continue
+		_ignite_barrel(runtime)
+
+func _ignite_barrel(runtime: Dictionary) -> void:
+	runtime.barrel_state = "fusing"
+	runtime.barrel_timer = GameConfig.BARREL_FUSE_SECONDS
+	_tone(330.0, 0.12)
 
 func _cleave(index: int, direction: Vector2) -> void:
 	var origin: Vector2 = players[index].pos
+	_ignite_barrels_in_cone(origin, direction, SkillRules.range_of("cleave"), SkillRules.CLEAVE_HALF_ANGLE)
 	for target in players.size():
 		if not _is_enemy(index, target): continue
 		var offset: Vector2 = Vector2(players[target].pos) - origin
@@ -962,6 +992,7 @@ func _cleave(index: int, direction: Vector2) -> void:
 func _roar(index: int) -> void:
 	var origin: Vector2 = players[index].pos
 	var radius := SkillRules.range_of("roar")
+	_ignite_barrels_in_radius(origin, radius)
 	for target in players.size():
 		if not _is_enemy(index, target) or _dodging(target): continue
 		var offset: Vector2 = Vector2(players[target].pos) - origin
@@ -1138,7 +1169,7 @@ func _update_skill_zones(delta: float) -> void:
 
 func _blast(owner: int, position: Vector2, radius: float, kind: String, push: float) -> void:
 	events.append({"type": "blast", "kind": kind, "pos": position, "radius": radius, "owner": owner})
-	_ignite_barrels(position)
+	_ignite_barrels_in_radius(position, radius)
 	for target in players.size():
 		if not _is_enemy(owner, target) or _dodging(target): continue
 		var offset: Vector2 = Vector2(players[target].pos) - position
@@ -1187,6 +1218,7 @@ func _bite(index: int, target: Vector2) -> void:
 	var origin: Vector2 = player.pos
 	var landing := _clear_point(origin, target)
 	player.pos = _move_player(landing, Vector2.ZERO)
+	_ignite_barrels_on_segment(origin, player.pos, GameConfig.PLAYER_RADIUS)
 	player.invuln = maxf(float(player.invuln), 0.15)
 	player.dash_left = 0.0
 	events.append({"type": "bite_jump", "player": index, "from": origin, "to": player.pos})
@@ -1214,6 +1246,7 @@ func _bite(index: int, target: Vector2) -> void:
 # Estocada del caballero: golpe estrecho y largo delante, empuja mucho.
 func _thrust(index: int, direction: Vector2) -> void:
 	var origin: Vector2 = players[index].pos
+	_ignite_barrels_on_segment(origin, origin + direction * SkillRules.range_of("thrust"), SkillRules.THRUST_HALF_WIDTH + GameConfig.PLAYER_RADIUS * 0.5)
 	for target in players.size():
 		if not _is_enemy(index, target): continue
 		var offset: Vector2 = Vector2(players[target].pos) - origin
@@ -1229,6 +1262,7 @@ func _thrust(index: int, direction: Vector2) -> void:
 # Mordisco del vampiro: golpe corto delante; si quita un corazón, el vampiro recupera uno.
 func _fang(index: int, direction: Vector2) -> void:
 	var origin: Vector2 = players[index].pos
+	_ignite_barrels_in_cone(origin, direction, SkillRules.range_of("fang"), SkillRules.FANG_HALF_ANGLE)
 	var landed := false
 	for target in players.size():
 		if not _is_enemy(index, target): continue
@@ -1809,10 +1843,8 @@ func _update_barrel(hazard: Dictionary, runtime: Dictionary, delta: float) -> vo
 	if state_now == "idle":
 		for player_index in range(players.size()):
 			if bool(players[player_index].get("disconnected", false)) or bool(players[player_index].get("ghost", false)): continue
-			if players[player_index].dash_left > 0.0 and players[player_index].pos.distance_to(center) <= GameConfig.BARREL_CONTACT_RADIUS:
-				runtime.barrel_state = "fusing"
-				runtime.barrel_timer = GameConfig.BARREL_FUSE_SECONDS
-				_tone(330.0, 0.12)
+			if players[player_index].dash_left > 0.0 and players[player_index].pos.distance_to(center) <= GameConfig.BARREL_CONTACT_RADIUS + GameConfig.PLAYER_RADIUS:
+				_ignite_barrel(runtime)
 				break
 	elif state_now == "fusing":
 		runtime.barrel_timer = float(runtime.barrel_timer) - delta
@@ -2064,6 +2096,7 @@ func _update_pin_projectiles(delta: float) -> void:
 		var remove := finish.x <= 0.0 or finish.y <= 0.0 or finish.x >= GameConfig.ARENA_SIZE.x or finish.y >= GameConfig.ARENA_SIZE.y
 		if not remove and not ArenaPhysics.segment_clear(start, finish, player_hitbox_rects): remove = true
 		if not remove:
+			_ignite_barrels_on_segment(start, finish, GameConfig.SPELL_PIN_HIT_RADIUS)
 			for target in players.size():
 				if target == int(projectile.owner) or bool(players[target].get("disconnected", false)) or bool(players[target].get("ghost", false)): continue
 				if mode == "greed" and players[target].team == players[int(projectile.owner)].team: continue

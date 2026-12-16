@@ -1058,7 +1058,7 @@
       "rules": {
         "cinta": "Empuja a 140 px/s a jugadores y doblones en su dirección.",
         "vapor": "Cada 4 s: aviso 0,6 s (humo) y chorro 0,5 s que empuja lejos y aturde 0,3 s.",
-        "barril": "Si le das con el dash, explota a los 0,8 s: empuja y hace soltar el 20 % de los doblones a todos en 110 px. Reaparece a los 15 s."
+        "barril": "Si lo golpeas con un ataque o con el dash, explota a los 0,8 s: empuja y hace soltar el 20 % de los doblones a todos en 110 px. Reaparece a los 15 s."
       }
     },
     "biblioteca": {
