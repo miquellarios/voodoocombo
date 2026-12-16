@@ -7,7 +7,7 @@ Photon aloja las salas y transporta la partida, según `PLAN-HOST-PHOTON.md`. Fi
 ## Configuración
 
 - Proyecto de Firebase `voodoocombo-aaaa17fc`.
-- Authentication tiene habilitados los proveedores anónimo y correo con contraseña.
+- Authentication tiene habilitados los proveedores anónimo, correo con contraseña y Google.
 - La configuración declarativa está en `firebase.json` y `.firebaserc`.
 - `firestore.rules` limita la lectura, escritura y eliminación de cada documento `profiles/{uid}` a su propietario autenticado. Valida los campos básicos del perfil.
 - La aplicación web registrada permite obtener la configuración pública del cliente. El identificador de aplicación y la API key de Firebase para clientes no son credenciales administrativas. Nunca se deben incluir claves de cuentas de servicio ni tokens de usuario en Git.
@@ -24,7 +24,9 @@ El invitado necesita conservar su sesión de Firebase para recuperar el mismo UI
 
 ## Uso en Godot
 
-En el menú principal, abre **Cuenta**. Puedes crear una cuenta, iniciar sesión con un correo existente o continuar como invitado. El juego conserva el perfil local y sincroniza los cambios con Firestore cuando hay una sesión. Si falla la conexión, vuelve a intentar los cambios pendientes cada 30 segundos. También se puede solicitar la sincronización desde la pantalla de cuenta.
+En el menú principal, abre **Cuenta**. Puedes continuar como invitado, vincular el perfil actual a Google desde el navegador del sistema, crear una cuenta con correo o iniciar sesión con un correo existente. El flujo nativo de Google usa OAuth 2.0 con PKCE y un callback loopback en `127.0.0.1`; el juego no pide la contraseña de Google dentro de la ventana del juego. El perfil invitado mantiene el mismo UID al vincular Google. El juego conserva el perfil local y sincroniza los cambios con Firestore cuando hay una sesión. Si falla la conexión, vuelve a intentar los cambios pendientes cada 30 segundos. También se puede solicitar la sincronización desde la pantalla de cuenta.
+
+El proyecto tiene un cliente OAuth de tipo **Aplicación de escritorio** y su ID público está en `firebase/google_oauth_client_id` dentro de `project.godot`. Firebase Authentication tiene Google activado con el correo de soporte indicado en `firebase.json`; la audiencia OAuth está en producción. Si se cambia esta configuración, despliega con `firebase deploy --only auth --project voodoocombo-aaaa17fc`. No incluyas el secreto de cliente de escritorio en el juego: el flujo usa PKCE y solo necesita el ID público.
 
 Al iniciar sesión se recupera el perfil remoto si existe y se guarda una copia del perfil local antes de sustituirlo. Al cerrar sesión se guarda una copia local y se abre un perfil de invitado nuevo. Las copias quedan en `user://profile-backup-*.cfg`.
 

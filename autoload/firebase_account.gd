@@ -6,6 +6,12 @@ const PROJECT_ID := "voodoocombo-aaaa17fc"
 const SESSION_PATH := "user://firebase-session.cfg"
 const AUTH_URL := "https://identitytoolkit.googleapis.com/v1/accounts:"
 const TOKEN_URL := "https://securetoken.googleapis.com/v1/token"
+const GOOGLE_AUTH_URL := "https://accounts.google.com/o/oauth2/v2/auth"
+const GOOGLE_TOKEN_URL := "https://oauth2.googleapis.com/token"
+const GOOGLE_REDIRECT_PORT_MIN := 43000
+const GOOGLE_REDIRECT_PORT_SPAN := 20000
+const GOOGLE_AUTH_TIMEOUT_SECONDS := 180
+const GOOGLE_AUTH_SCOPE := "openid email profile"
 
 var uid := ""
 var email := ""
@@ -131,6 +137,161 @@ func sign_in(address: String, password: String) -> Dictionary:
 	email = address
 	_store_session(account)
 	return _finish({"ok": true})
+
+## Inicia sesión con Google en el navegador del sistema y devuelve el perfil a Firebase.
+## Si hay un invitado activo, primero vincula Google para conservar el mismo UID.
+func sign_in_with_google() -> Dictionary:
+	if busy: return {"ok": false, "error": "BUSY"}
+	var client_id := str(ProjectSettings.get_setting("firebase/google_oauth_client_id", "")).strip_edges()
+	if client_id.is_empty(): return {"ok": false, "error": "GOOGLE_NOT_CONFIGURED"}
+	busy = true
+	var oauth_result: Dictionary = await _google_authorize(client_id)
+	if not oauth_result.ok: return _finish(oauth_result)
+	if not uid.is_empty() and not await _ensure_token(): return _finish({"ok": false, "error": "SESSION_EXPIRED"})
+
+	var link_to_current := not uid.is_empty()
+	var result: Dictionary = await _google_firebase_sign_in(str(oauth_result.access_token), str(oauth_result.request_uri), link_to_current)
+	if not result.ok and link_to_current and str(result.get("error", "")).begins_with("FEDERATED_USER_ID_ALREADY_LINKED"):
+		# Si esa cuenta Google ya existe, inicia sesión en ella y conserva una copia local
+		# al sustituir el perfil, igual que hace el acceso con correo y contraseña.
+		result = await _google_firebase_sign_in(str(oauth_result.access_token), str(oauth_result.request_uri), false)
+	if not result.ok: return _finish(result)
+
+	var account: Dictionary = result.data
+	var next_uid := str(account.get("localId", ""))
+	if next_uid.is_empty(): return _finish({"ok": false, "error": "GOOGLE_PROFILE_INVALID"})
+	if next_uid != uid:
+		var profile_result := await _read_profile(next_uid, str(account.get("idToken", "")))
+		if not profile_result.ok: return _finish(profile_result)
+		if profile_result.exists:
+			if not Profile.apply_cloud_profile(profile_result.profile): return _finish({"ok": false, "error": "PROFILE_INVALID"})
+		else:
+			dirty = true
+	email = str(account.get("email", email))
+	_store_session(account)
+	return _finish({"ok": true})
+
+func _google_firebase_sign_in(access_token: String, request_uri: String, link_current_user: bool) -> Dictionary:
+	var post_body := "access_token=" + access_token.uri_encode() + "&providerId=google.com"
+	var payload := {"postBody": post_body, "requestUri": request_uri, "returnIdpCredential": true, "returnSecureToken": true}
+	if link_current_user: payload["idToken"] = id_token
+	return await _auth("signInWithIdp", payload)
+
+func _google_authorize(client_id: String) -> Dictionary:
+	var crypto := Crypto.new()
+	var state := _base64url(crypto.generate_random_bytes(32))
+	var verifier := _base64url(crypto.generate_random_bytes(48))
+	var hash_context := HashingContext.new()
+	if hash_context.start(HashingContext.HASH_SHA256) != OK: return {"ok": false, "error": "GOOGLE_AUTH_FAILED"}
+	if hash_context.update(verifier.to_utf8_buffer()) != OK: return {"ok": false, "error": "GOOGLE_AUTH_FAILED"}
+	var challenge := _base64url(hash_context.finish())
+
+	var server := TCPServer.new()
+	var port := _listen_google_callback(server, crypto)
+	if port < 0: return {"ok": false, "error": "GOOGLE_CALLBACK_FAILED"}
+	var redirect_uri := "http://127.0.0.1:%d" % port
+	var query := _url_query({
+		"client_id": client_id,
+		"redirect_uri": redirect_uri,
+		"response_type": "code",
+		"scope": GOOGLE_AUTH_SCOPE,
+		"state": state,
+		"code_challenge": challenge,
+		"code_challenge_method": "S256",
+		"access_type": "online"
+	})
+	var open_error := OS.shell_open(GOOGLE_AUTH_URL + "?" + query)
+	if open_error != OK:
+		server.stop()
+		return {"ok": false, "error": "GOOGLE_BROWSER_FAILED"}
+
+	var authorization_code := ""
+	var authorization_error := ""
+	var deadline := Time.get_ticks_msec() + GOOGLE_AUTH_TIMEOUT_SECONDS * 1000
+	while Time.get_ticks_msec() < deadline and authorization_code.is_empty() and authorization_error.is_empty():
+		if server.is_connection_available():
+			var peer := server.take_connection()
+			var callback := await _read_google_callback(peer)
+			if str(callback.get("state", "")) != state:
+				_send_google_callback_page(peer, false)
+				continue
+			if not str(callback.get("error", "")).is_empty():
+				authorization_error = "GOOGLE_CANCELLED" if str(callback.error) == "access_denied" else "GOOGLE_AUTH_FAILED"
+				_send_google_callback_page(peer, false)
+				continue
+			authorization_code = str(callback.get("code", ""))
+			_send_google_callback_page(peer, not authorization_code.is_empty())
+			if authorization_code.is_empty(): authorization_error = "GOOGLE_AUTH_FAILED"
+			break
+		await get_tree().create_timer(0.1).timeout
+	server.stop()
+	if not authorization_error.is_empty(): return {"ok": false, "error": authorization_error}
+	if authorization_code.is_empty(): return {"ok": false, "error": "GOOGLE_TIMEOUT"}
+
+	var token_body := _url_query({
+		"client_id": client_id,
+		"code": authorization_code,
+		"code_verifier": verifier,
+		"grant_type": "authorization_code",
+		"redirect_uri": redirect_uri
+	})
+	var token_result: Dictionary = await _request(GOOGLE_TOKEN_URL, token_body, "application/x-www-form-urlencoded")
+	if not token_result.ok: return {"ok": false, "error": "GOOGLE_TOKEN_EXCHANGE_FAILED"}
+	var access_token := str(token_result.data.get("access_token", ""))
+	if access_token.is_empty(): return {"ok": false, "error": "GOOGLE_TOKEN_EXCHANGE_FAILED"}
+	return {"ok": true, "access_token": access_token, "redirect_uri": redirect_uri, "request_uri": "http://localhost"}
+
+func _listen_google_callback(server: TCPServer, crypto: Crypto) -> int:
+	for attempt in 32:
+		var random_bytes := crypto.generate_random_bytes(4)
+		var candidate := GOOGLE_REDIRECT_PORT_MIN + int(random_bytes.decode_u32(0) % GOOGLE_REDIRECT_PORT_SPAN)
+		if server.listen(candidate, "127.0.0.1") == OK: return candidate
+	return -1
+
+func _read_google_callback(peer: StreamPeerTCP) -> Dictionary:
+	var buffer := PackedByteArray()
+	var deadline := Time.get_ticks_msec() + 3000
+	while Time.get_ticks_msec() < deadline:
+		peer.poll()
+		var available := peer.get_available_bytes()
+		if available > 0:
+			var read_result: Array = peer.get_data(mini(available, 16384))
+			if int(read_result[0]) == OK: buffer.append_array(read_result[1] as PackedByteArray)
+			if buffer.get_string_from_utf8().contains("\r\n\r\n"): break
+		await get_tree().create_timer(0.05).timeout
+	var request := buffer.get_string_from_utf8()
+	var first_line := request.get_slice("\r\n", 0)
+	var parts := first_line.split(" ", false)
+	if parts.size() < 2 or str(parts[0]) != "GET": return {}
+	var target := str(parts[1])
+	var query_index := target.find("?")
+	if query_index < 0: return {}
+	var query := target.substr(query_index + 1).get_slice("#", 0)
+	var values := {}
+	for pair in query.split("&", false):
+		var separator := pair.find("=")
+		if separator < 0: values[pair.uri_decode()] = ""
+		else: values[pair.substr(0, separator).uri_decode()] = pair.substr(separator + 1).uri_decode()
+	return values
+
+func _send_google_callback_page(peer: StreamPeerTCP, success: bool) -> void:
+	var title := "VoodooCombo conectado" if success else "No se pudo conectar"
+	var message := "Ya puedes volver al juego y cerrar esta pestaña." if success else "Vuelve al juego e inténtalo otra vez."
+	var body := "<!doctype html><meta charset=utf-8><title>%s</title><body style='background:#170f24;color:#f6eee0;font:20px sans-serif;text-align:center;padding:15vh 1rem'><h1>%s</h1><p>%s</p></body>" % [title, title, message]
+	var bytes := body.to_utf8_buffer()
+	var response := "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % bytes.size()
+	peer.put_data(response.to_utf8_buffer())
+	peer.put_data(bytes)
+	peer.disconnect_from_host()
+
+func _url_query(values: Dictionary) -> String:
+	var parts := PackedStringArray()
+	for key in values:
+		parts.append(str(key).uri_encode() + "=" + str(values[key]).uri_encode())
+	return "&".join(parts)
+
+func _base64url(bytes: PackedByteArray) -> String:
+	return Marshalls.raw_to_base64(bytes).replace("+", "-").replace("/", "_").trim_suffix("=").trim_suffix("=")
 
 func sign_out() -> Dictionary:
 	if busy: return {"ok": false, "error": "BUSY"}

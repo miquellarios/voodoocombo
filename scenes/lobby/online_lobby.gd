@@ -484,7 +484,7 @@ func _connect_to(action: String, address: String = "") -> void:
 	connecting_action = action
 	local = false
 	hosting_here = action == "create"
-	if hosting_here:
+	if hosting_here and not online_room:
 		_refresh_interfaces()
 		local_host_ip = str(network_interfaces[selected_interface].ip) if not network_interfaces.is_empty() else ""
 		var server_pid := Net.start_host_server(Settings.server_port)
@@ -774,9 +774,9 @@ func _build_room() -> void:
 func _build_invite_panel() -> void:
 	var panel := _entry_panel(Rect2(20, 18, 392, 156))
 	panel.add_theme_stylebox_override("panel", _network_panel_style())
-	var room_label := _label(I18n.t("room_label"), Vector2(40, 28), Vector2(180, 22), 15)
+	var room_label := _label(I18n.t("invite_panel_title"), Vector2(40, 25), Vector2(350, 22), 15)
 	room_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	room_label.add_theme_color_override("font_color", GameConfig.LOADING_MUTED_TEXT)
+	room_label.add_theme_color_override("font_color", GameConfig.EMBER)
 	quick_clock = null
 	quick_bots_button = null
 	if bool(room.get("public", false)):

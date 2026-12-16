@@ -1,10 +1,10 @@
-# VoodooCombo 0.26.0
+# VoodooCombo 0.26.1
 
 Party game de arena de **2 a 4 jugadores**: muñecos vudú de trapo se pelean durante 90 segundos en mazmorras con trampas, recogen doblones, encadenan combos y se quitan corazones con habilidades apuntadas con el ratón.
 
 Proyecto **DevChallenge3** de la asignatura de Proyecto (2º DAM, Institut Baix Camp), hecho por **Miquel Larios** y **Joel Puyo**. Motor: Godot 4.7.2, GDScript tipado y renderizador GL Compatibility.
 
-> **Estado:** VoodooCombo 0.26.0 se juega contra bots, en red local o desde casa con Photon Fusion. Quien crea una sala aloja la simulación en su PC; los amigos se unen con el código o el enlace de invitación. El perfil puede guardarse con Firebase.
+> **Estado:** VoodooCombo 0.26.1 se juega contra bots, en red local o desde casa con Photon Fusion. Quien crea una sala aloja la simulación en su PC; los amigos se unen con el código o el enlace de invitación. El perfil se puede guardar en Firebase con cuenta de invitado, correo o Google.
 
 | Menú | Sala |
 |---|---|
@@ -21,6 +21,7 @@ Proyecto **DevChallenge3** de la asignatura de Proyecto (2º DAM, Institut Baix 
 - **Contra bots:** JUGAR → contra bots. Se elige la duración y la dificultad de los bots (fácil, normal o difícil).
 - **Red local:** JUGAR → red local. Una persona aloja la partida en su PC y las demás se unen desde la misma red (para clase, sin internet).
 - **Invitar en Windows:** en la sala se puede copiar el código o un enlace `voodoocombo://join/CODIGO`. El amigo debe abrir una vez el lanzador para registrar el enlace; también puede pegar el código en JUGAR → UNIRSE.
+- **Cuenta:** se puede jugar como invitado, crear cuenta con correo o vincular el perfil a Google. Google se abre en el navegador del sistema; configuración: [`docs/FIREBASE-INVITADOS.md`](docs/FIREBASE-INVITADOS.md).
 
 ### Controles
 

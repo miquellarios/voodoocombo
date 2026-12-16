@@ -886,3 +886,11 @@ El SDK oficial Fusion Godot 3.0.0 Preview Build 684 se instala localmente en `ad
 - El lobby ofrece **COPIAR CÓDIGO** y **COPIAR ENLACE**; ya no muestra la URL bajo el recuadro. En Windows, `voodoocombo://join/CODIGO` abre el lanzador y lleva directamente a la sala.
 - El lanzador registra el protocolo para el usuario actual, prepara el juego y Fusion en `%LOCALAPPDATA%` y arranca el `.exe` sin extracción manual.
 - Verificados `tests/run_tests.gd`, `tests/test_snapshot_size.gd`, regresión ENet (cuatro clientes, rechazo del quinto), publicación del lanzador y paso del código de invitación a Godot.
+
+## Registro de Codex (0.26.1: Google y panel de invitación, 16/12/2026)
+
+- Activado el proveedor Google de Firebase Authentication con la cuenta de soporte del proyecto.
+- Añadido en `FirebaseAccount` el flujo OAuth 2.0 de escritorio con PKCE, navegador del sistema, callback loopback y vinculación de la cuenta Google al UID de invitado para conservar su perfil.
+- Rediseñada la pantalla Cuenta con panel oscuro, detalles ámbar y acceso destacado con Google; el resto de métodos conserva correo, invitado y sincronización.
+- En las salas Photon queda un único panel de invitación que agrupa copiar código y copiar enlace. La invitación antigua con IP solo se dibuja en salas LAN.
+- Creado el cliente OAuth de escritorio `VoodooCombo Windows Desktop`; su ID público está en `project.godot`. La audiencia externa está publicada. El secreto del cliente no se incorpora al juego ni al repositorio.

@@ -1,6 +1,7 @@
 {
   "es": {
-    "account": "CUENTA", "account_title": "Cuenta de jugador", "account_guest": "Invitado",
+    "account": "CUENTA", "account_title": "Cuenta de jugador", "account_subtitle": "PROGRESO, PERSONAJES Y PARTIDAS", "account_guest": "Invitado", "account_connected": "CUENTA CONECTADA",
+    "account_google": "CONTINUAR CON GOOGLE", "account_or_email": "O CON TU CORREO",
     "account_email": "Correo electrónico", "account_password": "Contraseña",
     "account_login": "INICIAR SESIÓN", "account_register": "CREAR CUENTA",
     "account_guest_start": "USAR COMO INVITADO", "account_logout": "CERRAR SESIÓN",
@@ -15,10 +16,15 @@
     "account_confirm_logout": "Se guardará una copia local y se abrirá un perfil de invitado nuevo. ¿Cerrar sesión?",
     "account_confirm": "CONTINUAR", "account_cancel": "CANCELAR",
     "account_sync_pending": "Cuenta preparada. El perfil se sincronizará al recuperar la conexión.",
-    "account_hint": "El acceso de invitado se conserva en este dispositivo. Crea una cuenta para recuperar tu progreso en otro."
+    "account_hint": "El acceso de invitado se conserva en este dispositivo. Crea una cuenta para recuperar tu progreso en otro.",
+    "account_google_wait": "Abriendo Google en el navegador…", "account_google_not_configured": "Google aún no está configurado. Faltan las credenciales OAuth de VoodooCombo.",
+    "account_google_cancelled": "Se canceló el inicio de sesión con Google.", "account_google_timeout": "Google tardó demasiado en responder. Vuelve a intentarlo.",
+    "account_google_conflict": "Esta cuenta de Google ya está vinculada a otra cuenta del juego.",
+    "account_google_error": "Google no pudo completar el acceso. Revisa la configuración e inténtalo otra vez."
   },
   "ca": {
-    "account": "COMPTE", "account_title": "Compte de jugador", "account_guest": "Convidat",
+    "account": "COMPTE", "account_title": "Compte de jugador", "account_subtitle": "PROGRÉS, PERSONATGES I PARTIDES", "account_guest": "Convidat", "account_connected": "COMPTE CONNECTAT",
+    "account_google": "CONTINUA AMB GOOGLE", "account_or_email": "O AMB EL CORREU",
     "account_email": "Correu electrònic", "account_password": "Contrasenya",
     "account_login": "INICIA LA SESSIÓ", "account_register": "CREA EL COMPTE",
     "account_guest_start": "ENTRA COM A CONVIDAT", "account_logout": "TANCA LA SESSIÓ",
@@ -33,10 +39,15 @@
     "account_confirm_logout": "Es desarà una còpia local i s'obrirà un perfil de convidat nou. Tanquem la sessió?",
     "account_confirm": "CONTINUA", "account_cancel": "CANCEL·LA",
     "account_sync_pending": "Compte preparat. El perfil se sincronitzarà quan torni la connexió.",
-    "account_hint": "L'accés de convidat es conserva en aquest dispositiu. Crea un compte per recuperar el progrés en un altre."
+    "account_hint": "L'accés de convidat es conserva en aquest dispositiu. Crea un compte per recuperar el progrés en un altre.",
+    "account_google_wait": "S'està obrint Google al navegador…", "account_google_not_configured": "Google encara no està configurat. Falten les credencials OAuth de VoodooCombo.",
+    "account_google_cancelled": "S'ha cancel·lat l'inici de sessió amb Google.", "account_google_timeout": "Google ha trigat massa a respondre. Torna-ho a provar.",
+    "account_google_conflict": "Aquest compte de Google ja està vinculat a un altre compte del joc.",
+    "account_google_error": "Google no ha pogut completar l'accés. Revisa la configuració i torna-ho a provar."
   },
   "en": {
-    "account": "ACCOUNT", "account_title": "Player account", "account_guest": "Guest",
+    "account": "ACCOUNT", "account_title": "Player account", "account_subtitle": "PROGRESS, CHARACTERS AND MATCHES", "account_guest": "Guest", "account_connected": "ACCOUNT CONNECTED",
+    "account_google": "CONTINUE WITH GOOGLE", "account_or_email": "OR USE YOUR EMAIL",
     "account_email": "Email address", "account_password": "Password",
     "account_login": "SIGN IN", "account_register": "CREATE ACCOUNT",
     "account_guest_start": "CONTINUE AS GUEST", "account_logout": "SIGN OUT",
@@ -51,6 +62,10 @@
     "account_confirm_logout": "A local backup will be saved and a new guest profile opened. Sign out?",
     "account_confirm": "CONTINUE", "account_cancel": "CANCEL",
     "account_sync_pending": "Account ready. The profile will sync when the connection returns.",
-    "account_hint": "Guest access is kept on this device. Create an account to recover your progress on another device."
+    "account_hint": "Guest access is kept on this device. Create an account to recover your progress on another device.",
+    "account_google_wait": "Opening Google in your browser…", "account_google_not_configured": "Google is not configured yet. VoodooCombo's OAuth credentials are missing.",
+    "account_google_cancelled": "Google sign-in was cancelled.", "account_google_timeout": "Google took too long to respond. Please try again.",
+    "account_google_conflict": "This Google account is already linked to another game account.",
+    "account_google_error": "Google could not complete sign-in. Check the setup and try again."
   }
 }
