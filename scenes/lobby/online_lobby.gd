@@ -8,6 +8,7 @@ signal online_match_requested(state: Dictionary)
 
 var local := false
 var room: Dictionary = {}
+var last_room_snapshot: Dictionary = {}
 var local_directory := RoomDirectory.new()
 var elapsed := 0.0
 var social: Dictionary = {}
@@ -651,10 +652,16 @@ func _local_room(selected_mode: String = "voodoo") -> void:
 
 func _room_changed(value: Dictionary) -> void:
 	if _is_duration_only_change(value):
-		room = value
+		var previous_public_wait := float(room.get("public_wait", 0.0))
+		room = value.duplicate(true)
+		last_room_snapshot = room.duplicate(true)
+		if not is_equal_approx(previous_public_wait, float(room.get("public_wait", 0.0))):
+			public_wait_base = float(room.get("public_wait", 0.0))
+			public_wait_at = elapsed
 		_refresh_duration_button()
 		return
-	room = value
+	room = value.duplicate(true)
+	last_room_snapshot = room.duplicate(true)
 	public_wait_base = float(room.get("public_wait", 0.0))
 	public_wait_at = elapsed
 	if not local: local_id = Net.local_peer_id()
@@ -677,10 +684,10 @@ func _room_changed(value: Dictionary) -> void:
 	else: _build_room()
 
 func _is_duration_only_change(value: Dictionary) -> bool:
-	if room.is_empty() or value.is_empty(): return false
-	if room.get("phase") != "lobby" or value.get("phase") != "lobby": return false
-	if int(room.get("duration", -1)) == int(value.get("duration", -1)): return false
-	var previous := room.duplicate(true)
+	if last_room_snapshot.is_empty() or value.is_empty(): return false
+	if last_room_snapshot.get("phase") != "lobby" or value.get("phase") != "lobby": return false
+	if int(last_room_snapshot.get("duration", -1)) == int(value.get("duration", -1)): return false
+	var previous := last_room_snapshot.duplicate(true)
 	var next := value.duplicate(true)
 	for key in ["duration", "public_wait"]:
 		previous.erase(key)

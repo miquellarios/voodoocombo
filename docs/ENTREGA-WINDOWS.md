@@ -8,14 +8,14 @@ Se puede borrar la carpeta `%LOCALAPPDATA%\VoodooCombo` para quitar los archivos
 
 ## Cómo generar el archivo
 
-Primero instala el SDK oficial Photon Fusion Godot en `addons/fusion/` (no se versiona por ser software propietario), instala las plantillas de exportación de Godot 4.7.2 y exporta el juego:
+Primero instala el SDK oficial Photon Fusion Godot en `addons/fusion/` (no se versiona por ser software propietario), instala las plantillas de exportación de Godot 4.7.2 y guarda el secreto OAuth de escritorio en `%LOCALAPPDATA%\VoodooCombo\google-oauth-client-secret.txt`. Después exporta el juego:
 
 ```powershell
-& .\build\Godot_v4.7.2-stable_win64_console.exe --headless --path . --export-release Windows build/VoodooCombo.exe
+& .\tools\distribution\export-windows.ps1
 dotnet publish tools\distribution\launcher\VoodooComboLauncher.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishTrimmed=false -o build\distribution
 ```
 
-El lanzador integra el ejecutable exportado y la DLL Fusion de Windows. Si cambia el juego o la DLL, vuelve a publicar el lanzador para incorporar la versión nueva.
+El lanzador integra el ejecutable exportado y la DLL Fusion de Windows. Si cambia el juego o la DLL, vuelve a publicar el lanzador para incorporar la versión nueva. El secreto OAuth va dentro del ejecutable final y puede extraerse de una app de escritorio; el script evita guardarlo en el repositorio y no incluye credenciales de Firebase Admin.
 
 ## Comprobación
 

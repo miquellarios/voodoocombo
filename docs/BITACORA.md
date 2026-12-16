@@ -900,3 +900,11 @@ El SDK oficial Fusion Godot 3.0.0 Preview Build 684 se instala localmente en `ad
 - La pantalla de cuenta muestra el código diagnóstico de OAuth y, si Google devuelve uno, el detalle seguro y el estado HTTP. El intercambio de token conserva los errores estándar (`invalid_grant`, `invalid_client`, etc.) para poder identificar fallos de configuración sin mostrar credenciales.
 - Cambiar la duración en una sala ya abierta actualiza solo el control de duración. No reconstruye la tarjeta de invitación superior izquierda.
 - Actualizada también la versión de protocolo de la partida a `0.26.2` para que Photon rechace builds incompatibles con un mensaje claro.
+
+## Registro de Codex (0.26.3: acceso Google y sala, 16/12/2026)
+
+- Corregido el intercambio OAuth de escritorio: ahora envía el secreto del cliente junto con el código PKCE. El cliente `VoodooCombo Windows Desktop 0.26.3b` está configurado en `project.godot`; el secreto de la versión publicada se guarda localmente y se inyecta durante la exportación, sin añadirlo a Git.
+- El lobby conserva una copia independiente del último estado recibido. Así detecta el cambio exclusivo de duración aunque el servidor haya modificado el diccionario de sala en el mismo sitio, y actualiza la pastilla sin reconstruir el panel de invitación.
+- Actualizadas las versiones del juego, el protocolo Photon y el lanzador a `0.26.3`.
+- Para generar el ejecutable de entrega, guardar el secreto OAuth de escritorio en `%LOCALAPPDATA%\VoodooCombo\google-oauth-client-secret.txt` y ejecutar `tools/distribution/export-windows.ps1` antes de publicar el lanzador.
+- Pasan `tests/run_tests.gd`, el estrés de 12 partidas, la red ENet y WebSocket, las habilidades por WebSocket y la prueba de entrada del lobby. En esta última Fusion imprime `Capture not registered: 'fusion'` al cerrar, aunque la prueba termina con código 0. Falta que Miquel pruebe el inicio de sesión Google desde el ejecutable publicado.

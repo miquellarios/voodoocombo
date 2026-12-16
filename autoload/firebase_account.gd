@@ -153,8 +153,11 @@ func sign_in_with_google() -> Dictionary:
 	if busy: return {"ok": false, "error": "BUSY"}
 	var client_id := str(ProjectSettings.get_setting("firebase/google_oauth_client_id", "")).strip_edges()
 	if client_id.is_empty(): return {"ok": false, "error": "GOOGLE_NOT_CONFIGURED"}
+	var client_secret := str(ProjectSettings.get_setting("firebase/google_oauth_client_secret", "")).strip_edges()
+	if client_secret.is_empty():
+		return {"ok": false, "error": "GOOGLE_CLIENT_SECRET_MISSING", "detail": "Esta compilación no incluye el secreto OAuth de escritorio."}
 	busy = true
-	var oauth_result: Dictionary = await _google_authorize(client_id)
+	var oauth_result: Dictionary = await _google_authorize(client_id, client_secret)
 	if not oauth_result.ok: return _finish(oauth_result)
 	if not uid.is_empty() and not await _ensure_token(): return _finish({"ok": false, "error": "SESSION_EXPIRED"})
 
@@ -186,7 +189,7 @@ func _google_firebase_sign_in(access_token: String, request_uri: String, link_cu
 	if link_current_user: payload["idToken"] = id_token
 	return await _auth("signInWithIdp", payload)
 
-func _google_authorize(client_id: String) -> Dictionary:
+func _google_authorize(client_id: String, client_secret: String) -> Dictionary:
 	var crypto := Crypto.new()
 	var state := _base64url(crypto.generate_random_bytes(32))
 	var verifier := _base64url(crypto.generate_random_bytes(48))
@@ -240,6 +243,7 @@ func _google_authorize(client_id: String) -> Dictionary:
 
 	var token_body := _url_query({
 		"client_id": client_id,
+		"client_secret": client_secret,
 		"code": authorization_code,
 		"code_verifier": verifier,
 		"grant_type": "authorization_code",

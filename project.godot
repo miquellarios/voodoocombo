@@ -12,7 +12,7 @@ config_version=5
 
 config/name="VoodooCombo"
 config/description="Party game vudú: recoge doblones, encadena combos y roba con tus habilidades."
-config/version="0.26.2"
+config/version="0.26.3"
 run/main_scene="res://scenes/boot.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
@@ -128,11 +128,12 @@ aim_down={
 [fusion]
 
 connection/app_id="b710be72-fcb5-4d77-894b-a8a692dfd56d"
-connection/app_version="0.26.2-fusion1"
+connection/app_version="0.26.3-fusion1"
 simulation/mode=1
 
 [firebase]
-google_oauth_client_id="228284215982-2l8icprcmfhupolod2af374lfqm8dtda.apps.googleusercontent.com"
+google_oauth_client_id="228284215982-n9uai59tlnooroe1g97fsr06kahe74m0.apps.googleusercontent.com"
+google_oauth_client_secret=""
 
 [rendering]
 
