@@ -923,3 +923,10 @@ El SDK oficial Fusion Godot 3.0.0 Preview Build 684 se instala localmente en `ad
 - Al conectar una cuenta, el panel muestra el estado vinculado y mantiene sincronizar, cerrar sesión con confirmación y volver. El acceso desde el botón Cuenta del menú sigue disponible.
 - Exportación Windows realizada con `tools/distribution/export-windows.ps1` para inyectar el secreto OAuth desde `%LOCALAPPDATA%` sin guardarlo en Git, seguida de la publicación del lanzador que integra juego y DLL de Fusion.
 - Actualizadas las versiones del juego, el protocolo Photon y el lanzador a `0.26.4`.
+
+## Registro de Claude (icono de la aplicación, 16/12/2026)
+
+- Icono nuevo, elegido por Miquel y Joel: el brujo encapuchado que deja caer a cuatro muñecos colgados de hilos. Lo dibuja `tools/arte/icono.py` (Cairo, todo original) y está en `icon.png` y `icon.ico`. El `.ico` lleva el dibujo completo en 256, 128 y 64 px, y solo la capucha con la cara en 48, 32, 24 y 16 px, para que se distinga en la barra de tareas.
+- `project.godot`: `config/icon` y `config/windows_native_icon` (el icono de la ventana y la barra de tareas, que antes era el logo de Godot). La pantalla de arranque usa `splash.png` sobre fondo oscuro en lugar del logo de Godot.
+- `export_presets.cfg`: `application/icon` en el preset Windows, así que el `.exe` exportado lleva el icono (comprobado: recursos RT_ICON y RT_GROUP_ICON en el ejecutable).
+- El lanzador (`VoodooComboLauncher.csproj`) usa el mismo `icon.ico` con `ApplicationIcon`. **Hay que volver a exportar y publicar el lanzador** para que el icono llegue a la release.

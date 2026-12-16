@@ -11,6 +11,7 @@
     <FileVersion>0.26.5.0</FileVersion>
     <Product>VoodooCombo 0.26.5</Product>
     <Company>VoodooCombo</Company>
+    <ApplicationIcon>../../../icon.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="../../../build/VoodooCombo.exe" LogicalName="Payload.Game.exe" />

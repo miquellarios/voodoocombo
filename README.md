@@ -146,6 +146,7 @@ Todo el arte es **original y está generado por código** (Python, Cairo y Blend
 | `tools/arte/arenas3d.py` | Las 4 arenas (Blender) |
 | `tools/arte/proyectiles2d.py` | Los proyectiles de las habilidades |
 | `tools/arte/export_fase23.py` | Los iconos de las 24 habilidades |
+| `tools/arte/icono.py` | El icono de la aplicación (`icon.png`, `icon.ico`) y la pantalla de arranque (`splash.png`) |
 
 La lista completa está en `CLAUDE.md` (§5).
 
