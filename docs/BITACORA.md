@@ -2,6 +2,13 @@
 
 ## Registro de Codex
 
+## Registro de Codex (0.26.5: taquilla, invitaciones y emotes, 16/12/2026)
+
+- Las tarjetas de personaje se seleccionan al pulsarlas y muestran solo el retrato y el nombre; el borde marca cuál está equipado.
+- Unificado el panel de invitación de las salas multijugador. Permite copiar el código y el enlace; se retiró el bloque anterior con información de red duplicada.
+- Corregida la rueda de emotes del lobby: sus botones reciben los clics, los iconos usan atlas incluidos explícitamente y el emote aparece al instante en el jugador local mientras se comunica a la sala.
+- Actualizadas las versiones del juego, el protocolo Photon y el lanzador a `0.26.5`.
+
 ### Photon Fusion — SDK local y adaptador inicial (16/12/2026)
 - Localizado y extraído el SDK oficial 3.0.0 Preview Build 684 en `addons/fusion/`. La licencia incluida identifica Fusion como propietario; el SDK queda fuera de Git y cada checkout debe instalarlo desde Photon.
 - Configurado Fusion en modo Client-Server, región `eu`, versión de aplicación y App ID proporcionado. Añadido `PhotonSession` para conexión de invitado y operaciones base de crear/entrar a salas privadas de hasta cuatro jugadores con códigos de cinco caracteres.

@@ -46,6 +46,8 @@ var pending_mode := "voodoo"
 var local_vote: ArenaVote
 var vote_view: ArenaVoteView
 var background := preload("res://assets/ui/lobby_mazmorra.png")
+const SOCIAL_EMOTES_ATLAS := preload("res://assets/ui/emotes.png")
+const SOCIAL_EMOTES_ATLAS_EXTRA := preload("res://assets/ui/emotes2.png")
 # Servidor online (fase 15): idle → probing → online / offline.
 var online_state := "idle"
 var online_elapsed := 0.0
@@ -706,22 +708,8 @@ func _build_room() -> void:
 	_new_view()
 	if local:
 		_label(I18n.t("bots_match"), Vector2(20, 30), Vector2(360, 60), 26)
-	elif online_room:
-		_build_invite_panel()
 	else:
-		_label(I18n.t("room_code") + "  " + str(room.code), Vector2(20, 30), Vector2(360, 60), 26)
-		_button("copy", Vector2(35, 94), Vector2(150, 42), func(): DisplayServer.clipboard_set(str(room.code)))
-	if hosting_here:
-		var invite_ip := external_address if not external_address.is_empty() else local_host_ip
-		var invite := InviteCode.encode(str(room.code), invite_ip, Settings.server_port)
-		_label(I18n.t("online_invite_label"), Vector2(20, 137), Vector2(390, 32), 18)
-		var invite_text := _label(invite if not invite.is_empty() else I18n.t("online_invite_pending"), Vector2(20, 169), Vector2(390, 42), 20)
-		invite_text.add_theme_color_override("font_color", GameConfig.EMBER)
-		_button("online_copy_invite", Vector2(25, 215), Vector2(190, 42), func(): if not invite.is_empty(): DisplayServer.clipboard_set(invite))
-		_button("network_help", Vector2(225, 215), Vector2(180, 42), _open_network_help)
-		var interface_text := I18n.t("online_network_label") % [str(network_interfaces[selected_interface].name), invite_ip] if not network_interfaces.is_empty() else I18n.t("host_ip_none")
-		_label(interface_text, Vector2(20, 259), Vector2(390, 44), 16)
-		_label(("✓ " if not external_address.is_empty() else "✕ ") + (I18n.t("online_check_upnp_ok") if not external_address.is_empty() else I18n.t("online_check_upnp_fail")), Vector2(20, 302), Vector2(390, 36), 16)
+		_build_invite_panel()
 	var mode_panel := Panel.new()
 	mode_panel.position = Vector2(430, 18)
 	mode_panel.size = Vector2(408, 158)
@@ -799,7 +787,7 @@ func _refresh_duration_button() -> void:
 	duration_button.text = str(int(room.get("duration", 90))) + " s"
 	duration_button.disabled = local_id != int(room.get("host", 0)) or str(room.get("mode", "")) == "survival"
 
-# Arriba a la izquierda del lobby online: SALA KWET7 en grande y el botón INVITAR.
+# Panel único de invitación para las salas multijugador, independientemente del personaje elegido.
 func _build_invite_panel() -> void:
 	var panel := _entry_panel(Rect2(20, 18, 392, 156))
 	panel.add_theme_stylebox_override("panel", _network_panel_style())
@@ -820,7 +808,8 @@ func _build_invite_panel() -> void:
 	code.add_theme_font_override("font", ThemeBuilder.font("Oswald-Bold.woff2"))
 	code.add_theme_color_override("font_color", GameConfig.BONE_TEXT)
 	_solid_button("copy_room_code", Vector2(222, 42), Vector2(172, 36), _copy_room_code)
-	_solid_button("copy_invite_link", Vector2(222, 84), Vector2(172, 36), _copy_invite_link, false)
+	var copy_link := _solid_button("copy_invite_link", Vector2(222, 84), Vector2(172, 36), _copy_invite_link, false)
+	copy_link.disabled = _invite_link_for_room().is_empty()
 	invite_feedback = _label("", Vector2(30, 138), Vector2(372, 22), 14)
 	invite_feedback.add_theme_color_override("font_color", Color("5fd38d"))
 
@@ -836,7 +825,16 @@ func _copy_room_code() -> void:
 	_copy_invite_text(str(room.code), false)
 
 func _copy_invite_link() -> void:
-	_copy_invite_text(OnlineConfig.invite_link(str(room.code)), true)
+	var invite_link := _invite_link_for_room()
+	if not invite_link.is_empty(): _copy_invite_text(invite_link, true)
+
+func _invite_link_for_room() -> String:
+	if online_room or PhotonSession.in_room:
+		return OnlineConfig.invite_link(str(room.code))
+	if hosting_here:
+		var invite_ip := external_address if not external_address.is_empty() else local_host_ip
+		return InviteCode.encode(str(room.code), invite_ip, Settings.server_port)
+	return ""
 
 func _copy_invite_text(value: String, shareable: bool) -> void:
 	DisplayServer.clipboard_set(value)
@@ -1031,14 +1029,15 @@ func _events(events: Array) -> void:
 func _social(item: String) -> void:
 	if elapsed - social_at < GameConfig.SOCIAL_COOLDOWN: return
 	social_at = elapsed
-	if local: _events([{"type": "social", "peer_id": local_id, "item": item}])
-	else: Net.request_lobby_action("social", {"item": item})
+	_events([{"type": "social", "peer_id": local_id, "item": item}])
+	if not local: Net.request_lobby_action("social", {"item": item})
 	Sfx.play_tone(180.0 if item.begins_with("shout") else 440.0, 0.15)
 
 func _open_wheel() -> void:
 	if is_instance_valid(wheel): return
 	wheel = Control.new()
-	wheel.position = Vector2(640, 350)
+	wheel.position = Vector2.ZERO
+	wheel.size = view.size
 	view.add_child(wheel)
 	var equipped: Array = Profile.cosmetics.get("social", GameConfig.SOCIAL_DEFAULT)
 	for index in 8:
@@ -1046,35 +1045,51 @@ func _open_wheel() -> void:
 		var item: String = str(equipped[index])
 		button.text = ""
 		button.tooltip_text = I18n.t(item if item.begins_with("dance") or item.begins_with("shout") else ("emote_calavera" if item == "calavera" else "cosmetic_" + item))
-		button.position = Vector2.from_angle(index * TAU / 8.0 - PI / 2.0) * 134.0 - Vector2(36, 36)
+		button.position = Vector2(640, 350) + Vector2.from_angle(index * TAU / 8.0 - PI / 2.0) * 134.0 - Vector2(36, 36)
 		button.size = Vector2(72, 72)
-		button.pressed.connect(func(): _social(item); _close_wheel())
+		button.focus_mode = Control.FOCUS_ALL
+		var button_style := StyleBoxFlat.new()
+		button_style.bg_color = Color("241838")
+		button_style.border_color = Color("8b6aaa")
+		button_style.set_border_width_all(2)
+		button_style.set_corner_radius_all(36)
+		var button_hover := button_style.duplicate() as StyleBoxFlat
+		button_hover.bg_color = Color("3a2c52")
+		button_hover.border_color = GameConfig.EMBER
+		for state_name in ["normal", "disabled"]: button.add_theme_stylebox_override(state_name, button_style)
+		for state_name in ["hover", "pressed", "focus"]: button.add_theme_stylebox_override(state_name, button_hover)
+		button.pressed.connect(_on_lobby_emote_pressed.bind(item))
 		wheel.add_child(button)
 		if item.begins_with("shout"):
 			var symbol := Label.new()
 			symbol.text = "✦"
-			symbol.position = button.position + Vector2(8, 2)
+			symbol.position = Vector2(8, 2)
 			symbol.size = Vector2(56, 56)
 			symbol.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			symbol.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			symbol.add_theme_font_size_override("font_size", 34)
 			symbol.add_theme_color_override("font_color", GameConfig.EMBER)
-			wheel.add_child(symbol)
+			symbol.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			button.add_child(symbol)
 		else:
 			var social_id := "jaja" if item.begins_with("dance") else item
 			var frame := GameConfig.SOCIAL_EMOTES.find(social_id)
 			if frame >= 0:
 				var icon := TextureRect.new()
 				icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-				icon.position = button.position + Vector2(8, 8)
+				icon.position = Vector2(8, 8)
 				icon.size = Vector2(56, 56)
 				var atlas := AtlasTexture.new()
-				atlas.atlas = load("res://assets/ui/emotes%s.png" % ("2" if frame >= 8 else ""))
+				atlas.atlas = SOCIAL_EMOTES_ATLAS_EXTRA if frame >= 8 else SOCIAL_EMOTES_ATLAS
 				atlas.region = Rect2((frame % 8) * 128.0, 0.0, 128.0, 128.0)
 				icon.texture = atlas
 				icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-				wheel.add_child(icon)
+				button.add_child(icon)
 	(wheel.get_child(0) as Button).grab_focus()
+
+func _on_lobby_emote_pressed(item: String) -> void:
+	_social(item)
+	_close_wheel()
 
 func _close_wheel() -> void:
 	if is_instance_valid(wheel): wheel.queue_free()
@@ -1210,5 +1225,5 @@ func _draw() -> void:
 			else:
 				var frame := GameConfig.SOCIAL_EMOTES.find("jaja" if item == "dance_3" else item)
 				if frame >= 0:
-					var texture: Texture2D = load("res://assets/ui/emotes%s.png" % ("2" if frame >= 8 else ""))
+					var texture: Texture2D = SOCIAL_EMOTES_ATLAS_EXTRA if frame >= 8 else SOCIAL_EMOTES_ATLAS
 					draw_texture_rect_region(texture, Rect2(center + Vector2(-32, -235), Vector2(64,64)), Rect2((frame % 8) * 128, 0, 128,128))

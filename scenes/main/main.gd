@@ -1572,6 +1572,9 @@ func _build_cosmetic_tab(root: Control, tab: String) -> void:
 		var card := PanelContainer.new()
 		card.custom_minimum_size = GameConfig.LOCKER_CHARACTER_CARD_SIZE if compact else GameConfig.LOCKER_CARD_SIZE
 		card.focus_mode = Control.FOCUS_ALL
+		if compact:
+			card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			card.gui_input.connect(_on_locker_character_card_input.bind(card, item_id))
 		card.mouse_entered.connect(_preview_locker_item.bind(tab, item_id))
 		card.focus_entered.connect(_preview_locker_item.bind(tab, item_id))
 		var style := StyleBoxFlat.new()
@@ -1585,11 +1588,13 @@ func _build_cosmetic_tab(root: Control, tab: String) -> void:
 		var content := VBoxContainer.new()
 		content.alignment = BoxContainer.ALIGNMENT_CENTER
 		content.add_theme_constant_override("separation", 3)
+		if compact: content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(content)
 		var icon := TextureRect.new()
 		icon.custom_minimum_size = GameConfig.LOCKER_CHARACTER_ICON_SIZE if compact else GameConfig.LOCKER_CARD_ICON_SIZE
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		if compact: icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		if tab == "frame":
 			icon.texture = load("res://assets/ui/marco_%s.png" % ("hueso" if item_id == "calavera" else item_id))
 		elif tab == "character":
@@ -1612,23 +1617,32 @@ func _build_cosmetic_tab(root: Control, tab: String) -> void:
 		content.add_child(icon)
 		var title := _hud_label(content, Vector2.ZERO, Vector2(104, 20) if compact else Vector2(158, 28), 14 if compact else 17, HORIZONTAL_ALIGNMENT_CENTER)
 		if compact: title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		if compact: title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		if tab == "character": title.text = I18n.t("character_" + item_id)
 		elif tab == "trail": title.text = I18n.t("trail_" + item_id)
 		else: title.text = I18n.t("cosmetic_" + item_id)
 		var unlocked := tab == "character" or Profile.level() >= int(levels.get(item_id, 99))
-		var action_text := "✓ " + I18n.t("locker_equipped") if selected else ("🔒 " + (I18n.t("unlock_level") % int(levels.get(item_id, 1))) if not unlocked else I18n.t("locker_select"))
-		var pick := Button.new()
-		pick.text = action_text
-		pick.custom_minimum_size = GameConfig.LOCKER_CHARACTER_STATUS_SIZE if compact else GameConfig.LOCKER_CARD_STATUS_SIZE
-		pick.clip_text = true
-		pick.add_theme_font_size_override("font_size", 11 if compact else 14)
-		if compact and not unlocked: icon.modulate = Color(0.35, 0.3, 0.42)
-		pick.add_theme_font_override("font", ThemeBuilder.font("Oswald-Medium.woff2"))
-		pick.disabled = not unlocked and not selected
-		pick.pressed.connect(_select_locker_item.bind(tab, item_id))
-		pick.mouse_entered.connect(_preview_locker_item.bind(tab, item_id))
-		pick.focus_entered.connect(_preview_locker_item.bind(tab, item_id))
-		content.add_child(pick)
+		if not compact:
+			var action_text := "✓ " + I18n.t("locker_equipped") if selected else ("🔒 " + (I18n.t("unlock_level") % int(levels.get(item_id, 1))) if not unlocked else I18n.t("locker_select"))
+			var pick := Button.new()
+			pick.text = action_text
+			pick.custom_minimum_size = GameConfig.LOCKER_CARD_STATUS_SIZE
+			pick.clip_text = true
+			pick.add_theme_font_size_override("font_size", 14)
+			pick.add_theme_font_override("font", ThemeBuilder.font("Oswald-Medium.woff2"))
+			pick.disabled = not unlocked and not selected
+			pick.pressed.connect(_select_locker_item.bind(tab, item_id))
+			pick.mouse_entered.connect(_preview_locker_item.bind(tab, item_id))
+			pick.focus_entered.connect(_preview_locker_item.bind(tab, item_id))
+			content.add_child(pick)
+
+func _on_locker_character_card_input(event: InputEvent, card: PanelContainer, item_id: String) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		card.accept_event()
+		_select_locker_item("character", item_id)
+	elif event is InputEventKey and event.pressed and not event.echo and event.is_action_pressed("ui_accept"):
+		card.accept_event()
+		_select_locker_item("character", item_id)
 
 func _select_locker_item(tab: String, item_id: String) -> void:
 	if tab == "character":
