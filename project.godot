@@ -27,6 +27,7 @@ FirebaseAccount="*res://autoload/firebase_account.gd"
 Sfx="*res://autoload/sfx.gd"
 Fx="*res://autoload/fx.gd"
 Net="*res://autoload/net.gd"
+PhotonSession="*res://net/photon_session.gd"
 LanDiscovery="*res://net/lan_discovery.gd"
 HttpEndpoint="*res://net/http_endpoint.gd"
 
@@ -123,6 +124,10 @@ aim_down={
 [physics]
 
 3d/physics_engine="Jolt Physics"
+
+[fusion]
+
+simulation/mode=1
 
 [rendering]
 

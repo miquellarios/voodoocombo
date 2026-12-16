@@ -2,6 +2,13 @@
 
 ## Registro de Codex
 
+### Photon Fusion — SDK local y adaptador inicial (16/12/2026)
+- Localizado y extraído el SDK oficial 3.0.0 Preview Build 684 en `addons/fusion/`. La licencia incluida identifica Fusion como propietario; el SDK queda fuera de Git y cada checkout debe instalarlo desde Photon.
+- Configurado Fusion en modo Client-Server, región `eu`, versión de aplicación y App ID proporcionado. Añadido `PhotonSession` para conexión de invitado y operaciones base de crear/entrar a salas privadas de hasta cuatro jugadores con códigos de seis caracteres.
+- Godot 4.7.2 carga la extensión Windows; la suite `tests/run_tests.gd` pasó. Al cerrar el proceso headless Fusion registra `Capture not registered: 'fusion'`; no impidió el arranque ni los tests.
+- Límite del bloque: el lobby y el tráfico real de juego siguen usando `Net`/Godot RPC. No se ha comprobado una conexión con Photon ni una partida entre dos hogares; `docs/PHOTON-SDK.md` detalla el siguiente bloque para migrar RPC y `MatchSim` al anfitrión local.
+- Humanos: abrir el proyecto con el SDK oficial en `addons/fusion/`; después probar creación/entrada de sala desde dos PCs y comprobar región, código, rol anfitrión e inicio de partida antes de distribuir un nuevo `.exe`.
+
 ### Firebase — cuentas con correo y contraseña
 - Habilitado el proveedor de correo y contraseña junto al acceso anónimo. Añadida la pantalla Cuenta al menú y el cliente de Firebase para registro, inicio y cierre de sesión, renovación de tokens y sincronización de perfiles.
 - El registro vincula el invitado a su cuenta conservando el UID. El inicio de sesión guarda una copia local antes de cargar el perfil remoto. El cierre de sesión crea un perfil de invitado nuevo tras guardar una copia local.
