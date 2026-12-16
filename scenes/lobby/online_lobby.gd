@@ -59,6 +59,7 @@ var status_pill: Panel
 var link_field: LineEdit
 var invite_feedback: Label
 var invite_feedback_left := 0.0
+var duration_button: Button
 var lan_screen := false
 var quick_clock: Label
 var quick_bots_button: Button
@@ -649,6 +650,10 @@ func _local_room(selected_mode: String = "voodoo") -> void:
 	_room_changed(room)
 
 func _room_changed(value: Dictionary) -> void:
+	if _is_duration_only_change(value):
+		room = value
+		_refresh_duration_button()
+		return
 	room = value
 	public_wait_base = float(room.get("public_wait", 0.0))
 	public_wait_at = elapsed
@@ -671,6 +676,17 @@ func _room_changed(value: Dictionary) -> void:
 		else: online_match_requested.emit(room)
 	else: _build_room()
 
+func _is_duration_only_change(value: Dictionary) -> bool:
+	if room.is_empty() or value.is_empty(): return false
+	if room.get("phase") != "lobby" or value.get("phase") != "lobby": return false
+	if int(room.get("duration", -1)) == int(value.get("duration", -1)): return false
+	var previous := room.duplicate(true)
+	var next := value.duplicate(true)
+	for key in ["duration", "public_wait"]:
+		previous.erase(key)
+		next.erase(key)
+	return previous == next
+
 func _load_sheets() -> void:
 	for index in roster.size():
 		var color_index := int(roster[index].team) if room.get("mode") == "greed" else index
@@ -679,6 +695,7 @@ func _load_sheets() -> void:
 		if not sheets.has(key): sheets[key] = load("res://assets/characters/" + key + ".png") if ResourceLoader.exists("res://assets/characters/" + key + ".png") else null
 
 func _build_room() -> void:
+	duration_button = null
 	_new_view()
 	if local:
 		_label(I18n.t("bots_match"), Vector2(20, 30), Vector2(360, 60), 26)
@@ -723,8 +740,8 @@ func _build_room() -> void:
 		var mode_right := _solid_button("›", Vector2(776, 100), Vector2(50, 50), func(): _cycle_room_mode(1), false)
 		mode_right.add_theme_font_size_override("font_size", 30)
 	# Duración como una pastilla junto al modo (antes flotaba sobre el estandarte).
-	var duration := _solid_button(str(room.duration) + " s",Vector2(852,64),Vector2(112,46),func(): _action("duration",{"seconds":GameConfig.MATCH_DURATIONS[(GameConfig.MATCH_DURATIONS.find(int(room.duration))+1)%3]}), false)
-	duration.disabled = local_id != int(room.host) or room.mode == "survival"
+	duration_button = _solid_button(str(room.duration) + " s", Vector2(852,64), Vector2(112,46), func(): _action("duration", {"seconds":GameConfig.MATCH_DURATIONS[(GameConfig.MATCH_DURATIONS.find(int(room.duration))+1)%3]}), false)
+	_refresh_duration_button()
 	# Fase 23: dificultad de los bots, solo en las partidas contra bots de este ordenador.
 	if local:
 		var level := str(room.get("bot_level", "normal"))
@@ -769,6 +786,11 @@ func _build_room() -> void:
 	_button("exit", Vector2(990, 635), Vector2(240, 55), _leave)
 	var wheel_hint := _label(I18n.t("wheel"), Vector2(300, 694), Vector2(680, 24), 15)
 	wheel_hint.add_theme_color_override("font_color", GameConfig.LOADING_MUTED_TEXT)
+
+func _refresh_duration_button() -> void:
+	if not is_instance_valid(duration_button) or room.is_empty(): return
+	duration_button.text = str(int(room.get("duration", 90))) + " s"
+	duration_button.disabled = local_id != int(room.get("host", 0)) or str(room.get("mode", "")) == "survival"
 
 # Arriba a la izquierda del lobby online: SALA KWET7 en grande y el botón INVITAR.
 func _build_invite_panel() -> void:

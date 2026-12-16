@@ -51,8 +51,17 @@ func _request(url: String, body: String, content_type: String, method: HTTPClien
 	var status := int(response[1])
 	if status >= 200 and status < 300: return {"ok": true, "data": data}
 	var details: Variant = data.get("error", {})
-	var message := str(details.get("message", "HTTP_ERROR")) if details is Dictionary else "HTTP_ERROR"
-	return {"ok": false, "error": message.get_slice(" : ", 0), "status": status}
+	var message := "HTTP_ERROR"
+	if details is Dictionary:
+		message = str(details.get("message", details.get("status", "HTTP_ERROR")))
+	elif details is String:
+		message = str(details)
+	return {
+		"ok": false,
+		"error": message.get_slice(" : ", 0),
+		"status": status,
+		"detail": str(data.get("error_description", ""))
+	}
 
 func _auth(action: String, payload: Dictionary) -> Dictionary:
 	return await _request(AUTH_URL + action + "?key=" + API_KEY, JSON.stringify(payload), "application/json")
@@ -216,7 +225,8 @@ func _google_authorize(client_id: String) -> Dictionary:
 				_send_google_callback_page(peer, false)
 				continue
 			if not str(callback.get("error", "")).is_empty():
-				authorization_error = "GOOGLE_CANCELLED" if str(callback.error) == "access_denied" else "GOOGLE_AUTH_FAILED"
+				var callback_error := str(callback.error)
+				authorization_error = "GOOGLE_CANCELLED" if callback_error == "access_denied" else "GOOGLE_AUTH_FAILED: " + callback_error
 				_send_google_callback_page(peer, false)
 				continue
 			authorization_code = str(callback.get("code", ""))
@@ -236,9 +246,13 @@ func _google_authorize(client_id: String) -> Dictionary:
 		"redirect_uri": redirect_uri
 	})
 	var token_result: Dictionary = await _request(GOOGLE_TOKEN_URL, token_body, "application/x-www-form-urlencoded")
-	if not token_result.ok: return {"ok": false, "error": "GOOGLE_TOKEN_EXCHANGE_FAILED"}
+	if not token_result.ok:
+		var detail := str(token_result.get("error", ""))
+		var description := str(token_result.get("detail", ""))
+		if not description.is_empty(): detail += ": " + description
+		return {"ok": false, "error": "GOOGLE_TOKEN_EXCHANGE_FAILED", "detail": detail, "http_status": int(token_result.get("status", 0))}
 	var access_token := str(token_result.data.get("access_token", ""))
-	if access_token.is_empty(): return {"ok": false, "error": "GOOGLE_TOKEN_EXCHANGE_FAILED"}
+	if access_token.is_empty(): return {"ok": false, "error": "GOOGLE_TOKEN_EXCHANGE_FAILED", "detail": "La respuesta OAuth no contenía access_token."}
 	return {"ok": true, "access_token": access_token, "redirect_uri": redirect_uri, "request_uri": "http://localhost"}
 
 func _listen_google_callback(server: TCPServer, crypto: Crypto) -> int:

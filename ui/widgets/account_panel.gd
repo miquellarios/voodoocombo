@@ -280,7 +280,16 @@ func _run(action: String) -> void:
 		elif error.begins_with("INVALID_LOGIN_CREDENTIALS") or error.begins_with("INVALID_PASSWORD") or error.begins_with("EMAIL_NOT_FOUND"):
 			status.text = I18n.t("account_credentials")
 		elif error.begins_with("WEAK_PASSWORD") or error.begins_with("INVALID_EMAIL"): status.text = I18n.t("account_invalid")
-		else: status.text = I18n.t("account_google_error" if error.begins_with("GOOGLE_") or error == "OPERATION_NOT_ALLOWED" else "account_error")
+		else:
+			if action == "google":
+				var diagnostic := error
+				var detail := str(result.get("detail", "")).strip_edges()
+				if not detail.is_empty(): diagnostic += ": " + detail
+				var http_status := int(result.get("http_status", 0))
+				if http_status > 0: diagnostic += " (HTTP %d)" % http_status
+				status.text = I18n.t("account_google_error") + "\n[" + diagnostic + "]"
+			else:
+				status.text = I18n.t("account_google_error" if error == "OPERATION_NOT_ALLOWED" else "account_error")
 	_refresh_actions()
 
 func _close() -> void:

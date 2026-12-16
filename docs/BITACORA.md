@@ -894,3 +894,9 @@ El SDK oficial Fusion Godot 3.0.0 Preview Build 684 se instala localmente en `ad
 - Rediseñada la pantalla Cuenta con panel oscuro, detalles ámbar y acceso destacado con Google; el resto de métodos conserva correo, invitado y sincronización.
 - En las salas Photon queda un único panel de invitación que agrupa copiar código y copiar enlace. La invitación antigua con IP solo se dibuja en salas LAN.
 - Creado el cliente OAuth de escritorio `VoodooCombo Windows Desktop`; su ID público está en `project.godot`. La audiencia externa está publicada. El secreto del cliente no se incorpora al juego ni al repositorio.
+
+## Registro de Codex (0.26.2: diagnóstico Google y duración de sala, 16/12/2026)
+
+- La pantalla de cuenta muestra el código diagnóstico de OAuth y, si Google devuelve uno, el detalle seguro y el estado HTTP. El intercambio de token conserva los errores estándar (`invalid_grant`, `invalid_client`, etc.) para poder identificar fallos de configuración sin mostrar credenciales.
+- Cambiar la duración en una sala ya abierta actualiza solo el control de duración. No reconstruye la tarjeta de invitación superior izquierda.
+- Actualizada también la versión de protocolo de la partida a `0.26.2` para que Photon rechace builds incompatibles con un mensaje claro.
