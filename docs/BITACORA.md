@@ -4,7 +4,7 @@
 
 ### Photon Fusion — SDK local y adaptador inicial (16/12/2026)
 - Localizado y extraído el SDK oficial 3.0.0 Preview Build 684 en `addons/fusion/`. La licencia incluida identifica Fusion como propietario; el SDK queda fuera de Git y cada checkout debe instalarlo desde Photon.
-- Configurado Fusion en modo Client-Server, región `eu`, versión de aplicación y App ID proporcionado. Añadido `PhotonSession` para conexión de invitado y operaciones base de crear/entrar a salas privadas de hasta cuatro jugadores con códigos de seis caracteres.
+- Configurado Fusion en modo Client-Server, región `eu`, versión de aplicación y App ID proporcionado. Añadido `PhotonSession` para conexión de invitado y operaciones base de crear/entrar a salas privadas de hasta cuatro jugadores con códigos de cinco caracteres.
 - Godot 4.7.2 carga la extensión Windows; la suite `tests/run_tests.gd` pasó. Al cerrar el proceso headless Fusion registra `Capture not registered: 'fusion'`; no impidió el arranque ni los tests.
 - Límite del bloque: el lobby y el tráfico real de juego siguen usando `Net`/Godot RPC. No se ha comprobado una conexión con Photon ni una partida entre dos hogares; `docs/PHOTON-SDK.md` detalla el siguiente bloque para migrar RPC y `MatchSim` al anfitrión local.
 - Humanos: abrir el proyecto con el SDK oficial en `addons/fusion/`; después probar creación/entrada de sala desde dos PCs y comprobar región, código, rol anfitrión e inicio de partida antes de distribuir un nuevo `.exe`.
@@ -874,3 +874,15 @@ Miquel: "quita lo del zoom… el juego lo noto muy verde, es la fase final". Eli
   - `AGENTS.md` reescrito con el estado actual (el anterior era el de la fase 15) y con la interfaz de `MatchSim` para el online de Joel;
   - `/out/` ignorada;
   - las ramas antiguas se borran en GitHub y queda solo `main`.
+
+## Registro de Codex (Photon Client-Host, 16/12/2026)
+
+El SDK oficial Fusion Godot 3.0.0 Preview Build 684 se instala localmente en `addons/fusion/` y queda excluido de Git. El anfitrión ejecuta `ServerMain`/`MatchSim` en su proceso y Photon transporta sala, entradas, eventos y snapshots. La prueba previa conectó dos procesos Godot al Cloud europeo, creó y unió la sala y recibió snapshots del inicio de partida.
+
+## Registro de Codex (0.26.0: corazones y enlaces de invitación, 16/12/2026)
+
+- Los snapshots compactos transmiten `hp`; antes los clientes reconstruían el valor base de tres corazones y no reflejaban el daño recibido.
+- Los 12 personajes están disponibles desde el inicio. Los niveles siguen desbloqueando cosméticos.
+- El lobby ofrece **COPIAR CÓDIGO** y **COPIAR ENLACE**; ya no muestra la URL bajo el recuadro. En Windows, `voodoocombo://join/CODIGO` abre el lanzador y lleva directamente a la sala.
+- El lanzador registra el protocolo para el usuario actual, prepara el juego y Fusion en `%LOCALAPPDATA%` y arranca el `.exe` sin extracción manual.
+- Verificados `tests/run_tests.gd`, `tests/test_snapshot_size.gd`, regresión ENet (cuatro clientes, rechazo del quinto), publicación del lanzador y paso del código de invitación a Godot.

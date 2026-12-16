@@ -4,6 +4,10 @@
 
 El jugador que crea una sala ejecuta `MatchSim` y decide el resultado. Photon Fusion conecta a los jugadores mediante Photon Cloud y proporciona salas y transporte. Se propone la topología **Client-Server / Client-Host**. Firebase queda reservado para funciones de cuenta o datos persistentes si se necesitan. No hace falta duplicar el registro de salas en Firebase.
 
+## Estado (16/12/2026)
+
+Implementada la topología Client-Host en Windows: el creador inicia `ServerMain` dentro de su propio juego; `MatchSim` queda autoritativo en ese proceso. Photon Fusion Cloud gestiona el matchmaking privado por código y los RPC para solicitudes, lobby, inputs, eventos y snapshots. ENet conserva el modo LAN. Se verificó una sala y un inicio de partida con dos procesos Godot conectados a la región europea. Pendiente validar dos redes domésticas, el ejecutable exportado en dos PCs y la salida inesperada del anfitrión.
+
 La configuración de invitados y perfiles de Firebase se documenta en `FIREBASE-INVITADOS.md`.
 
 ## Requisitos y límites
@@ -22,11 +26,11 @@ La configuración de invitados y perfiles de Firebase se documenta en `FIREBASE-
 
 ## Orden de integración
 
-1. Instalar el SDK y configurar el App ID. El adaptador inicial está en `net/photon_session.gd` y permanece separado de la red activa hasta disponer del SDK.
-2. Integrar creación y entrada en `scenes/lobby/online_lobby.gd` y vincular el adaptador desde `Net`.
-3. Extraer de `net/server_main.gd` la lógica que necesita el anfitrión local. Reutilizar `RoomDirectory`, `LobbyRules` y `MatchSim`. Adaptar los identificadores de jugador y la validación del remitente a Photon.
-4. Integrar entradas, estados, eventos, votación y revancha. Gestionar desconexiones y errores de conexión.
-5. Validar dos equipos en redes distintas y las exportaciones. Cuando Photon cubra las partidas online, retirar el transporte WebSocket propio y los scripts de despliegue que queden sin uso. Conservar ENet para LAN mientras siga utilizándose.
+1. Instalar el SDK y configurar el App ID — hecho localmente; el SDK está excluido de Git por licencia.
+2. Integrar salas en el lobby y el adaptador desde `Net` — hecho.
+3. Ejecutar `ServerMain`, `RoomDirectory`, `LobbyRules` y `MatchSim` en el anfitrión; transportar solicitudes a través de Fusion — hecho.
+4. Integrar entradas, estados, eventos, votación, snapshots, revancha y errores — hecho.
+5. Probar dos PCs en redes diferentes, revisar el ejecutable Windows exportado y pulir la desconexión del anfitrión — pendiente de validación humana final.
 
 ## Referencias
 

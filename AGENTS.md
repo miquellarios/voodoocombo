@@ -1,4 +1,4 @@
-# AGENTS.md: VoodooCombo (estado actual, v0.25.0)
+# AGENTS.md: VoodooCombo (estado actual, v0.26.0)
 
 > Instrucciones para los agentes que programan en este repositorio (Codex, Claude). Describe **cómo es el juego ahora**.
 > Si un prompt contradice este archivo, pregunta antes de programar.
@@ -17,11 +17,10 @@ Si una regla no se entiende en 5 segundos, no entra.
 
 | Parte | Quién |
 |---|---|
-| **Online desde casa (Photon Fusion + Firebase)** | **Joel**. Plan en `docs/PLAN-HOST-PHOTON.md`. |
-| Juego, arte, sensación, bots, pantallas, documentación | Claude (con Miquel) hasta la v0.25.0. |
+| **Online desde casa (Photon Fusion + Firebase)** | Photon Fusion Client-Host; el creador de la sala aloja la simulación. |
+| Juego, arte, sensación, bots, pantallas, documentación | Claude (con Miquel) hasta la v0.25.0; correcciones y entrega v0.26.0. |
 
 - `main` es la única rama y **siempre tiene que funcionar**. Trabaja en una rama y fusiona cuando pase los tests.
-- Claude no toca `net/` mientras Joel integra el online.
 
 ## 3. Reglas del juego (no cambiar sin que lo decida el equipo)
 
@@ -36,7 +35,7 @@ Si una regla no se entiende en 5 segundos, no entra.
   - **últimos 10 s: cada doblón vale el doble** (`FINAL_RUSH_*`), el reloj late y la música sube.
 - **Habilidades:** cada personaje tiene dos, que se apuntan con el ratón (clic izquierdo y derecho; J/K o RB/LB). Los golpes empujan. El dash (espacio) solo mueve y esquiva.
 - **Hechizos:** salen de los cofres, hay un solo hueco y se lanzan con E. Son 8: imán, botas, capa, alfiler vudú, nova de escarcha, maldición ovina, anillo y bomba de brea (ver `SpellRules`). Los nombres son originales (antes había tres que recordaban a El Señor de los Anillos).
-- **Personajes:** 12 (`GameConfig.CHARACTER_IDS`), con sus kits en `SkillRules.KITS` y el nivel en que se desbloquean en `CHARACTER_UNLOCK_LEVELS`.
+- **Personajes:** los 12 (`GameConfig.CHARACTER_IDS`) están disponibles desde el inicio; los niveles solo desbloquean cosméticos.
 - **Bots:** 3, con dificultad fácil, normal o difícil en la sala local. Los de cuerpo a cuerpo persiguen a un rival cercano cuando tienen el golpe listo; los que van muy por delante se paran a bailar.
 - **Cámara:** fija con toda la arena (por defecto). En Ajustes se puede poner la que sigue al jugador.
 - **Nada de pago:** sin cajas de botín ni rachas diarias, y sin activar servicios de pago.
@@ -76,12 +75,12 @@ tests/      run_tests.gd (núcleo) y pruebas de red, modos y sondas por fase
 
 La vista **no** decide nada de la partida: el anunciador, el portal, el relleno al morir y el latido final salen solo de eventos y de `remaining`.
 
-### 4.2 Red actual (la que sustituirá Photon)
+### 4.2 Red actual
 
 - `Net` (autoload) envía las peticiones de sala (`create_room`, `join_room`, `lobby_action`), las entradas (`submit_input`, `intent`) y recibe `room_changed`, `snapshot_received` y `events_received`.
 - `net/server_main.gd` es el servidor autoritativo: salas con `RoomDirectory`/`LobbyRules`, votación, `MatchSim` por sala, y validación de entradas con `RpcRules` e `InputQueue`.
-- Para Photon, el anfitrión tiene que hacer lo mismo que `server_main` con una sola sala. El adaptador está previsto en `net/photon_session.gd` (ver el plan).
-- La red local (ENet + descubrimiento) se queda como reserva para clase.
+- **Online desde casa:** Photon Fusion Client-Host conecta los procesos. Quien crea la sala ejecuta `ServerMain` y `MatchSim` dentro de su juego; el resto se une con el código de cinco caracteres. El SDK oficial local de Fusion no se sube a Git.
+- **Red local:** ENet + descubrimiento sigue disponible para clase. WebSocket queda como despliegue heredado, no como el botón JUGAR online.
 
 ## 5. Cómo trabajar
 

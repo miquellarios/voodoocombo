@@ -76,6 +76,9 @@ func _ready() -> void:
 	Net.disconnected.connect(_error)
 	Net.events_received.connect(_events)
 	Net.pong_received.connect(_on_pong)
+	if not PhotonSession.connected_to_photon.is_connected(_photon_connected): PhotonSession.connected_to_photon.connect(_photon_connected)
+	if not PhotonSession.room_joined.is_connected(_photon_room_joined): PhotonSession.room_joined.connect(_photon_room_joined)
+	if not PhotonSession.connection_failed.is_connected(_photon_connection_failed): PhotonSession.connection_failed.connect(_photon_connection_failed)
 	LanDiscovery.room_found.connect(_on_lan_room_found)
 	mapper.finished.connect(_on_upnp_finished)
 	online_room = Net.is_online_connected()
@@ -198,7 +201,8 @@ func _solid_button(key: String, at: Vector2, dimensions: Vector2, action: Callab
 	return node
 
 func _back_to_menu() -> void:
-	if Net.is_online_connected() and room.is_empty(): Net.leave_server()
+	if PhotonSession.is_cloud_connected() and room.is_empty(): PhotonSession.disconnect_from_photon()
+	elif Net.is_online_connected() and room.is_empty(): Net.leave_server()
 	exit_requested.emit()
 
 func _update_status() -> void:
@@ -226,28 +230,49 @@ func _update_status() -> void:
 # Se conecta al servidor online para saber si está y medir el ping. La conexión se queda abierta
 # y CREAR SALA / ENTRAR / BUSCAR PARTIDA la usan al momento.
 func _start_probe() -> void:
-	if Net.is_online_connected():
+	if PhotonSession.is_cloud_connected():
 		online_state = "online"
-		_send_ping()
 		return
 	if online_state == "probing": return
 	online_state = "probing"
 	online_elapsed = 0.0
-	target_address = OnlineConfig.ws_url()
-	if Net.join_server(target_address) != OK: _online_failed()
+	PhotonSession.connect_to_photon()
+
+func _photon_connected() -> void:
+	online_state = "online"
+	online_elapsed = 0.0
+	ping_ms = -1
+	_update_status()
+	if not online_action.is_empty(): _run_online_action()
+
+func _photon_room_joined(code: String, host: bool) -> void:
+	online_code = code
+	local_id = PhotonSession.local_player_id()
+	online_room = true
+	if host:
+		notice.text = I18n.t("connecting")
+	else:
+		Net.request_room_join(code, Profile.nick, Profile.character, Profile.cosmetics, GameConfig.NET_VERSION)
+
+func _photon_connection_failed(reason: String) -> void:
+	online_action = ""
+	online_state = "offline"
+	online_elapsed = 0.0
+	_update_status()
+	if is_instance_valid(notice): notice.text = I18n.t("server_not_ready") + " (" + reason + ")"
 
 func _online_failed() -> void:
 	var had_action := not online_action.is_empty()
 	online_state = "offline"
 	online_elapsed = 0.0
 	online_action = ""
-	if Net.websocket: Net.leave_server()
+	if not PhotonSession.in_room: PhotonSession.disconnect_from_photon()
 	_update_status()
 	if had_action and is_instance_valid(notice): notice.text = I18n.t("server_not_ready")
 
 func _send_ping() -> void:
 	ping_elapsed = 0.0
-	if Net.is_online_connected(): Net.ping.rpc_id(1, Time.get_ticks_msec())
+	if PhotonSession.in_room: Net.request_ping(Time.get_ticks_msec())
 
 func _on_pong(stamp: int) -> void:
 	ping_ms = Time.get_ticks_msec() - stamp
@@ -259,7 +284,7 @@ func _online_request(action: String, code: String = "") -> void:
 	online_code = code
 	if action == "join": notice.text = I18n.t("joining_room") % code
 	else: notice.text = I18n.t("connecting")
-	if Net.is_online_connected(): _run_online_action()
+	if PhotonSession.is_cloud_connected(): _run_online_action()
 	elif online_state != "probing":
 		online_state = "idle"
 		_start_probe()
@@ -270,12 +295,10 @@ func _run_online_action() -> void:
 	online_action = ""
 	local = false
 	hosting_here = false
-	online_room = true
-	local_id = multiplayer.get_unique_id()
 	match action:
-		"create": Net.create_room.rpc_id(1, Profile.nick, Profile.character, Profile.cosmetics, GameConfig.NET_VERSION, pending_mode)
-		"join": Net.join_room.rpc_id(1, online_code, Profile.nick, Profile.character, Profile.cosmetics, GameConfig.NET_VERSION)
-		"quick": Net.lobby_action.rpc_id(1, "quick", {"mode": pending_mode, "nick": Profile.nick, "character": Profile.character, "cosmetics": Profile.cosmetics, "version": GameConfig.NET_VERSION})
+		"create": PhotonSession.create_room(pending_mode)
+		"join": PhotonSession.join_room(online_code)
+		"quick": PhotonSession.create_room(pending_mode)
 
 func _join_link() -> void:
 	var text := link_field.text.strip_edges()
@@ -629,7 +652,7 @@ func _room_changed(value: Dictionary) -> void:
 	room = value
 	public_wait_base = float(room.get("public_wait", 0.0))
 	public_wait_at = elapsed
-	if not local: local_id = multiplayer.get_unique_id()
+	if not local: local_id = Net.local_peer_id()
 	roster = LobbyRules.roster(room)
 	_load_sheets()
 	if room.phase == "voting":
@@ -640,7 +663,7 @@ func _room_changed(value: Dictionary) -> void:
 			view.add_child(vote_view)
 			vote_view.voted.connect(func(id: String):
 				if local: local_vote.vote(local_id, id)
-				else: Net.lobby_action.rpc_id(1, "vote", {"arena": id})
+				else: Net.request_lobby_action("vote", {"arena": id})
 			)
 		vote_view.update_state(local_vote.snapshot() if local else room.vote_state)
 	elif room.phase == "loading":
@@ -767,13 +790,10 @@ func _build_invite_panel() -> void:
 	code.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	code.add_theme_font_override("font", ThemeBuilder.font("Oswald-Bold.woff2"))
 	code.add_theme_color_override("font_color", GameConfig.BONE_TEXT)
-	_solid_button("invite_button", Vector2(222, 50), Vector2(172, 56), _invite)
-	invite_feedback = _label("", Vector2(222, 108), Vector2(172, 24), 16)
+	_solid_button("copy_room_code", Vector2(222, 42), Vector2(172, 36), _copy_room_code)
+	_solid_button("copy_invite_link", Vector2(222, 84), Vector2(172, 36), _copy_invite_link, false)
+	invite_feedback = _label("", Vector2(30, 138), Vector2(372, 22), 14)
 	invite_feedback.add_theme_color_override("font_color", Color("5fd38d"))
-	var link := _label(OnlineConfig.invite_link(str(room.code)).replace("https://", "").replace("http://", ""), Vector2(30, 138), Vector2(372, 24), 14)
-	link.add_theme_color_override("font_color", GameConfig.LOADING_MUTED_TEXT)
-	link.clip_text = true
-	link.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 
 func _update_quick_clock() -> void:
 	if not is_instance_valid(quick_clock): return
@@ -782,12 +802,17 @@ func _update_quick_clock() -> void:
 	if is_instance_valid(quick_bots_button):
 		quick_bots_button.visible = room.get("phase") == "lobby" and room.players.size() == 1 and wait >= GameConfig.QUICK_SOLO_BOTS_SECONDS
 
-# Copia el mensaje con el enlace; en el móvil abre además el menú de compartir.
-func _invite() -> void:
-	var message := OnlineConfig.invite_message(str(room.code))
-	DisplayServer.clipboard_set(message)
-	if OS.has_feature("web"):
-		var share := "if (navigator.share && ('ontouchstart' in window)) { navigator.share({title: 'VoodooCombo', text: %s}).catch(function(){}); }" % JSON.stringify(message)
+# Los dos botones copian contenido directo: código corto o enlace que abre la sala.
+func _copy_room_code() -> void:
+	_copy_invite_text(str(room.code), false)
+
+func _copy_invite_link() -> void:
+	_copy_invite_text(OnlineConfig.invite_link(str(room.code)), true)
+
+func _copy_invite_text(value: String, shareable: bool) -> void:
+	DisplayServer.clipboard_set(value)
+	if shareable and OS.has_feature("web"):
+		var share := "if (navigator.share && ('ontouchstart' in window)) { navigator.share({title: 'VoodooCombo', url: %s}).catch(function(){}); }" % JSON.stringify(value)
 		JavaScriptBridge.eval(share, true)
 	if is_instance_valid(invite_feedback): invite_feedback.text = I18n.t("invite_copied")
 	invite_feedback_left = GameConfig.INVITE_COPIED_SECONDS
@@ -824,11 +849,11 @@ func _action(action: String, data: Dictionary = {}) -> void:
 				local_vote.setup(randi(), LobbyRules.roster(room))
 				room.phase = "voting"
 			_room_changed(room)
-	else: Net.lobby_action.rpc_id(1, action, data)
+	else: Net.request_lobby_action(action, data)
 
 func _leave() -> void:
 	if online_room and Net.is_online_connected():
-		Net.leave_room.rpc_id(1)
+		Net.request_leave_room()
 		Net.room.clear()
 		room.clear()
 		roster.clear()
@@ -978,7 +1003,7 @@ func _social(item: String) -> void:
 	if elapsed - social_at < GameConfig.SOCIAL_COOLDOWN: return
 	social_at = elapsed
 	if local: _events([{"type": "social", "peer_id": local_id, "item": item}])
-	else: Net.lobby_action.rpc_id(1, "social", {"item": item})
+	else: Net.request_lobby_action("social", {"item": item})
 	Sfx.play_tone(180.0 if item.begins_with("shout") else 440.0, 0.15)
 
 func _open_wheel() -> void:

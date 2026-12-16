@@ -21,15 +21,16 @@ func validate(nick: String, character: String, cosmetics: Dictionary, version: S
 		if nick.unicode_at(index) < 32 or nick.unicode_at(index) == 127: error = "nickname"
 	return error.is_empty()
 
-func create(sender: int, nick: String, character: String, cosmetics: Dictionary, version: String, mode: String = "voodoo", public: bool = false) -> Dictionary:
+func create(sender: int, nick: String, character: String, cosmetics: Dictionary, version: String, mode: String = "voodoo", public: bool = false, fixed_code: String = "") -> Dictionary:
 	if not validate(nick, character, cosmetics, version): return {}
 	if membership.has(sender): error = "already_joined"; return {}
 	if rooms.size() >= GameConfig.NET_MAX_ROOMS: error = "server_full"; return {}
-	var code := ""
-	while code.is_empty() or rooms.has(code):
-		code = ""
+	var code := fixed_code
+	if not code.is_empty() and rooms.has(code): error = "already_exists"; return {}
+	while code.is_empty():
 		for index in GameConfig.ROOM_CODE_LENGTH:
 			code += GameConfig.ROOM_ALPHABET[rng.randi_range(0, GameConfig.ROOM_ALPHABET.length() - 1)]
+		if rooms.has(code): code = ""
 	var selected_mode := mode if GameConfig.MODES.has(mode) else "voodoo"
 	rooms[code] = {"code": code, "players": [], "host": sender, "mode": selected_mode, "duration": 90, "phase": "lobby", "empty_since": clock, "arena_id": "", "bots": 0, "public": public, "public_since": clock}
 	return _insert(sender, code, nick, character, cosmetics)

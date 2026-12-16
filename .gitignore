@@ -13,6 +13,8 @@ __pycache__/
 *.pyc
 build/Godot_v4.7.2-stable_win64.exe
 /build/
+/tools/distribution/launcher/bin/
+/tools/distribution/launcher/obj/
 
 # Photon Fusion SDK: proprietary download; install locally from the official archive.
 /addons/fusion/

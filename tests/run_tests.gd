@@ -94,6 +94,8 @@ func _test_quick_match() -> void:
 	_check(alone_directory.public_should_start(lonely), "EMPEZAR CON BOTS starts a lonely public room")
 
 func _test_invite_codes() -> void:
+	_check(OnlineConfig.extract_code("voodoocombo://join/KWET7") == "KWET7", "desktop invite link extracts its room code")
+	_check(OnlineConfig.invite_link("KWET7") == "voodoocombo://join/KWET7", "desktop invite link opens the native game")
 	var decoded := InviteCode.decode(InviteCode.encode("KWET7", "192.168.1.42"))
 	_check(decoded.get("room") == "KWET7" and decoded.get("ip") == "192.168.1.42" and int(decoded.get("port", 0)) == GameConfig.NET_PORT, "invite code encodes and decodes a default-port IPv4 address")
 	var custom := InviteCode.decode(InviteCode.encode("AB234", "26.4.8.16", 8888))

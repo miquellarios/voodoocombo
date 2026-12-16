@@ -14,7 +14,9 @@ static func ws_url() -> String:
 	var args := OS.get_cmdline_user_args()
 	var index := args.find("--online-url")
 	if index >= 0 and index + 1 < args.size(): return args[index + 1]
-	if not Settings.online_url.strip_edges().is_empty(): return Settings.online_url.strip_edges()
+	var tree := Engine.get_main_loop() as SceneTree
+	var settings := tree.root.get_node_or_null("Settings") if tree != null else null
+	if settings != null and not str(settings.get("online_url")).strip_edges().is_empty(): return str(settings.get("online_url")).strip_edges()
 	return str(_file().get("ws_url", GameConfig.ONLINE_DEFAULT_WS_URL))
 
 static func web_url() -> String:
@@ -28,10 +30,15 @@ static func web_url() -> String:
 	return str(_file().get("web_url", GameConfig.ONLINE_DEFAULT_WEB_URL)).trim_suffix("/")
 
 static func invite_link(code: String) -> String:
+	if not OS.has_feature("web"):
+		return "voodoocombo://join/%s" % code
 	return "%s/?sala=%s" % [web_url(), code]
 
 static func invite_message(code: String) -> String:
-	return I18n.t("invite_message") % invite_link(code)
+	var tree := Engine.get_main_loop() as SceneTree
+	var i18n := tree.root.get_node_or_null("I18n") if tree != null else null
+	var template := str(i18n.call("t", "invite_message")) if i18n != null else "Join my VoodooCombo room: %s"
+	return template % invite_link(code)
 
 static func download_url() -> String:
 	return web_url() + "/descargar/VoodooCombo-Windows.zip"
@@ -40,7 +47,7 @@ static func download_url() -> String:
 # en minúsculas o con espacios y guiones. Devuelve "" si no hay un código válido.
 static func extract_code(text: String) -> String:
 	var clean := text.strip_edges()
-	var link := RegEx.create_from_string("[?&]sala=([A-Za-z0-9]+)")
+	var link := RegEx.create_from_string("(?i)(?:[?&]sala=|voodoocombo://join/)([A-Za-z0-9]+)")
 	var found := link.search(clean)
 	if found != null: clean = found.get_string(1)
 	clean = clean.to_upper().replace(" ", "").replace("-", "").replace("_", "")
@@ -52,6 +59,11 @@ static func extract_code(text: String) -> String:
 
 # En la web, lee ?sala=CODIGO de la dirección y lo quita para que recargar no te vuelva a meter.
 static func take_invite_from_page() -> String:
+	var args := OS.get_cmdline_user_args()
+	var code_arg := args.find("--room-code")
+	if code_arg >= 0 and code_arg + 1 < args.size():
+		var launch_code := extract_code(args[code_arg + 1])
+		if not launch_code.is_empty(): return launch_code
 	if not OS.has_feature("web"): return ""
 	var code := extract_code(str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('sala') || ''", true)))
 	if not code.is_empty():

@@ -223,7 +223,7 @@ func _build_online() -> void:
 func _locker_back() -> void:
 	if lobby_return:
 		lobby_return = false
-		if not Net.room.is_empty(): Net.lobby_action.rpc_id(1, "cosmetics", {"character": Profile.character, "cosmetics": Profile.cosmetics})
+		if not Net.room.is_empty(): Net.request_lobby_action("cosmetics", {"character": Profile.character, "cosmetics": Profile.cosmetics})
 		_build_online()
 	else: _build_menu()
 
@@ -240,7 +240,7 @@ func _begin_online_match(room: Dictionary) -> void:
 	last_leader_index = -1
 	simulation = null
 	client_match = ClientMatch.new()
-	client_match.setup(room.initial, multiplayer.get_unique_id())
+	client_match.setup(room.initial, Net.local_peer_id())
 	local_player = client_match.player_index
 	_read_state(room.initial)
 	_load_match_art()
@@ -328,11 +328,11 @@ func _network_process(delta: float) -> void:
 	while simulation_accumulator >= GameConfig.NET_TICK:
 		simulation_accumulator -= GameConfig.NET_TICK
 		client_match.predict(move, GameConfig.NET_TICK, pending_dash)
-		Net.submit_input.rpc_id(1, client_match.seq, move, pending_dash, pending_spell)
-		if pending_dash: Net.intent.rpc_id(1, client_match.seq, "dash", aim_world)
-		if pending_spell: Net.intent.rpc_id(1, client_match.seq, "spell", aim_world)
-		if pending_skill1: Net.intent.rpc_id(1, client_match.seq, "skill1", aim_world)
-		if pending_skill2: Net.intent.rpc_id(1, client_match.seq, "skill2", aim_world)
+		Net.request_input(client_match.seq, move, pending_dash, pending_spell)
+		if pending_dash: Net.request_intent(client_match.seq, "dash", aim_world)
+		if pending_spell: Net.request_intent(client_match.seq, "spell", aim_world)
+		if pending_skill1: Net.request_intent(client_match.seq, "skill1", aim_world)
+		if pending_skill2: Net.request_intent(client_match.seq, "skill2", aim_world)
 		pending_dash = false
 		pending_spell = false
 		pending_skill1 = false
@@ -341,7 +341,7 @@ func _network_process(delta: float) -> void:
 	ping_clock += delta
 	if ping_clock >= 1.0:
 		ping_clock = 0.0
-		Net.ping.rpc_id(1, Time.get_ticks_msec())
+		Net.request_ping(Time.get_ticks_msec())
 	_update_hud()
 	queue_redraw()
 
@@ -837,7 +837,7 @@ func _handle_events(events: Array) -> void:
 				Fx.pop(I18n.t("round") % int(event.next_round), Vector2(640,300), GameConfig.EMBER)
 			"round_started":
 				_read_state(event.snapshot)
-				if network_match: client_match.setup(event.snapshot, multiplayer.get_unique_id())
+				if network_match: client_match.setup(event.snapshot, Net.local_peer_id())
 				_load_match_art()
 				Fx.pop(I18n.t("objective_" + mode),Vector2(640,230),GameConfig.EMBER)
 			"eliminated":
@@ -1615,7 +1615,7 @@ func _build_cosmetic_tab(root: Control, tab: String) -> void:
 		if tab == "character": title.text = I18n.t("character_" + item_id)
 		elif tab == "trail": title.text = I18n.t("trail_" + item_id)
 		else: title.text = I18n.t("cosmetic_" + item_id)
-		var unlocked := Profile.level() >= int(levels.get(item_id, 99))
+		var unlocked := tab == "character" or Profile.level() >= int(levels.get(item_id, 99))
 		var action_text := "✓ " + I18n.t("locker_equipped") if selected else ("🔒 " + (I18n.t("unlock_level") % int(levels.get(item_id, 1))) if not unlocked else I18n.t("locker_select"))
 		var pick := Button.new()
 		pick.text = action_text
@@ -1885,7 +1885,7 @@ func _start_practice() -> void:
 	_start_countdown()
 
 func _character_unlocked(character: String) -> bool:
-	return Profile.level() >= int(GameConfig.CHARACTER_UNLOCK_LEVELS.get(character, 99))
+	return GameConfig.CHARACTER_IDS.has(character)
 
 func _update_character_preview() -> void:
 	if not is_instance_valid(character_preview): return
@@ -2575,7 +2575,7 @@ func _show_results() -> void:
 	main_button.size = GameConfig.RESULTS_MAIN_BUTTON_SIZE
 	main_button.add_theme_font_size_override("font_size", GameConfig.RESULTS_BUTTON_FONT_SIZE)
 	var again_button := _button(root, I18n.t("again"), Vector2(0.0, 600.0), func():
-		if network_match: Net.lobby_action.rpc_id(1, "rematch")
+		if network_match: Net.request_lobby_action("rematch")
 		else: _build_online()
 	)
 	again_button.name = "ResultsAgain"
@@ -2633,7 +2633,7 @@ func _launch_result_emote(index: int) -> void:
 	var equipped: Array = Profile.cosmetics.get("emotes", ["risa", "enfado", "gg", "corazon"])
 	if equipped.is_empty(): return
 	var emote_id := String(equipped[posmod(index, equipped.size())])
-	if network_match: Net.lobby_action.rpc_id(1, "social", {"item": emote_id})
+	if network_match: Net.request_lobby_action("social", {"item": emote_id})
 	else:
 		for place in results_ranking.size():
 			if str(results_ranking[place].name) == Profile.nick: _add_result_emote(place, emote_id)

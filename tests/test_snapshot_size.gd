@@ -25,6 +25,14 @@ func _initialize() -> void:
 			push_error("Compact player view did not restore visible values")
 			quit(1)
 			return
+		sim.players[0].hp = 1
+		var damaged_packet: Dictionary = SNAPSHOT_CODEC.prepare(sim.snapshot(), acknowledgements)
+		var damaged_restored: Dictionary = SNAPSHOT_CODEC.restore(damaged_packet)
+		var damaged_players := SNAPSHOT_CODEC.expand_players(damaged_restored, sim.players)
+		if int(damaged_players[0].hp) != 1:
+			push_error("Compact player view did not replicate remaining hearts")
+			quit(1)
+			return
 		var coinless := SNAPSHOT_CODEC.prepare(sim.snapshot(), acknowledgements, false)
 		if coinless.has("coins"):
 			push_error("Coin list was sent during a non-refresh snapshot")

@@ -1,19 +1,18 @@
 extends Node
 
-## Adaptador inicial del SDK Fusion. El transporte activo sigue siendo Net hasta migrar
-## RPC, sala y simulación; este nodo prepara la conexión y las salas Photon.
+## Sesión Photon Fusion y puente con el protocolo de salas/partida existente en Net.
 
-const APP_ID := "b710be72-fcb5-4d77-894b-a8a692dfd56d"
 const REGION := "eu"
-const APP_VERSION := "0.24.0-fusion1"
+const APP_VERSION := "0.26.0-fusion1"
 const ROOM_ALPHABET := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-const ROOM_CODE_LENGTH := 6
+const ROOM_CODE_LENGTH := GameConfig.ROOM_CODE_LENGTH
 
 signal connected_to_photon
 signal disconnected_from_photon
 signal room_joined(code: String, is_host: bool)
 signal room_left
 signal connection_failed(reason: String)
+signal player_left(player_id: int, is_inactive: bool)
 
 var _fusion: Object
 var _connected := false
@@ -21,21 +20,32 @@ var _pending_action := ""
 var _pending_code := ""
 var room_code := ""
 var is_host := false
+var in_room := false
+var pending_mode := "voodoo"
+var expected_room_leave := false
+var _master_client_id := 0
 
 func _ready() -> void:
 	if not Engine.has_singleton("Fusion"):
 		push_error("Fusion GDExtension no está cargada. Instala addons/fusion desde el SDK oficial.")
 		return
 	_fusion = Engine.get_singleton("Fusion")
-	_fusion.set_app_id(APP_ID)
 	_fusion.connected_to_photon.connect(_on_connected)
 	_fusion.disconnected_from_photon.connect(_on_disconnected)
 	_fusion.connection_failed.connect(_on_connection_failed)
 	_fusion.room_joined.connect(_on_room_joined)
 	_fusion.room_left.connect(_on_room_left)
+	_fusion.player_left.connect(func(player_id: int, is_inactive: bool): player_left.emit(player_id, is_inactive))
+	_fusion.master_client_changed.connect(_on_master_client_changed)
 
 func is_available() -> bool:
 	return _fusion != null
+
+func is_cloud_connected() -> bool:
+	return _fusion != null and int(_fusion.get_connection_status()) in [2, 3, 4]
+
+func local_player_id() -> int:
+	return int(_fusion.get_local_player_id()) if _fusion != null and in_room else 0
 
 func connect_to_photon() -> void:
 	if _fusion == null:
@@ -43,17 +53,17 @@ func connect_to_photon() -> void:
 		return
 	if bool(_fusion.is_connected_to_photon()):
 		_connected = true
-		connected_to_photon.emit()
 		_run_pending_action()
 		return
 	if int(_fusion.get_connection_status()) != 0:
 		return
 	var user_id := str(FirebaseAccount.uid)
 	if user_id.is_empty(): user_id = "guest-%08x" % randi()
-	_fusion.connect_to_photon(user_id, REGION, APP_VERSION)
+	_fusion.call_deferred("connect_to_photon", user_id, REGION, APP_VERSION)
 
-func create_room() -> String:
+func create_room(mode: String = "voodoo") -> String:
 	room_code = _new_room_code()
+	pending_mode = mode
 	_pending_action = "create"
 	_pending_code = room_code
 	connect_to_photon()
@@ -69,11 +79,18 @@ func join_room(code: String) -> void:
 	connect_to_photon()
 
 func leave_room() -> void:
+	expected_room_leave = true
+	if is_host and in_room: Net.local_photon_request("leave", {})
 	if _fusion != null and bool(_fusion.is_in_room()):
 		_fusion.leave_room()
 	else:
 		room_code = ""
 		is_host = false
+		in_room = false
+
+func disconnect_from_photon() -> void:
+	if _fusion != null and int(_fusion.get_connection_status()) != 0:
+		_fusion.disconnect_from_photon()
 
 func _run_pending_action() -> void:
 	if not _connected or _pending_action.is_empty(): return
@@ -97,9 +114,16 @@ func _on_connected() -> void:
 	_run_pending_action()
 
 func _on_disconnected() -> void:
+	var unexpected := in_room and not expected_room_leave
 	_connected = false
+	if unexpected:
+		if _fusion != null: _fusion.unregister_broadcast_receiver(Net)
+		Net.exit_photon_room()
+		Net.disconnected.emit("server_lost")
 	room_code = ""
 	is_host = false
+	in_room = false
+	expected_room_leave = false
 	disconnected_from_photon.emit()
 
 func _on_connection_failed(reason: String) -> void:
@@ -115,12 +139,33 @@ func _on_room_joined() -> void:
 		return
 	room_code = str(room.get("room_name"))
 	is_host = bool(_fusion.is_master_client())
+	in_room = true
+	expected_room_leave = false
+	_master_client_id = int(room.get("master_client_id"))
+	_fusion.register_broadcast_receiver(Net)
+	Net.enter_photon_room()
+	if is_host:
+		Net.local_photon_request("create", {"nick": Profile.nick, "character": Profile.character, "cosmetics": Profile.cosmetics, "version": GameConfig.NET_VERSION, "mode": pending_mode, "code": room_code})
 	room_joined.emit(room_code, is_host)
 
 func _on_room_left() -> void:
+	var unexpected := in_room and not expected_room_leave
+	if _fusion != null: _fusion.unregister_broadcast_receiver(Net)
+	Net.exit_photon_room()
+	if unexpected: Net.disconnected.emit("server_lost")
 	room_code = ""
 	is_host = false
+	in_room = false
+	expected_room_leave = false
 	room_left.emit()
+	_master_client_id = 0
+
+func _on_master_client_changed(previous_id: int, next_id: int) -> void:
+	if not in_room or previous_id != _master_client_id or previous_id == local_player_id(): return
+	# No migración de autoridad: abandonar la sala evita que los clientes sigan jugando sin simulación.
+	expected_room_leave = true
+	_fusion.leave_room()
+	Net.disconnected.emit("server_lost")
 
 func _new_room_code() -> String:
 	var code := ""

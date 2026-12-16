@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>VoodooCombo</AssemblyName>
+    <RootNamespace>VoodooComboLauncher</RootNamespace>
+    <Version>0.26.0</Version>
+    <FileVersion>0.26.0.0</FileVersion>
+    <Product>VoodooCombo 0.26.0</Product>
+    <Company>VoodooCombo</Company>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../../../build/VoodooCombo.exe" LogicalName="Payload.Game.exe" />
+    <EmbeddedResource Include="../../../build/libfusion.windows.template_release.x86_64.release.dll" LogicalName="Payload.Fusion.dll" />
+  </ItemGroup>
+</Project>

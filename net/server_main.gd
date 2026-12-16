@@ -16,6 +16,9 @@ var bind_address := "*"
 func _ready() -> void:
 	Net.request_received.connect(_request)
 	Net.peer_left.connect(_depart)
+	if Net.photon_active and PhotonSession.is_host:
+		Net.server_mode = true
+		return
 	var args := OS.get_cmdline_user_args()
 	# --ws: servidor de internet (WebSocket, puerto 7780 por defecto). Sin --ws: ENet en UDP 7777, como en clase.
 	use_websocket = args.has("--ws")
@@ -67,6 +70,7 @@ func _process(delta: float) -> void:
 				if not bool(player.get("disconnected", false)): status.players.append({"name": player.name, "score": player.score})
 		public_rooms.append(status)
 	HttpEndpoint.set_status({"rooms": public_rooms})
+	if Net.photon_active: return
 	lan_ad_elapsed += delta
 	if not use_websocket and lan_ad_elapsed >= 1.0:
 		lan_ad_elapsed = 0.0
@@ -94,17 +98,21 @@ func _process(delta: float) -> void:
 				LanDiscovery.start_advertising({"kind": "rooms", "rooms": advertisements})
 
 func _request(sender: int, action: String, data: Dictionary) -> void:
-	if sender <= 1 or var_to_bytes(data).size() > GameConfig.RPC_MAX_BYTES or not _allow(sender, action): return
+	if sender <= 0 or (sender <= 1 and not Net.photon_active) or var_to_bytes(data).size() > GameConfig.RPC_MAX_BYTES or not _allow(sender, action): return
 	var level := mini(GameConfig.PROFILE_MAX_LEVEL, int(session_xp.get(sender, 0)) / GameConfig.PROFILE_XP_PER_LEVEL + 1)
 	if not RpcRules.valid(action, data, level):
-		if action in ["create", "join", "quick", "cosmetics"]: Net.room_error.rpc_id(sender, "cosmetics")
+		if action in ["create", "join", "quick", "cosmetics"]:
+			if Net.photon_active: Net.send_photon_to_player(sender, &"room_error", ["cosmetics"])
+			else: Net.room_error.rpc_id(sender, "cosmetics")
 		return
 	var room := directory.for_peer(sender)
 	match action:
-		"ping": Net.pong.rpc_id(sender, int(data.stamp))
+		"ping":
+			if Net.photon_active: Net.send_photon_to_player(sender, &"pong", [int(data.stamp)])
+			else: Net.pong.rpc_id(sender, int(data.stamp))
 		"create", "join", "quick":
 			if action == "create":
-				room = directory.create(sender, data.nick, data.character, data.cosmetics, data.version, str(data.get("mode", "voodoo")))
+				room = directory.create(sender, data.nick, data.character, data.cosmetics, data.version, str(data.get("mode", "voodoo")), false, str(data.get("code", "")))
 			elif action == "quick":
 				room = directory.quick(sender, data.nick, data.character, data.cosmetics, data.version, str(data.get("mode", "voodoo")))
 			else:
@@ -112,9 +120,11 @@ func _request(sender: int, action: String, data: Dictionary) -> void:
 			if room.is_empty():
 				var reason := directory.error
 				if reason == "version": reason = "version:" + GameConfig.NET_VERSION
-				Net.room_error.rpc_id(sender, reason)
+				if Net.photon_active: Net.send_photon_to_player(sender, &"room_error", [reason])
+				else: Net.room_error.rpc_id(sender, reason)
 			else:
-				Net.room_joined.rpc_id(sender, room.code, directory.public_state(room))
+				if Net.photon_active: Net.send_photon_to_player(sender, &"room_joined", [room.code, directory.public_state(room)])
+				else: Net.room_joined.rpc_id(sender, room.code, directory.public_state(room))
 				_publish(room)
 				Net.log_line("room %s %s %d" % [action, room.code, sender])
 		"leave": _depart(sender)
@@ -147,7 +157,8 @@ func _request(sender: int, action: String, data: Dictionary) -> void:
 			social[sender] = now
 			room["social_times"] = social
 			for player: Dictionary in room.players:
-				Net.match_events.rpc_id(int(player.peer_id), [{"type": "social", "peer_id": sender, "item": item}])
+				if Net.photon_active: Net.send_photon_to_player(int(player.peer_id), &"match_events", [[{"type": "social", "peer_id": sender, "item": item}]])
+				else: Net.match_events.rpc_id(int(player.peer_id), [{"type": "social", "peer_id": sender, "item": item}])
 
 func _start_vote(room: Dictionary) -> void:
 	room.phase = "voting"
@@ -224,7 +235,9 @@ func _step_match(room: Dictionary) -> void:
 				Net.log_line("match over %s; max compressed snapshot %d B" % [str(room.code), int(room.max_snapshot_bytes)])
 				_save_result(room, event)
 		for player: Dictionary in room.players:
-			if Net.can_send(int(player.peer_id)): Net.match_events.rpc_id(int(player.peer_id), events)
+			if Net.can_send(int(player.peer_id)):
+				if Net.photon_active: Net.send_photon_to_player(int(player.peer_id), &"match_events", [events])
+				else: Net.match_events.rpc_id(int(player.peer_id), events)
 	room.snapshot_left -= GameConfig.NET_TICK
 	if room.snapshot_left <= 0.0:
 		room.snapshot_left += GameConfig.NET_SNAPSHOT_TICK
@@ -244,7 +257,9 @@ func _step_match(room: Dictionary) -> void:
 func _publish(room: Dictionary) -> void:
 	var state := directory.public_state(room)
 	for player: Dictionary in room.players:
-		if Net.can_send(int(player.peer_id)): Net.room_state.rpc_id(int(player.peer_id), state)
+		if Net.can_send(int(player.peer_id)):
+			if Net.photon_active: Net.send_photon_to_player(int(player.peer_id), &"room_state", [state])
+			else: Net.room_state.rpc_id(int(player.peer_id), state)
 
 func _depart(sender: int) -> void:
 	var room := directory.leave(sender)
