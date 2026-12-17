@@ -2,6 +2,11 @@
 
 ## Registro de Codex
 
+## Registro de Codex (0.26.7: retirada del modo LAN, 17/12/2026)
+
+- Publicados solo los modos contra bots y online con Photon; retirada la entrada y la pantalla de partidas «En clase».
+- Actualizadas las versiones del juego y del lanzador a `0.26.7`. El protocolo Photon se mantiene, ya que el cambio solo afecta a los modos ofrecidos en el menú.
+
 ## Registro de Codex (retirada de red local del menú, 17/12/2026)
 
 - Retirada la entrada «SIN INTERNET (EN CLASE)», su pantalla de alojamiento/descubrimiento LAN y los enlaces antiguos de esa modalidad. JUGAR conserva solo contra bots y el online con Photon.

@@ -7,9 +7,9 @@
     <Nullable>enable</Nullable>
     <AssemblyName>VoodooCombo</AssemblyName>
     <RootNamespace>VoodooComboLauncher</RootNamespace>
-    <Version>0.26.6</Version>
-    <FileVersion>0.26.6.0</FileVersion>
-    <Product>VoodooCombo 0.26.6</Product>
+    <Version>0.26.7</Version>
+    <FileVersion>0.26.7.0</FileVersion>
+    <Product>VoodooCombo 0.26.7</Product>
     <Company>VoodooCombo</Company>
     <ApplicationIcon>../../../icon.ico</ApplicationIcon>
   </PropertyGroup>
