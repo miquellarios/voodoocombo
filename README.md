@@ -6,7 +6,7 @@ Party game de arena de **2 a 4 jugadores**: muñecos vudú de trapo se pelean du
 
 Proyecto **DevChallenge3** de la asignatura de Proyecto (2º DAM, Institut Baix Camp), hecho por **Miquel Larios** y **Joel Puyo**. Motor: Godot 4.7.2, GDScript tipado y renderizador GL Compatibility.
 
-> **Estado:** VoodooCombo 0.26.6 se juega contra bots, en red local o desde casa con Photon Fusion. Quien crea una sala aloja la simulación en su PC; los amigos se unen con el código o el enlace de invitación. El perfil se puede guardar en Firebase con cuenta de invitado, correo o Google.
+> **Estado:** VoodooCombo 0.26.6 se juega contra bots o en partidas online con Photon Fusion. Quien crea una sala aloja la simulación en su PC; los amigos se unen con el código o el enlace de invitación. El perfil se puede guardar en Firebase con cuenta de invitado, correo o Google.
 
 | Menú | Sala |
 |---|---|
@@ -21,7 +21,6 @@ Proyecto **DevChallenge3** de la asignatura de Proyecto (2º DAM, Institut Baix 
 - **Windows:** [descarga VoodooCombo.exe](https://github.com/miquellarios/voodoocombo/releases/latest/download/VoodooCombo.exe) y ábrelo. Es un único archivo: prepara Fusion automáticamente la primera vez y arranca el juego; no hay que extraer el ZIP ni mover DLLs. Detalles: [`docs/ENTREGA-WINDOWS.md`](docs/ENTREGA-WINDOWS.md).
 - **Desde el código:** abre `project.godot` con Godot 4.7.2 y pulsa F5.
 - **Contra bots:** JUGAR → contra bots. Se elige la duración y la dificultad de los bots (fácil, normal o difícil).
-- **Red local:** JUGAR → red local. Una persona aloja la partida en su PC y las demás se unen desde la misma red (para clase, sin internet).
 - **Invitar en Windows:** en la sala se puede copiar el código o un enlace `voodoocombo://join/CODIGO`. El amigo debe abrir una vez el lanzador para registrar el enlace; también puede pegar el código en JUGAR → UNIRSE.
 - **Cuenta:** se puede jugar como invitado, crear cuenta con correo o vincular el perfil a Google. Google se abre en el navegador del sistema; configuración: [`docs/FIREBASE-INVITADOS.md`](docs/FIREBASE-INVITADOS.md).
 
@@ -117,7 +116,6 @@ La arena se vota en la sala: 4 mapas en las esquinas y ruleta si hay empate.
 | Qué | Estado |
 |---|---|
 | Contra bots | Hecho |
-| Red local (alojar en tu PC) | Hecho |
 | Salas con código de 5 letras, votación y sala compartida | Hecho con Photon Fusion Client-Host |
 | **Jugar desde casa con un enlace** | Hecho en Windows mediante protocolo `voodoocombo://join/CODIGO` |
 

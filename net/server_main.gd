@@ -20,7 +20,7 @@ func _ready() -> void:
 		Net.server_mode = true
 		return
 	var args := OS.get_cmdline_user_args()
-	# --ws: servidor de internet (WebSocket, puerto 7780 por defecto). Sin --ws: ENet en UDP 7777, como en clase.
+	# --ws: servidor heredado por WebSocket. Sin --ws: transporte ENet local heredado para pruebas.
 	use_websocket = args.has("--ws")
 	if use_websocket: listen_port = GameConfig.NET_WS_PORT
 	var arg_index := args.find("--port")
