@@ -10,6 +10,6 @@ VOODOO COMBO · Windows
 
 También se puede jugar sin instalar nada desde el navegador, en la dirección del enlace.
 
-Sin internet (en clase): JUGAR -> Sin internet -> Partida en mi red.
+Sin internet: JUGAR -> CONTRA BOTS.
 
 Si el juego se cierra: AJUSTES -> ONLINE -> ABRIR CARPETA DE REGISTROS y mándanos godot.log.

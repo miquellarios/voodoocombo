@@ -80,7 +80,7 @@ La vista **no** decide nada de la partida: el anunciador, el portal, el relleno 
 - `Net` (autoload) envía las peticiones de sala (`create_room`, `join_room`, `lobby_action`), las entradas (`submit_input`, `intent`) y recibe `room_changed`, `snapshot_received` y `events_received`.
 - `net/server_main.gd` es el servidor autoritativo: salas con `RoomDirectory`/`LobbyRules`, votación, `MatchSim` por sala, y validación de entradas con `RpcRules` e `InputQueue`.
 - **Online desde casa:** Photon Fusion Client-Host conecta los procesos. Quien crea la sala ejecuta `ServerMain` y `MatchSim` dentro de su juego; el resto se une con el código de cinco caracteres. El SDK oficial local de Fusion no se sube a Git.
-- **Red local:** ENet + descubrimiento sigue disponible para clase. WebSocket queda como despliegue heredado, no como el botón JUGAR online.
+- **Modos disponibles:** contra bots y online con Photon. ENet + descubrimiento LAN permanecen en el código para compatibilidad y pruebas, pero no se ofrecen dentro del juego. WebSocket queda como despliegue heredado, no como el botón JUGAR online.
 
 ## 5. Cómo trabajar
 

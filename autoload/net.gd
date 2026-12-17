@@ -65,7 +65,7 @@ func stop_host_server() -> void:
 		hosted_server_ip = ""
 
 # Servidor dedicado. Con use_websocket escucha WebSocket (internet, detrás de Caddy);
-# sin él, ENet por UDP (en clase y "Alojar en mi PC").
+# sin él, ENet por UDP (transporte local heredado para pruebas).
 func start_server(port: int = GameConfig.NET_PORT, use_websocket: bool = false, bind_address: String = "*") -> Error:
 	var error := OK
 	if use_websocket:

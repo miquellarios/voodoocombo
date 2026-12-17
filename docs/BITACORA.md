@@ -2,6 +2,11 @@
 
 ## Registro de Codex
 
+## Registro de Codex (retirada de red local del menú, 17/12/2026)
+
+- Retirada la entrada «SIN INTERNET (EN CLASE)», su pantalla de alojamiento/descubrimiento LAN y los enlaces antiguos de esa modalidad. JUGAR conserva solo contra bots y el online con Photon.
+- Actualizadas las instrucciones de juego y los mensajes del estado del servidor para que no ofrezcan partidas locales.
+
 ## Registro de Codex (0.26.6: icono y portada, 16/12/2026)
 
 - Añadida una portada horizontal con los muñecos vudú para la página principal de GitHub.
